@@ -700,6 +700,26 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().location.pathname).toBe('/test');
 	});
 
+	it('rewrites the current history entry with replace: true instead of pushing', async () => {
+		const routeA = createMockRouteItem({ path: '/a', pattern: '/a' });
+		const routeB = createMockRouteItem({ path: '/b', pattern: '/b' });
+		routerConfig.configure({ routes: [routeA, routeB] });
+		const instance = createRouterInstance(useSyncExternalStore);
+
+		await instance.runtime.navigate({ pathname: '/a' });
+		const pushSpy = vi.spyOn(history, 'pushState');
+		const replaceSpy = vi.spyOn(history, 'replaceState');
+		pushSpy.mockClear();
+		replaceSpy.mockClear();
+
+		await instance.runtime.navigate({ pathname: '/b', replace: true });
+
+		expect(window.location.pathname).toBe('/b');
+		expect(replaceSpy).toHaveBeenCalledWith(null, '', '/b');
+		expect(pushSpy).not.toHaveBeenCalled();
+		replaceSpy.mockRestore();
+	});
+
 	describe('polling', () => {
 		it('updates loader data on every polling tick while the route is active', async () => {
 			const loader = vi.fn().mockResolvedValueOnce('v1').mockResolvedValue('v2');

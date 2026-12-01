@@ -39,8 +39,10 @@ Single maintainer project — keep changes small, consistent and verified.
   (`no-restricted-imports`, fail-closed: ban is package-wide, React side is explicitly allow-listed).
   React code belongs in `components/`, `hooks/`, `instance.ts`, `index.ts`, `lazy`/`createLazyComponent`/`renderElement`.
 - **Type-only cross-imports**: `import type` between `create.ts` ↔ `types.ts` (they reference each other).
-- **History writes go through the store.** `commitState` (push) and `setSearchParams`-style flows must update
-  `routeItemDataState` next to `pushState`/`replaceState`. Never add a second source of truth for the URL.
+- **History writes go through the store.** `commitState` (push, or replaceState when `replace` is set)
+  and `setSearchParams`-style flows must update `routeItemDataState` next to `pushState`/`replaceState`.
+  Redirects from `beforeLoad` always use `replace: true` — the user never saw the intermediate URL.
+  Never add a second source of truth for the URL.
 - **Status semantics**: `routeItemData.status` ∈ idle|pending|active|optimistic|error. Element renders only
   with matching `loaderState` — see `prepareNavigation` branches; keep them paired in the same commit.
   Exception: `keepPreviousData: true` on the route keeps the previous loader data on screen during

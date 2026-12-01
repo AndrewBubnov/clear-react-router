@@ -198,7 +198,7 @@ export type RouterState = {
 
 export type RouterType = {
 	runtime: {
-		navigate(arg: Location): Promise<void>;
+		navigate(arg: Location & { replace?: boolean }): Promise<void>;
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;
 		syncCacheSnapshot(): void;
@@ -234,7 +234,11 @@ export type Options = Partial<{ onSuccess: (args: unknown) => void; onError: (ar
 export type InvalidateResult = { path: string; data: unknown; error: Error | null; matched?: boolean };
 
 export type SearchObject = Record<string, string | number | boolean | null | undefined>;
-export type NavigationLocation = Omit<Location, 'search'> & { search?: string | SearchObject };
+export type NavigationLocation = Omit<Location, 'search'> & {
+	search?: string | SearchObject;
+	/** Rewrite the current history entry instead of pushing a new one. */
+	replace?: boolean;
+};
 
 export type PathParams = Record<string, string | number>;
 
@@ -273,6 +277,8 @@ export type NavigatePathInput = {
 	params?: PathParams;
 	search?: string | SearchObject;
 	state?: unknown;
+	/** Rewrite the current history entry instead of pushing a new one. */
+	replace?: boolean;
 };
 export type Synchronizer = <T>(
 	subscribe: (updater: () => void) => () => void,

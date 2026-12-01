@@ -223,6 +223,58 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'replaces the history entry when beforeLoad redirects on initial load',
+		async () => {
+			window.history.pushState({}, '', '/');
+			const lengthBefore = window.history.length;
+			const redirectRoutes = createRouter([
+				{
+					path: '/',
+					element: <div>Home</div>,
+					beforeLoad: ({ redirect }) => redirect('/dashboard'),
+				},
+				{ path: '/dashboard', element: <div>Dashboard</div> },
+			]);
+			render(<Router routes={redirectRoutes} />);
+
+			await screen.findByText('Dashboard');
+
+			expect(window.history.length).toBe(lengthBefore);
+			expect(window.location.pathname).toBe('/dashboard');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'replaces the entry when beforeLoad redirects during a navigation',
+		async () => {
+			const lengthBefore = window.history.length;
+			function Probe() {
+				const navigate = useNavigate();
+				return <button onClick={() => navigate('/guarded')}>Go guarded</button>;
+			}
+			const redirectRoutes = createRouter([
+				{ path: '/', element: <Probe /> },
+				{
+					path: '/guarded',
+					element: <div>Guarded</div>,
+					beforeLoad: ({ redirect }) => redirect('/login'),
+				},
+				{ path: '/login', element: <div>Login</div> },
+			]);
+			render(<Router routes={redirectRoutes} />);
+			await screen.findByText('Go guarded');
+
+			fireEvent.click(screen.getByText('Go guarded'));
+
+			await screen.findByText('Login');
+			expect(window.history.length).toBe(lengthBefore);
+			expect(window.location.pathname).toBe('/login');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'wires onBackgroundError to background revalidation failures',
 		async () => {
 			const onBackgroundError = vi.fn();

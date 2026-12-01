@@ -58,11 +58,13 @@ export const createNavigate = (
 			const redirect = async (redirected: Location | string) => {
 				const { location } = routeDataState.getState();
 				const prevLocation = { pathname: location.pathname, search: location.search };
+				// Redirects rewrite the current entry: the user never saw the intermediate
+				// URL, so Back must not return into the redirect loop.
 				if (typeof redirected === 'string') {
 					const [pathname, search] = splitPathAndSearch(redirected);
-					return await navigate({ pathname, search, prevLocation });
+					return await navigate({ pathname, search, prevLocation, replace: true });
 				}
-				return await navigate({ ...redirected, prevLocation });
+				return await navigate({ ...redirected, prevLocation, replace: true });
 			};
 			try {
 				await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, nextLocation, routeItem), signal });
@@ -255,8 +257,10 @@ export const createNavigate = (
 		});
 	};
 
-	const navigate = async (rawLocation: Location) => {
-		const nextLocation = { ...rawLocation, search: rawLocation.search ?? '' };
+	const navigate = async (rawLocation: Location & { replace?: boolean }) => {
+		// `replace` is a navigation option, not part of the stored location.
+		const { replace: replaceEntry, ...locationFields } = rawLocation;
+		const nextLocation = { ...locationFields, search: rawLocation.search ?? '' };
 		if (checkBlocked(nextLocation)) return;
 		stopPolling();
 		navigationSeq = navigationSeq + 1;
@@ -274,7 +278,14 @@ export const createNavigate = (
 			loaderError: (result?.error as Error | null) ?? null,
 			beforeLoadError,
 		};
-		commitNavigation(() => commitState({ location: nextLocation, routeItem: nextItem, loaderStateValue }));
+		commitNavigation(() =>
+			commitState({
+				location: nextLocation,
+				routeItem: nextItem,
+				loaderStateValue,
+				replace: replaceEntry === true,
+			})
+		);
 		clearCurrentGcTimeout(nextItem, nextLocation);
 		void afterLoad(nextItem, nextLocation, params);
 	};

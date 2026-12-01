@@ -60,7 +60,9 @@ navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed templat
 The whole surface, one line each — details live in the references (load by task
 below):
 
-- **Routing** — object routes with nested `children` (relative paths), `layout` /
+- **Routing** — `replace?: boolean` on any navigation rewrites the current history
+  entry (post-login flows); redirects declared in `beforeLoad` always rewrite the
+  current entry, so Back never returns into a redirect loop. Object routes with nested `children` (relative paths), `layout` /
   `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*`,
   typed path templates in `Link` (`path` + `params`) and `useNavigate`, active-link
   matching with `exact`, custom element rendering via `as`.

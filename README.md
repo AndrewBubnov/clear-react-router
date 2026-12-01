@@ -814,14 +814,18 @@ type NavigationLocation = {
 	pathname: string;
 	search?: string | Record<string, string | number | boolean | null | undefined>;
 	state?: unknown;
+	replace?: boolean; // rewrite the current history entry instead of pushing a new one
 };
 
 const navigate = useNavigate();
 
 navigate('/about'); // string
 navigate({ pathname: '/user/123', search: { user: 'Jane Doe' }, state: { from: 'home' } }); // NavigationLocation
+navigate({ pathname: '/dashboard', replace: true }); // e.g. after login, so /login stays out of history
 navigate(-1); // go back
 ```
+
+Redirects declared in `beforeLoad` (`redirect(...)`) always rewrite the current history entry — the user never saw the intermediate URL, so the Back button must not return into the redirect loop.
 
 **Note:** Navigation state can be accessed via [`useLocation()`](#uselocation):
 
