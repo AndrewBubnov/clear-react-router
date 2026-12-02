@@ -75,7 +75,11 @@ export const createInvalidate = (
 		return { path: pathname, matched: true, ...result } as InvalidateResult;
 	};
 
-	const invalidateItem = async (rawPathname: string, options?: InvalidateOptions): Promise<InvalidateResult[]> => {
+	const invalidateItem = async (
+		rawPathname: string,
+		options?: InvalidateOptions,
+		fromParentRecursion?: boolean
+	): Promise<InvalidateResult[]> => {
 		const pathname = toCacheKey(rawPathname);
 		const routeItem = findRoute(separatePathname(pathname));
 
@@ -98,21 +102,24 @@ export const createInvalidate = (
 			const matches = isPattern ? matchPathPattern(targetPathname, keyPathname) : keyPathname === targetPathname;
 			if (matches) pathnameSet.add(key);
 		}
+		// Only explicitly requested concrete paths may fetch uncached entries;
+		// children reached through withChildren stay cache-only.
 		const implicitForce = options?.force === undefined && !options?.staleOnly;
-		if (!isPattern && (options?.force === true || implicitForce)) pathnameSet.add(pathname);
+		if (!isPattern && !fromParentRecursion && (options?.force === true || implicitForce)) pathnameSet.add(pathname);
 
 		const currentResults = await Promise.all(
 			[...pathnameSet].map(pathname => invalidatePath(routeItem, pathname, options))
 		);
 
-		if (!options?.withChildren || !routeItem.children?.length) return currentResults;
+		const withChildren = options?.withChildren ?? true;
+		if (!withChildren || !routeItem.children?.length) return currentResults;
 
 		const [parentPath] = pathname.split('?');
 		// Child paths are authored relative ('details'), but may carry a leading
 		// slash — join and collapse so both forms resolve to '/users/details'.
 		const childResults = await Promise.all(
 			routeItem.children.map(child =>
-				invalidateItem(`${parentPath}/${child.path}`.replace(/\/{2,}/g, '/'), options)
+				invalidateItem(`${parentPath}/${child.path}`.replace(/\/{2,}/g, '/'), options, true)
 			)
 		);
 
@@ -123,7 +130,20 @@ export const createInvalidate = (
 		const { pathname, search } = routeDataState.getState().location;
 		const routePathname = toCacheKey(`${pathname}${search}`);
 		const pathnameList = Array.isArray(pathList) ? pathList : pathList ? [pathList] : [routePathname];
-		const result = await Promise.all(pathnameList.map(pathname => invalidateItem(pathname, options)));
+		const result = await Promise.all(
+			pathnameList.map(entry => {
+				if (entry !== '*') return invalidateItem(entry, options);
+				// '*' covers every cache entry; routes never visited are not fetched.
+				return Promise.all(
+					[...loaderMap.keys()].map(key => {
+						const routeItem = findRoute(separatePathname(key));
+						return routeItem
+							? invalidatePath(routeItem, key, options)
+							: ({ path: key, matched: false, data: null, error: null } as InvalidateResult);
+					})
+				);
+			})
+		);
 		return result.flat();
 	};
 };

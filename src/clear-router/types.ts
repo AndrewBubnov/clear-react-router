@@ -199,6 +199,7 @@ export type RouterState = {
 export type RouterType = {
 	runtime: {
 		navigate(arg: Location & { replace?: boolean }): Promise<void>;
+		/** Revalidates cached route data. Paths are route templates or concrete URLs; '*' covers every cache entry (cache-only). */
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;
 		syncCacheSnapshot(): void;
@@ -224,7 +225,9 @@ export type RouterType = {
 };
 
 export type InvalidateOptions = {
+	/** Child routes are included by default; pass false to invalidate only the route itself. Children are cache-only: never-visited entries are not fetched. */
 	withChildren?: boolean;
+	/** Applies to explicitly requested concrete paths only; uncached children and '*' are never fetched. */
 	force?: boolean;
 	staleOnly?: boolean;
 };

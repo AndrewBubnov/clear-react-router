@@ -1127,7 +1127,7 @@ This revalidates all cached routes such as:
 Pattern-based invalidation is cache-only: it never sends `:param`/`[param]` to a loader.
 If no cached route matches, nothing is fetched.
 
-> Bracket syntax (`[param]`) is an **invalidation-pattern** form of `:param` — route declarations use `:param` only. Both forms are accepted here so you can copy a route pattern straight into `invalidate()`. `*` is not a valid invalidation pattern: catch-all pages are not prefetched or invalidated by path.
+> Bracket syntax (`[param]`) is an **invalidation-pattern** form of `:param` — route declarations use `:param` only. Both forms are accepted here so you can copy a route pattern straight into `invalidate()`. `*` is not a valid invalidation pattern for catch-all pages: pass it as a standalone argument to revalidate the whole cache (see below), but it never matches a route segment.
 
 This also works for nested dynamic routes:
 
@@ -1148,6 +1148,18 @@ await invalidate('/about', { force: false });
 Explicit `{ force: true }` behaves the same as the default for concrete paths. Pattern
 targets stay cache-only regardless of `force`.
 
+#### Everything in the cache
+
+`'*'` as a standalone argument revalidates **every cache entry**, across all routes and search variants:
+
+```tsx
+await invalidate('*');
+```
+
+It is cache-only, like patterns: routes the user never visited are not fetched, and on an empty
+cache it resolves to an empty result without any requests. Typical use cases: signing out,
+switching the active workspace — anything that makes every cached page obsolete at once.
+
 #### Stale-only revalidation
 
 By default, `invalidate` deletes matching cache entries and refetches them.
@@ -1162,16 +1174,15 @@ network requests are started for routes you never visited.
 
 #### Including child routes
 
-To revalidate routes together with their cached child routes, pass the `withChildren` option:
+A mutation usually stales a whole branch of data, so `invalidate(path)` revalidates the route
+**together with its cached child routes by default**:
 
 ```tsx
-await invalidate('/posts', { withChildren: true });
-await invalidate(['/posts', '/users'], { withChildren: true });
+await invalidate('/posts'); // children included
+await invalidate('/posts', { withChildren: false }); // the route itself only
 ```
 
-This will recursively revalidate all cached child routes.
-
-For example, if the following routes have been visited:
+Child routes are cache-only: if the following routes have been visited:
 
 ```text
 /posts
@@ -1183,7 +1194,7 @@ For example, if the following routes have been visited:
 then:
 
 ```tsx
-await invalidate('/posts', { withChildren: true });
+await invalidate('/posts');
 ```
 
 will revalidate the cached child routes:
@@ -1193,6 +1204,10 @@ will revalidate the cached child routes:
 /post/23
 /post/42/comments
 ```
+
+Routes below `/posts` that were never visited are not fetched — invalidation never starts loads
+for pages that have no cache entry. The same applies to `'*'` and to `force`: only the paths you
+pass explicitly are fetched when uncached, children and `'*'` stay cache-only.
 
 #### Status transitions
 

@@ -54,6 +54,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Loader-less routes** commit `status: 'active'` with `loaderState.data === undefined` (navigate uses
   `result?.data` for them). Invariant: an `element` on a route without `loader` must not read `data` —
   the router cannot guard reading a property off `undefined`.
+- **Invalidation blast radius**: `invalidate(path)` includes cached children by default
+  (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
+  never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
+  force-fetched when uncached (keeps `invalidate()` working on an error page with an empty cache).
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.

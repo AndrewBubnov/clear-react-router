@@ -69,7 +69,8 @@ below):
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
   `revalidateOnFocus` / `revalidateOnReconnect` background revalidation,
-  `invalidate()` (current route, concrete paths, patterns, `withChildren`, `staleOnly`).
+  `invalidate()` (current route, concrete paths, patterns, `'*'` = whole cache, children
+  included by default, `staleOnly`).
 - **Retry** — `retry: { count, delay }` or a number, per route or `defaultRetry`;
   attempts get an `attempt` counter; aborted flights never commit.
 - **Polling** — `pollingInterval` re-runs the loader while the route is active; stops

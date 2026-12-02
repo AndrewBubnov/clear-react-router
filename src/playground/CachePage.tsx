@@ -73,8 +73,13 @@ const InvalidateLab = () => {
 					button.
 				</li>
 				<li>
-					<code>withChildren</code> revalidates the route and all nested children. Open a nest and an item
-					first so there is something cached, then watch both entries refresh at once.
+					Children are included by default: revalidating a route also refreshes its cached nested children.
+					Open a nest and an item first so there is something cached, then watch both entries refresh at once.{' '}
+					<code>&#123; withChildren: false &#125;</code> revalidates the route itself only.
+				</li>
+				<li>
+					<code>&apos;*&apos;</code> revalidates every cache entry. It is cache-only — routes you never
+					visited are not fetched, and the counters below only move for pages already in the cache.
 				</li>
 			</ul>
 			{lastResult && (
@@ -177,12 +182,11 @@ const InvalidateLab = () => {
 				>
 					Skip uncached entries
 				</Button>
-				<Button
-					onClick={() => run('nest', invalidate('/playground/nest', { withChildren: true }))}
-					size="xs"
-					{...buttonState('nest')}
-				>
+				<Button onClick={() => run('nest', invalidate('/playground/nest'))} size="xs" {...buttonState('nest')}>
 					Refetch nest subtree
+				</Button>
+				<Button onClick={() => run('all', invalidate('*'))} size="xs" {...buttonState('all')}>
+					Refetch everything cached
 				</Button>
 			</div>
 		</div>

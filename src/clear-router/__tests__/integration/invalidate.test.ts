@@ -100,6 +100,8 @@ describe('invalidate', () => {
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
 		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		seedCache('/users');
+		seedCache('/users/details');
 
 		await invalidate('/users', { withChildren: true });
 
@@ -714,6 +716,120 @@ describe('invalidate', () => {
 		expect(childLoader).toHaveBeenCalledTimes(1);
 		expect(childLoader.mock.calls[0]?.[0]).toMatchObject({ params: { nestId: 'abc' } });
 		expect(result.map(entry => entry.path).sort()).toEqual(['/nest', '/nest/abc']);
+	});
+
+	it('includes cached children by default', async () => {
+		const parentLoader = vi.fn().mockResolvedValue('parent data');
+		const childLoader = vi.fn().mockResolvedValue('child data');
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/users',
+					loader: parentLoader,
+					children: [{ path: 'details', loader: childLoader }],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		seedCache('/users');
+		seedCache('/users/details');
+
+		const result = await invalidate('/users');
+
+		expect(parentLoader).toHaveBeenCalledTimes(1);
+		expect(childLoader).toHaveBeenCalledTimes(1);
+		expect(result.map(entry => entry.path).sort()).toEqual(['/users', '/users/details']);
+	});
+
+	it('withChildren: false keeps the invalidation peer-only', async () => {
+		const parentLoader = vi.fn().mockResolvedValue('parent data');
+		const childLoader = vi.fn().mockResolvedValue('child data');
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/users',
+					loader: parentLoader,
+					children: [{ path: 'details', loader: childLoader }],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		seedCache('/users');
+		seedCache('/users/details');
+
+		const result = await invalidate('/users', { withChildren: false });
+
+		expect(parentLoader).toHaveBeenCalledTimes(1);
+		expect(childLoader).not.toHaveBeenCalled();
+		expect(result.map(entry => entry.path)).toEqual(['/users']);
+	});
+
+	it('withChildren never fetches uncached children, even with force', async () => {
+		const parentLoader = vi.fn().mockResolvedValue('parent data');
+		const childLoader = vi.fn().mockResolvedValue('child data');
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/users',
+					loader: parentLoader,
+					children: [{ path: 'details', loader: childLoader }],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		seedCache('/users');
+
+		const result = await invalidate('/users', { force: true });
+
+		expect(parentLoader).toHaveBeenCalledTimes(1);
+		expect(childLoader).not.toHaveBeenCalled();
+		expect(result.map(entry => entry.path)).toEqual(['/users']);
+	});
+
+	it("invalidate('*') revalidates every cache entry", async () => {
+		const usersLoader = vi.fn().mockResolvedValue('users');
+		const userLoader = vi.fn().mockResolvedValue('user');
+		const postsLoader = vi.fn().mockResolvedValue('posts');
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/users', pattern: '/users', loader: usersLoader }),
+				createMockRouteItem({ path: '/users/:id', pattern: '/users/:id', loader: userLoader }),
+				createMockRouteItem({ path: '/posts', pattern: '/posts', loader: postsLoader }),
+			],
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		seedCache('/users');
+		seedCache('/users/7');
+		seedCache('/posts');
+
+		const result = await invalidate('*');
+
+		expect(usersLoader).toHaveBeenCalledTimes(1);
+		expect(userLoader).toHaveBeenCalledTimes(1);
+		expect(postsLoader).toHaveBeenCalledTimes(1);
+		expect(result).toHaveLength(3);
+		expect(result.every(entry => entry.matched)).toBe(true);
+		expect(result.map(entry => entry.path).sort()).toEqual(['/posts', '/users', '/users/7']);
+	});
+
+	it("invalidate('*') on an empty cache resolves without fetching or warning", async () => {
+		resetMissedInvalidationWarnings();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		const result = await invalidate('*');
+
+		expect(result).toEqual([]);
+		expect(loader).not.toHaveBeenCalled();
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
 	});
 
 	it('a superseded invalidation does not commit null data over the navigation result', async () => {
