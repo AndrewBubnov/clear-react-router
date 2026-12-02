@@ -578,6 +578,34 @@ describe('Link component', () => {
 		);
 
 		it(
+			'replaces the history entry with the replace prop',
+			async () => {
+				render(
+					<div>
+						<Link to="/about" replace data-testid="replace-link">
+							About replace
+						</Link>
+						<Router routes={createTestRoutes()} />
+					</div>
+				);
+				await waitForReady();
+				const lengthBefore = window.history.length;
+
+				screen.getByTestId('replace-link').click();
+				await waitFor(
+					() => {
+						expect(screen.getByText('About Page')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+
+				// replaceState rewrites the current entry: no new history length.
+				expect(window.history.length).toBe(lengthBefore);
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
 			'does not navigate on middle click',
 			async () => {
 				render(<Router routes={createTestRoutes()} />);

@@ -39,6 +39,8 @@ export type LinkProps<T extends HTMLElement = HTMLAnchorElement, TPath extends s
 > & {
 	search?: string | SearchObject;
 	state?: unknown;
+	/** Rewrite the current history entry instead of pushing a new one. */
+	replace?: boolean;
 	children?: ReactNode;
 	as?: (props: ElementProps<T>, state: ElementState) => ReactElement;
 	prefetch?: RouterProps['defaultPrefetch'];
@@ -64,6 +66,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath exte
 	params,
 	search,
 	state,
+	replace,
 	as = defaultAs as unknown as (props: ElementProps<T>) => ReactElement,
 	prefetch: linkPrefetch,
 	hoverPrefetchDelay,
@@ -202,7 +205,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath exte
 		}
 		event.preventDefault();
 		await beforeNavigate?.();
-		await navigate(location);
+		await navigate({ ...location, replace });
 	};
 
 	const href = `${pathname}${searchString}`;

@@ -64,7 +64,7 @@ below):
   entry (post-login flows); redirects declared in `beforeLoad` always rewrite the
   current entry, so Back never returns into a redirect loop. Object routes with nested `children` (relative paths), `layout` /
   `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*`,
-  typed path templates in `Link` (`path` + `params`) and `useNavigate`, active-link
+  typed path templates in `Link` (`path` + `params`) and `useNavigate`, `replace` on `Link`, active-link
   matching with `exact`, custom element rendering via `as`.
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
