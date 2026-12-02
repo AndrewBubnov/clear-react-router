@@ -33,7 +33,8 @@ const print = () => {
 };
 
 const targets = () => {
-	const to = process.argv[process.argv.indexOf('--to') + 1];
+	const i = process.argv.indexOf('--to');
+	const to = i === -1 || i === process.argv.length - 1 ? undefined : process.argv[i + 1];
 	const base = to ? resolve(to) : join(process.cwd(), '.claude', 'skills');
 	return join(base, skillName);
 };
@@ -50,11 +51,14 @@ const install = () => {
 	console.log(`Installed the ${skillName} skill to ${target}`);
 };
 
-const [, , command = 'print'] = process.argv;
-if (command === 'print') print();
-else if (command === 'install') install();
-else if (command === 'hint') hint();
+// `skill` / `skill install` are the documented npx forms (README, agent skill);
+// bare print/install/hint stay for direct runs.
+const [, , command = 'print', sub] = process.argv;
+const action = command === 'skill' ? (sub ?? 'print') : command;
+if (action === 'print') print();
+else if (action === 'install') install();
+else if (action === 'hint') hint();
 else {
-	console.error(`Unknown command "${command}". Usage: ${skillName} [print | install | hint]`);
+	console.error(`Unknown command "${command}". Usage: ${skillName} [skill [install] | print | install | hint]`);
 	process.exit(1);
 }
