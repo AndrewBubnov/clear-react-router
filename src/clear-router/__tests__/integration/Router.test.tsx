@@ -22,6 +22,49 @@ describe('Router integration', () => {
 		window.history.pushState({}, '', '/');
 	});
 
+	describe('layout-only routes and index children', () => {
+		it('renders the index child when the parent route has no element', async () => {
+			window.history.pushState({}, '', '/projects');
+			const Shell = ({ children }: { children: ReactNode }) => (
+				<div>
+					<div>Shell</div>
+					{children}
+				</div>
+			);
+			const routes = createRouter([
+				{
+					path: '/projects',
+					layout: Shell,
+					children: [
+						{ path: '', element: <div>Projects List</div> },
+						{ path: '/:projectId', element: <div>Project Detail</div> },
+					],
+				},
+			]);
+			render(<Router routes={routes} />);
+
+			await waitFor(() => {
+				expect(screen.getByText('Projects List')).toBeInTheDocument();
+				expect(screen.getByText('Shell')).toBeInTheDocument();
+			});
+		});
+
+		it('runs beforeLoad of an element-less redirect route', async () => {
+			const routes = createRouter([
+				{
+					path: '/',
+					beforeLoad: async ({ redirect }) => {
+						await redirect('/dashboard');
+					},
+				},
+				{ path: '/dashboard', element: <div>Dashboard</div> },
+			]);
+			render(<Router routes={routes} />);
+
+			await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+		});
+	});
+
 	it('provides a navigation signal to beforeLoad and aborts it when superseded', async () => {
 		window.history.pushState({}, '', '/slow-before');
 		const observedSignals: AbortSignal[] = [];

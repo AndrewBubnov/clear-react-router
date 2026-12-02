@@ -1,0 +1,23 @@
+import type { Location, RouterState } from '../types';
+import { resetMissedInvalidationWarnings } from './invalidate';
+
+// Returns every store to its pristine initial value. Test/Storybook DX: a scenario
+// starts from a clean singleton (cache, context, blocker, scroll positions) without
+// remounting the app. Call it in beforeEach, before any history setup.
+export const createResetRouterState = (state: RouterState, syncCacheSnapshot: () => void) => () => {
+	state.loaderMap.clear();
+	state.loadingPromises.clear();
+	state.routeDataState.setState({
+		routeItem: undefined,
+		location: {} as Location,
+		status: 'idle',
+		loaderState: { data: undefined, loaderError: null, beforeLoadError: null },
+	});
+	state.scrollMapState.setState({});
+	state.contextState.setState({});
+	state.blockerState.setState('unblocked');
+	state.blockedTargetState.setState(null);
+	state.cacheSnapshotState.setState([]);
+	resetMissedInvalidationWarnings();
+	syncCacheSnapshot();
+};

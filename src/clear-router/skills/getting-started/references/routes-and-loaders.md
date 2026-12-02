@@ -23,6 +23,13 @@
 }
 ```
 
+`element` is optional: a route without it is a pure layout/redirect node — it renders
+nothing itself, and its index child (`path: ''`) renders for the section URL
+(`/projects` layout-only + `{ path: '', element: <ProjectsList /> }` → the list page).
+When routes overlap, the renderable one wins (index child over its element-less parent,
+specific route over the catch-all); an element-less route still matches when alone,
+so a root redirect without `element` works.
+
 Layouts: `layout: Component` (or `layouts: [Outer, Inner]` on a parent route) wraps the
 section and receives the rendered children as `children` — no Outlet component; layouts
 stack outermost-first and are inherited by descendants. The catch-all

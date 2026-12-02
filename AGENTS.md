@@ -54,6 +54,11 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Loader-less routes** commit `status: 'active'` with `loaderState.data === undefined` (navigate uses
   `result?.data` for them). Invariant: an `element` on a route without `loader` must not read `data` —
   the router cannot guard reading a property off `undefined`.
+- **Route match preference**: `findRoute` prefers a renderable match over an element-less one, and the
+  catch-all always loses to a specific match. `element` is optional — an element-less route is a pure
+  layout/redirect node: it renders nothing, its index child (`path: ''`) serves the section URL, and
+  its `beforeLoad` still runs when it is the sole match. Dev warning fires for an index child under a
+  parent that has its own element; the shadowing check skips element-less routes (they cannot shadow).
 - **Invalidation blast radius**: `invalidate(path)` includes cached children by default
   (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
   never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
@@ -72,6 +77,7 @@ Single maintainer project — keep changes small, consistent and verified.
 ## Testing conventions
 
 - Integration tests: real timers by default; `window.history.pushState({}, '', '/')` in `beforeEach`;
+  `resetRouterState()` when a test needs a clean singleton (cache/context would otherwise leak in);
   fresh `createRouter()` routes per test (the router singleton and `routerConfig` persist across tests in a file).
 - Async loaders in tests: deferred promises (`let resolveLoader!`), never fixed sleeps for control flow.
 - Deterministic UI tests over store snapshots for user-visible behavior; store-level tests for runtime logic.

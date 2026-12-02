@@ -64,8 +64,9 @@ below):
   entry (post-login flows); redirects declared in `beforeLoad` always rewrite the
   current entry, so Back never returns into a redirect loop. Object routes with nested `children` (relative paths), `layout` /
   `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*`,
-  typed path templates in `Link` (`path` + `params`) and `useNavigate`, `replace` on `Link`, active-link
-  matching with `exact`, custom element rendering via `as`.
+  layout-only parents with an index child (`element` optional, `path: ''` serves the
+  section URL), typed path templates in `Link` (`path` + `params`) and `useNavigate`,
+  `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`.
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
   `revalidateOnFocus` / `revalidateOnReconnect` background revalidation,
@@ -75,6 +76,9 @@ below):
   attempts get an `attempt` counter; aborted flights never commit.
 - **Polling** — `pollingInterval` re-runs the loader while the route is active; stops
   on leave, restarts on return.
+- **Test reset** — `resetRouterState()` clears every store (loader cache, context,
+  blocker, scroll positions, snapshot) back to the pristine singleton state; call it
+  in `beforeEach` before history setup, otherwise tests inherit previous cache.
 - **Background errors** — a failed background revalidation (invalidate, focus/reconnect, polling)
   keeps displayed data and reports instead of swapping the page: `loaderError` is set next to the
   data, `onBackgroundError(error, { path, route })` fires on `<Router>`, the cache entry is demoted

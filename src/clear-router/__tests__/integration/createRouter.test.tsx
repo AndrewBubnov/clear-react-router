@@ -266,6 +266,55 @@ describe('createRouter', () => {
 	});
 });
 
+describe('index routes', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('flattens a layout-only parent and its index child to same-shape patterns', () => {
+		const routes = [
+			{
+				path: '/projects',
+				layout: TestElement,
+				children: [
+					{ path: '', element: TestElement },
+					{ path: '/:projectId', element: TestElement },
+				],
+			},
+		];
+
+		const result = createRouter(routes);
+		expect(result.map(el => el.pattern)).toEqual(['/projects', '/projects/', '/projects/:projectId']);
+		expect(result[0].element).toBeUndefined();
+		expect(result[0].layouts).toEqual([TestElement]);
+		expect(result[1].element).toBe(TestElement);
+	});
+
+	it('does not warn about the layout-only parent and its index child', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		createRouter([
+			{
+				path: '/projects',
+				layout: TestElement,
+				children: [{ path: '', element: TestElement }],
+			},
+		]);
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('warns when an index child sits under a parent that has its own element', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		createRouter([
+			{
+				path: '/projects',
+				element: TestElement,
+				children: [{ path: '', element: TestElement }],
+			},
+		]);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('never matches'));
+	});
+});
+
 describe('shadowed route warnings', () => {
 	let warn: ReturnType<typeof vi.spyOn>;
 
@@ -287,7 +336,7 @@ describe('shadowed route warnings', () => {
 					{ path: 'new', element: TestElement },
 				],
 			},
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn.mock.calls[0]?.[0]).toContain('"/users/new"');
@@ -304,7 +353,7 @@ describe('shadowed route warnings', () => {
 					{ path: '/:id', element: TestElement },
 				],
 			},
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).not.toHaveBeenCalled();
 	});
@@ -313,7 +362,7 @@ describe('shadowed route warnings', () => {
 		createRouter([
 			{ path: '*', element: TestElement },
 			{ path: '/about', element: TestElement },
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn.mock.calls[0]?.[0]).toContain('Catch-all');
@@ -323,7 +372,7 @@ describe('shadowed route warnings', () => {
 		createRouter([
 			{ path: '/about', element: TestElement },
 			{ path: '*', element: TestElement },
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).not.toHaveBeenCalled();
 	});
@@ -332,7 +381,7 @@ describe('shadowed route warnings', () => {
 		createRouter([
 			{ path: '/a/:x/b', element: TestElement },
 			{ path: '/a/c/:y', element: TestElement },
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).not.toHaveBeenCalled();
 	});
@@ -345,7 +394,7 @@ describe('shadowed route warnings', () => {
 				children: [{ path: '*', element: TestElement }],
 			},
 			{ path: '/about', element: TestElement },
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).not.toHaveBeenCalled();
 	});
@@ -360,7 +409,7 @@ describe('shadowed route warnings', () => {
 					{ path: '/:id', element: TestElement },
 				],
 			},
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn.mock.calls[0]?.[0]).toContain('"/playground/*"');
@@ -370,7 +419,7 @@ describe('shadowed route warnings', () => {
 		createRouter([
 			{ path: '/a/:id', element: TestElement },
 			{ path: '/a/:userId', element: TestElement },
-		] as unknown as ClientRouteItem[]);
+		]);
 
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn.mock.calls[0]?.[0]).toContain('same match shape');

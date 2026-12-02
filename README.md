@@ -314,6 +314,37 @@ Semantics to know:
 - **It's a component, not an element** — it receives `children`, so pass `SectionLayout`, not `<SectionLayout />`. The `lazy()` wrapper is not resolved for layouts; use a plain component.
 - **First frame.** Until the initial route resolves there is no matched route yet, so layouts are not rendered on the very first loading frame (only the `defaultLoaderFallback` is).
 
+#### Layout-only routes and index children
+
+`element` is optional. A route without it is a pure nesting or redirect node: it contributes
+its `layout` and `beforeLoad` to the subtree but renders nothing itself. Its section URL is
+served by an **index child** — a child with `path: ''`:
+
+```tsx
+const routes = createRouter([
+	{
+		path: '/projects',
+		layout: SectionLayout, // nesting only — no page of its own
+		children: [
+			{ path: '', element: <ProjectsList /> }, // renders at /projects
+			{ path: '/:projectId', element: <ProjectDetail /> }, // renders at /projects/17
+		],
+	},
+]);
+```
+
+Notes:
+
+- When several routes match a URL, the router prefers the **renderable** one: an index child
+  beats its element-less parent, a specific match always beats the catch-all, and an
+  element-less route still wins when it is the only candidate — that is what keeps
+  element-less root redirects working (`beforeLoad` runs, the URL is replaced, no page
+  flashes).
+- A layout-only route without an index child renders nothing at its own URL — add an index
+  child when the section URL must show a page.
+- Dev-only warning: an index child under a parent that **has** its own element never matches;
+  the router tells you to move the page to the index child or drop the parent element.
+
 ### `Link`
 
 Component for client-side navigation with prefetch support, active state detection, and pending state styling. Prefetch includes lazy route component preload.
@@ -1251,6 +1282,26 @@ Each object represents a revalidated route, where `path` is the route pathname, 
 ```
 
 Passing `invalidate` directly (`onClick={invalidate}`) is not supported because React passes a `MouseEvent` object to event handlers.
+
+### `resetRouterState()`
+
+Returns the singleton router to its pristine state: loader cache and in-flight promises
+cleared, context emptied, blocker disarmed, scroll positions dropped, route back to `idle`.
+The URL is untouched — set up `window.history` yourself after the call.
+
+```tsx
+import { resetRouterState } from 'clear-react-router';
+
+beforeEach(() => {
+	resetRouterState();
+	window.history.pushState({}, '', '/');
+});
+```
+
+Without it, the router singleton carries the previous test's cache and active route into the
+next one — a test can start on stale data. Also handy in Storybook to re-run a story from a
+clean router. It never navigates: after a reset the router renders nothing until the next
+navigation (or history setup) selects a route.
 
 ### `useBlocker(callback)`
 

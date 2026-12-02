@@ -4,6 +4,7 @@ import { createInvalidate } from '../runtime/invalidate';
 import { createPrefetch } from '../runtime/prefetch';
 import { createRevalidateCache } from '../runtime/revalidateCache';
 import { createCacheSnapshot } from '../runtime/syncCacheSnapshot';
+import { createResetRouterState } from '../runtime/resetRouterState';
 import {
 	formatSearchObject,
 	getParams,
@@ -60,6 +61,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	const revalidateCache = createRevalidateCache(routerState, syncCacheSnapshot);
 	const navigate = createNavigate(routerState, revalidateCache, syncCacheSnapshot);
 	const invalidate = createInvalidate(routerState, revalidateCache, syncCacheSnapshot);
+	const resetRouterState = createResetRouterState(routerState, syncCacheSnapshot);
 
 	const prefetch = createPrefetch(routerState, revalidateCache);
 
@@ -75,7 +77,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	};
 
 	return {
-		runtime: { navigate, invalidate, prefetch, syncCacheSnapshot },
+		runtime: { navigate, invalidate, prefetch, syncCacheSnapshot, resetRouterState },
 		hooks: {
 			useBlockerState: () => useGlobalState<BlockerState>(routerState.blockerState, synchronizer),
 			useScrollMap: () => useGlobalState<ScrollMap>(routerState.scrollMapState, synchronizer),

@@ -65,9 +65,19 @@ const warnAboutShadowedRoutes = (routes: RouteItem[]) => {
 		const later = segments(routes[j].pattern);
 		for (let i = 0; i < j; i++) {
 			if (routes[i].path === NOT_FOUND || routes[j].path === NOT_FOUND) continue;
+			// An element-less route renders nothing, so it cannot shadow a
+			// renderable sibling — findRoute prefers the renderable match anyway.
+			if (!routes[i].element || !routes[j].element) continue;
 			const earlier = segments(routes[i].pattern);
 			if (earlier.length !== later.length) continue;
 			if (!covers(earlier, later)) continue;
+			if (routes[j].pattern === `${routes[i].pattern}/`) {
+				console.warn(
+					`[clear-router] Index child "${routes[j].pattern}" never matches: the parent route "${routes[i].pattern}" has its own element. ` +
+						"Move the parent page to the index child (path: ') or drop the parent element."
+				);
+				break;
+			}
 			if (isMoreSpecific(later, earlier)) {
 				console.warn(
 					`[clear-router] Route "${routes[j].pattern}" is shadowed by "${routes[i].pattern}" declared earlier ` +

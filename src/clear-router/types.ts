@@ -30,7 +30,8 @@ export type ScrollRestorationBehavior = 'auto' | 'smooth' | 'instant';
 
 export type ClientRouteItem = {
 	path: string;
-	element: RenderElement | LazyComponent;
+	/** Optional: a route with only `layout`, `beforeLoad` or `children` acts as a pure layout/redirect node. Its index child (`path: ''`) renders for the section URL. */
+	element?: RenderElement | LazyComponent;
 	loader?(
 		arg: LoaderArgs & {
 			signal: AbortSignal;
@@ -77,7 +78,7 @@ export type ClientRouteItem = {
 export type ActionHandler = (arg: never) => Promise<unknown> | Promise<void> | void | unknown;
 
 export type RouteItem = ClientRouteItem & {
-	element: RenderElement;
+	element?: RenderElement;
 	pattern: string;
 	layouts: RenderElement[];
 	cacheTimestamp?: number;
@@ -203,6 +204,8 @@ export type RouterType = {
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;
 		syncCacheSnapshot(): void;
+		/** Clears every store: loader cache, context, blocker, scroll positions; route goes back to idle at the pristine location. */
+		resetRouterState(): void;
 	};
 	hooks: {
 		useBlockerState(): ReturnType<typeof useGlobalState<BlockerState>>;
