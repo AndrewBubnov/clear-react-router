@@ -39,6 +39,7 @@ export type ClientRouteItem = {
 		}
 	): Promise<unknown>;
 	loaderFallback?: RenderElement;
+	/** Rendered on beforeLoad/loader failure. The component receives `{ error }` in props. */
 	errorElement?: RenderElement | LazyComponent;
 	fallback?: RenderElement;
 	layout?: RenderElement;

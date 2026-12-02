@@ -15,7 +15,7 @@
 	optimistic: true,               // instant cache hit for revisited keys
 	keepPreviousData: true,         // keep previous data on screen during pending
 	loaderFallback: <Skeleton />,   // rendered while pending (no keepPreviousData)
-	errorElement: lazy(() => import('./ErrorView')), // on beforeLoad or loader failure
+	errorElement: ({ error }) => <ErrorView error={error} />, // receives { error } in props; lazy() also works
 	pollingInterval: 3000,          // re-run the loader while the route is active
 	externalCache: false,           // opt out of router cache freshness for this route
 	scrollRestoration: 'feed',      // restore window or named container scroll

@@ -130,7 +130,7 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 | `retry`                     | `number \| { count: number; delay: number }`                                                                                                  | Overrides the global cache revalidation retry policy for this route                                                                                                                                                                                                 |
 | `optimistic`                | `boolean \| undefined`                                                                                                                        | Instant navigation using stale data while fresh data is loaded in the background                                                                                                                                                                                    |
 | `keepPreviousData`          | `boolean \| undefined`                                                                                                                        | During `pending`, keep the previous loader data on screen instead of showing `loaderFallback` — for same-element navigations (e.g. table filters/sort/pagination). Replaces the previous data with `errorElement` if the new load fails; `optimistic` takes precedence when both are set |
-| `errorElement`              | `ReactElement \| () => ReactElement \| LazyComponent`                                                                                         | Error fallback for the route. Overrides the global `Router.defaultErrorElement`                                                                                                                                                                                     |
+| `errorElement` | `ReactElement \| ({ error }: { error: Error }) => ReactElement \| LazyComponent` | Error fallback for the route. A component (or an element) — the component receives `{ error }` in props (the loader or beforeLoad error), so no hook is needed: `errorElement: ({ error }) => <div>{error.message}</div>`. Overrides the global `Router.defaultErrorElement` |
 | `staleTime`                 | `number \| undefined`                                                                                                                         | Time in milliseconds before cached loader data is considered stale. Overrides Router.defaultStaleTime. If neither value is provided, data is stale immediately and navigation revalidates it. Use `Infinity` to never consider it stale                             |
 | `externalCache`             | `boolean \| undefined`                                                                                                                        | The route's data freshness is owned by the loader's source (e.g. an external cache like TanStack Query): the router cache stores values but never claims freshness, so every navigation re-runs the loader. Inherited by children; a child can opt out with `false` |
 | `gcTime`                    | `number \| undefined`                                                                                                                         | How long, in milliseconds, an unused cache entry is kept in memory after you navigate away, before it's garbage-collected                                                                                                                                           |
@@ -143,6 +143,17 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 > `optimistic` (cached snapshot for revisited keys) → `keepPreviousData` (previous data of the same
 > element — table filters, sort and pagination) → `loaderFallback`. An error always replaces the
 > content with `errorElement`.
+
+The `errorElement` component receives the failure as an `error` prop — both loader and
+beforeLoad errors:
+
+```tsx
+{
+	path: '/users',
+	loader: fetchUsers,
+	errorElement: ({ error }: { error: Error }) => <ErrorMessage error={error} />,
+}
+```
 
 `beforeLoad`, `loader` and `actions` receive:
 
@@ -827,6 +838,34 @@ const handleClick = async () => await save({ data: 'Hello world!' });
 
 This hook is useful when the mutation is triggered programmatically, such as from dialogs, context menus, drag-and-drop interactions, keyboard shortcuts, or custom UI components.
 
+### `useActionState()`
+
+The stateful sibling of `useAction`: same action lookup, but returns reactive state — no manual
+`isPending` bookkeeping around the call:
+
+```tsx
+const { run, isPending, data, error } = useActionState('refresh', {
+	onSuccess: () => toast('Updated'),
+});
+
+<button disabled={isPending} onClick={() => run({ id: 7 })}>
+	{isPending ? 'Refreshing…' : 'Refresh'}
+</button>;
+```
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `run` | `(data: Payload) => Promise<{ data: unknown; error: Error \| null }>` | Runs the route action (and its automatic invalidation) |
+| `isPending` | `boolean` | `true` while the action is in flight |
+| `data` | `unknown` | Result of the last successful run |
+| `error` | `Error \| null` | Error of the last failed run |
+
+`Payload` is typed by the hook's type argument (`useActionState<Payload>('action')`), same as
+`useSubmitAction`. `useActionState` keeps its state per component instance — two components
+calling the same action track their own runs; it has no global pending store. Use `useAction`
+when you only need a callable, `useActionState` when the button should know it's working,
+`useSubmitAction` for native `<form>` flows.
+
 ### Error Boundaries
 
 You can provide a custom error boundary to catch rendering errors in route components. This is useful for preventing the entire app from crashing when a specific route fails to render.
@@ -1282,6 +1321,15 @@ Each object represents a revalidated route, where `path` is the route pathname, 
 ```
 
 Passing `invalidate` directly (`onClick={invalidate}`) is not supported because React passes a `MouseEvent` object to event handlers.
+
+#### Why there is no `setQueryData`
+
+The router cache is **read-through**: it is only ever written by the loader pipeline
+(navigation, prefetch, invalidate, polling). There is no public cache-write API — the loader
+stays the single source of truth, and userland code can never overwrite what the revalidation
+pipeline owns. In-screen optimistic updates are a component-level pattern (see the skill
+reference "Optimistic mutations"); cross-screen mutations belong to an external store wired
+via [`externalCache`](#router) — the router owns the URL, the external cache owns the data.
 
 ### `resetRouterState()`
 

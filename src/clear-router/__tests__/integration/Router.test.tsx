@@ -11,6 +11,7 @@ import {
 	useRouterContext,
 	useNavigate,
 	useSubmitAction,
+	useActionState,
 	useInvalidate,
 } from '../..';
 import { routes } from '../common';
@@ -47,6 +48,23 @@ describe('Router integration', () => {
 				expect(screen.getByText('Projects List')).toBeInTheDocument();
 				expect(screen.getByText('Shell')).toBeInTheDocument();
 			});
+		});
+
+		it('passes the loader error to the errorElement component', async () => {
+			window.history.pushState({}, '', '/failing');
+			const routes = createRouter([
+				{
+					path: '/failing',
+					element: <div>Failing</div>,
+					loader: async () => {
+						throw new Error('boom');
+					},
+					errorElement: ({ error }: { error?: Error }) => <div>Caught: {error?.message ?? 'no error'}</div>,
+				},
+			]);
+			render(<Router routes={routes} />);
+
+			await waitFor(() => expect(screen.getByText('Caught: boom')).toBeInTheDocument());
 		});
 
 		it('runs beforeLoad of an element-less redirect route', async () => {
@@ -368,6 +386,41 @@ describe('Router integration', () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
 			await waitFor(() => expect(save).toHaveBeenCalledWith({ title: 'hello' }));
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'exposes action run state through useActionState',
+		async () => {
+			let resolveSave!: (value: string) => void;
+			const save = vi.fn(
+				() =>
+					new Promise<string>(resolve => {
+						resolveSave = resolve;
+					})
+			);
+			function SaveButton() {
+				const { run, isPending, data } = useActionState('save');
+				return (
+					<button data-testid="save" onClick={() => run({})}>
+						{isPending ? 'Pending…' : ((data as string) ?? 'Save')}
+					</button>
+				);
+			}
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			const button = await screen.findByTestId('save');
+			fireEvent.click(button);
+			await waitFor(() => expect(screen.getByTestId('save')).toHaveTextContent('Pending…'));
+
+			resolveSave('saved!');
+			await waitFor(() => expect(screen.getByTestId('save')).toHaveTextContent('saved!'));
 		},
 		TEST_TIMEOUT
 	);

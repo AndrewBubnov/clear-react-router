@@ -98,7 +98,8 @@ below):
 - **Blocking** — `useBlocker` for dirty forms: `unblocked` → `charged` → `blocked`,
   then `process()` / `reset()`.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
-  `useAction`, with automatic invalidation of affected cache.
+  `useAction` (bare call) / `useActionState` (`{ run, isPending, data, error }`),
+  with automatic invalidation of affected cache.
 - **Prefetch** — `defaultPrefetch: 'hover' | 'viewport' | 'none'` (device-aware
   default), per-link `prefetch` override and `hoverPrefetchDelay`, concurrency 4/2,
   a prefetch never supersedes a running flight.
@@ -156,6 +157,9 @@ below):
   [search params as state](references/search-params-state.md)
 - Navigation, blockers, invalidation, prefetch, actions, scroll →
   [navigation and blocking](references/navigation-blocking-invalidation.md)
+- Optimistic UI for route actions (snapshot-free override pattern, rollback,
+  why there is no `setQueryData`) →
+  [optimistic mutations](references/optimistic-mutations.md)
 
 ## API discovery
 

@@ -11,6 +11,7 @@ export { useRouteStatus } from './hooks/useRouteStatus';
 export { useRouterContext } from './hooks/useRouterContext';
 export { useSearchParams } from './hooks/useSearchParams';
 export { useSubmitAction } from './hooks/useSubmitAction';
+export { useActionState } from './hooks/useActionState';
 export { resetRouterState } from './hooks/resetRouterState';
 export { useRestoreScroll } from './hooks/useRestoreScroll';
 export { useCacheSnapshot } from './hooks/useCacheSnapshot';

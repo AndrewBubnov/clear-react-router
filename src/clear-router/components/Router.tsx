@@ -52,6 +52,7 @@ export const Router = ({
 	const isError = status === 'error';
 	const isLoading = status === 'pending';
 	const loadingContent = isLoading && !isError && !keepsPreviousData;
+	const error = useRouteDataSelector(state => state.loaderState?.loaderError ?? state.loaderState?.beforeLoadError);
 
 	useSetRouterConfig({
 		routes,
@@ -84,7 +85,7 @@ export const Router = ({
 	const content = loadingContent ? (
 		renderElement(routeItem.loaderFallback || defaultLoaderFallback)
 	) : isError ? (
-		renderElement(routeItem.errorElement || defaultErrorElement)
+		renderElement(routeItem.errorElement || defaultErrorElement, { error })
 	) : (
 		<Boundary key={location.pathname}>{renderElement(routeItem.element)}</Boundary>
 	);
