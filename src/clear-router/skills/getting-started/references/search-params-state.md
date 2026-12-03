@@ -52,6 +52,9 @@ loader: ({ location }) => {
   truth for query state; components read, they don't mirror.
 - **Forgetting page reset.** Changing a filter while on page 4 leaves `page=4` — reset
   the page param whenever the result set changes shape.
+- **Letting unknown values through.** `searchParams` is untyped: validate every
+  key in your parser and fall back to a safe default (`status=garbage` -> `all`),
+  never feed raw values into data fetching.
 - **Writing `history.replaceState` directly** to "just update the search" — this
   desynchronizes the router store from the URL (loader never re-runs, blockers bypassed).
   Always go through `setSearchParams` / `navigate`.

@@ -14,8 +14,10 @@ import {
 	useInvalidate,
 	useNavigate,
 	ElementProps,
+	type LinkProps,
 } from '../..';
 import { createRouter } from '../../creators/createRouter';
+import { resetLinkParamsWarnings } from '../../components/Link';
 
 const TEST_TIMEOUT = 10000;
 
@@ -849,6 +851,28 @@ describe('path params', () => {
 	);
 
 });
+});
+
+describe('params without path', () => {
+	it('warns in dev when params is passed with to only, once per to', async () => {
+		resetLinkParamsWarnings();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		// The types already forbid params with `to` (params?: never); the cast
+		// simulates an untyped (JS) consumer — the runtime guard is for them.
+		const badProps = (userId: string) =>
+			({ to: '/users/:userId', params: { userId }, children: 'Bad', 'data-testid': 'bad-link' }) as unknown as LinkProps;
+
+		const view = render(<Link {...badProps('7')} />);
+
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn.mock.calls[0][0]).toContain('path');
+
+		// The same to does not repeat the warning on rerenders.
+		view.rerender(<Link {...badProps('8')} />);
+		expect(warn).toHaveBeenCalledTimes(1);
+		warn.mockRestore();
+	});
 });
 
 describe('hooks', () => {

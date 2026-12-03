@@ -11,6 +11,14 @@ import { isMobile } from '../utils/utils';
 import { STANDARD_PREFETCH_DELAY } from '../constants';
 import { RouterProps } from '../types';
 
+// Raw route objects (no `pattern`) never match — everything renders blank.
+// The types reject them; the warning covers untyped (JS) usage.
+let rawRoutesWarned = false;
+/** Test escape hatch: clears the once-per-app dev warning registry. */
+export const resetRawRoutesWarning = () => {
+	rawRoutesWarned = false;
+};
+
 const EmptyBoundary = ({ children }: PropsWithChildren) => children;
 
 const MOBILE_CACHE_SIZE = 60;
@@ -39,6 +47,15 @@ export const Router = ({
 	errorBoundary: ErrorBoundary = EmptyBoundary,
 	enableCacheSnapshot = false,
 }: RouterProps) => {
+	if (import.meta.env.DEV && routes.length > 0 && routes.some(route => route.pattern === undefined)) {
+		if (!rawRoutesWarned) {
+			rawRoutesWarned = true;
+			console.warn(
+				'[clear-router] <Router routes={...}>: raw route objects (no `pattern`) were passed — they will never match and render nothing. Normalize first: `const routes = createRouter([...]); <Router routes={routes} />`.'
+			);
+		}
+	}
+
 	const isMobileDevice = isMobile();
 	const resolvedMaxCacheSize = maxCacheSize ?? (isMobileDevice ? MOBILE_CACHE_SIZE : DESKTOP_CACHE_SIZE);
 	const resolvedDefaultPrefetch = defaultPrefetch ?? (isMobileDevice ? 'viewport' : 'hover');

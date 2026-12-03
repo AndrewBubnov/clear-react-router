@@ -13,7 +13,9 @@ import {
 	useSubmitAction,
 	useActionState,
 	useInvalidate,
+	type RouterProps,
 } from '../..';
+import { resetRawRoutesWarning } from '../../components/Router';
 import { routes } from '../common';
 
 const TEST_TIMEOUT = 10000;
@@ -21,6 +23,24 @@ const TEST_TIMEOUT = 10000;
 describe('Router integration', () => {
 	beforeEach(() => {
 		window.history.pushState({}, '', '/');
+	});
+
+	describe('raw routes', () => {
+		it('warns when routes were not normalized by createRouter', () => {
+			resetRawRoutesWarning();
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+			// Raw objects (path, nested children, no pattern) are rejected by the types;
+			// the cast simulates an untyped (JS) consumer.
+			const raw = [
+				{ path: '/', element: <div>Home</div> },
+			] as unknown as RouterProps['routes'];
+			render(<Router routes={raw} />);
+
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(warn.mock.calls[0][0]).toContain('createRouter');
+			warn.mockRestore();
+		});
 	});
 
 	describe('layout-only routes and index children', () => {

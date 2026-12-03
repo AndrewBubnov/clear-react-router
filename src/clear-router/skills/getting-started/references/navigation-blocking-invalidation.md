@@ -1,4 +1,9 @@
-# Navigation, blocking, invalidation, actions
+#Take invalidation paths from the actual route declarations — `'/tasks/:taskId'`,
+`'/tasks'` — not from `location.pathname` remembered from another screen. A wrong
+path invalidates the wrong screen or nothing (cache-only paths never fetch).
+Trailing slashes are normalized, so `'/tasks/'` hits the same cache identity as
+`'/tasks'`.
+ Navigation, blocking, invalidation, actions
 
 ## useNavigate
 
@@ -40,8 +45,10 @@ await invalidate(undefined, { staleOnly: true }); // mark stale, refetch lazily
 
 Invalidation deletes the cache entry and re-runs the loader; only the result matching
 the currently active `pathname + search` updates the on-screen loader state. Use for
-post-mutation refreshes; `useSubmitAction` triggers dependent invalidations
-automatically.
+post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,
+`useActionState`) invalidates the route it ran on automatically — never add that route
+to a manual `invalidate([...])` (double refetch; it can swallow a one-shot failure and
+make a rollback look broken). List related routes only.
 
 ## Prefetch
 

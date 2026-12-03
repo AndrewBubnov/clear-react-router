@@ -51,9 +51,9 @@ const TaskRow = ({ task }: { task: Task }) => {
 1. **Snapshot is free.** The "previous value" is the loader data already on screen; the
    override is a delta, not a copy. Nothing to restore manually — clearing the override
    reverts to whatever is authoritative.
-2. **The action runs the invalidation.** `useSubmitAction`/`useActionState` invalidate the
-   route after success, so the loader refetch replaces the optimistic value with server
-   truth. Do not add a second `invalidate()` for the success path — and never add the
+2. **The action runs the invalidation.** Every action hook (`useSubmitAction`, `useAction`,
+   `useActionState`) invalidates the route it ran on after success, so the loader refetch
+   replaces the optimistic value with server truth. Do not add a second `invalidate()` for the success path — and never add the
    current route to a manual `invalidate([...])`: the action has already covered it, and
    the double refetch can swallow a one-shot server failure, making the rollback *look*
    broken when the recipe itself is fine (verified in a real project test). Manual lists
@@ -83,6 +83,17 @@ const TaskRow = ({ task }: { task: Task }) => {
   your store) owns the mutation and the router owns the URL.
 - **Never write into `useLoaderState().data`.** It is the cache projection; mutating it does
   nothing and the next render discards it.
+
+- **Roll back one key, not the map.** On failure, remove the entry for the mutated `id`
+  (functional `setOverrides(prev => ...)`); never `setOverrides({})` — that reverts
+  unrelated rows other in-flight mutations are still optimistic about. If controls on a
+  row stay live while its mutation is in flight, a second toggle races the first
+  rollback; disable or ignore the row until the run settles.
+- **Test related-screen refresh inside `staleTime`.** Navigate via SPA navigation
+  (clicks, `navigate()`), never a full reload (`page.goto`, `location.href`) — a reload
+  resets the in-memory cache and the bug disappears. If you assert that a mutation
+  updated a list or detail screen, navigate within `staleTime` — otherwise the test
+  passes because the cache simply expired, and you may have verified nothing.
 
 ## When to extract a local hook
 

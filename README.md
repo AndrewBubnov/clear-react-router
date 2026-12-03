@@ -106,7 +106,7 @@ The host rewrite only serves the app shell. To render your own UI for unknown cl
 
 ### `createRouter(routes)`
 
-Required: `<Router>` expects the output of `createRouter` (`RouteItem[]` with built `pattern`s and resolved lazy components), not the raw config you write. Skipping it breaks nested-path matching and lazy preloading.
+Required: `<Router>` expects the output of `createRouter` (`RouteItem[]` with built `pattern`s and resolved lazy components), not the raw config you write. Skipping it breaks nested-path matching and lazy preloading; the types reject raw objects, and an untyped pass-through is warned once in development.
 
 Normalizes route configuration. Extracts dynamic params, builds nested paths.
 
@@ -363,6 +363,9 @@ Component for client-side navigation with prefetch support, active state detecti
 `Link` (like every router hook) works outside `<Router>` — all state lives in a global store, there is no React context. Only back/forward-button handling needs a mounted `<Router>`.
 
 Rule of thumb: `to` for plain URLs, `path` + `params` when you want the pattern checked and segments URL-encoded.
+> The `params` prop applies only with `path` — with a bare `to` it is ignored and the href keeps the
+> raw pattern (`/tasks/:taskId`). The type system already rejects the mix (and a dev warning fires
+> once for untyped/JS usage), so do not silence the TS error with a cast; switch to `path`.
 
 Active matching: `'/'` matches only exactly `'/'`; any other target is active on exact match or — with the default `exact={false}` — on nested URLs too (`/settings` is active at `/settings/profile`). Pass `exact` on contextual links (for example a back-link to `/settings`) when a child URL should not keep the link active.
 
@@ -705,7 +708,12 @@ const routes = createRouter([
 
 Defines route-specific actions for handling data mutations such as creating, updating, or deleting resources.
 
-Actions are available through the `useSubmitAction` and `useAction` hooks. After a successful action, the route where the action was triggered is automatically invalidated, causing `loader` to run again in the background.
+Actions are available through the `useSubmitAction`, `useAction` and `useActionState` hooks. After a
+successful action, the route where the action was triggered is **automatically invalidated** — for
+every action hook, without configuration. Because of that, never add the current route to a manual
+`invalidate([...])` after an action: the automatic invalidation plus a manual one means a second
+refetch (which can even swallow a one-shot server failure and make a rollback look broken). Manual
+invalidation lists after an action are for **related** routes only.
 
 ```tsx
 actions?: ({ params, context, searchParams, setContext, location }) => ({
@@ -754,6 +762,10 @@ const CreateUserForm = () => {
 ```
 
 `submit(data)` accepts a plain JS object, so it works with any form library that gives you validated values — not just native `<form>` submissions.
+
+Like every action hook, `useSubmitAction` invalidates the route where the action ran
+automatically after a successful submission — list related routes in `invalidate([...])`
+manually if needed, but never the current route (double refetch).
 
 ### Typed payloads
 

@@ -132,6 +132,13 @@ below):
 - **Aborts are automatic.** Each navigation has one signal, passed to the loader;
   superseding a navigation cancels the previous flight. Do not create your own
   `AbortController` for loaders.
+- **`Link` params ride on `path`, not `to`.** With a bare `to` the `params` prop is
+  ignored and the href keeps the raw pattern (`/tasks/:taskId`); the type system
+  rejects the mix, and a dev warning fires once for untyped usage. Never silence
+  that error with a cast — switch to `path`.
+- **`<Router routes={...}>` takes the output of `createRouter`.** Raw route objects
+  lack `pattern`, so nothing ever matches — a blank screen, not an error. The type
+  system rejects them; a dev warning fires once for untyped usage.
 
 ## Scope boundaries
 
@@ -172,3 +179,6 @@ In the repository, the entry point is `src/clear-router/index.ts` and
 in-browser server; the search page (`src/playground/SearchPage.tsx`) is the
 reference for URL-owned query state with TanStack Table. Live demo:
 https://clear-react-router.vercel.app/playground.
+When an automation claim matters ("this hook invalidates X automatically",
+"errors land in Y"), verify it against `dist/index.d.ts` / the source, or with a
+network log — do not take it from a doc or a report on faith.
