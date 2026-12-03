@@ -137,8 +137,9 @@ below):
   rejects the mix, and a dev warning fires once for untyped usage. Never silence
   that error with a cast — switch to `path`.
 - **`<Router routes={...}>` takes the output of `createRouter`.** Raw route objects
-  lack `pattern`, so nothing ever matches — a blank screen, not an error. The type
-  system rejects them; a dev warning fires once for untyped usage.
+  lack `pattern`, so nothing ever matches — a blank first render, and the first
+  navigation throws. The type system rejects them; a dev warning fires once for
+  untyped usage.
 
 ## Scope boundaries
 

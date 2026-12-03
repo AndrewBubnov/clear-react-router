@@ -14,6 +14,7 @@ import { router } from '../instance';
 import { useNavigate } from '../hooks/useNavigate';
 import { routerConfig } from '../config/routerConfig';
 import { formatSearchObject, interpolatePath, splitPathAndSearch } from '../utils/utils';
+import { warnIfLinkParamsWithoutPath } from '../utils/warnLinkParams';
 import { LinkDestination, RouterProps, Location, SearchObject } from '../types';
 
 const VIEWPORT_DWELL_MS = 250;
@@ -56,12 +57,6 @@ export type LinkProps<T extends HTMLElement = HTMLAnchorElement, TPath extends s
 
 const defaultAs = (props: ElementProps<HTMLAnchorElement>) => <a {...props} />;
 
-// The params prop silently does nothing with `to` (there is no pattern to fill);
-// warn once per `to` so a broken dynamic href cannot hide behind a rerender.
-const paramsWithoutPathWarnings = new Set<string>();
-/** Test escape hatch: clears the once-per-`to` dev warning registry. */
-export const resetLinkParamsWarnings = () => paramsWithoutPathWarnings.clear();
-
 const comparator = (to: string, pathname: string, exact: boolean) =>
 	to === '/' ? pathname === '/' : exact ? pathname === to : pathname === to || pathname?.startsWith(`${to}/`);
 
@@ -90,15 +85,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath exte
 	// given, takes precedence over the query embedded in `to`.
 	const [toPathname, toSearch] = splitPathAndSearch(to ?? '');
 
-	if (import.meta.env.DEV && path === undefined && params !== undefined) {
-		const key = to ?? '';
-		if (!paramsWithoutPathWarnings.has(key)) {
-			paramsWithoutPathWarnings.add(key);
-			console.warn(
-				`[clear-router] <Link to="${key}" params={{...}}>: the params prop only applies with the path prop and is ignored here — the href keeps the raw pattern. Use <Link path="/tasks/:taskId" params={{...}}> instead.`
-			);
-		}
-	}
+	warnIfLinkParamsWithoutPath(to ?? '', path !== undefined, params !== undefined);
 	const pathname = path !== undefined ? interpolatePath(path, params ?? {}) : toPathname;
 	const searchString =
 		search === undefined ? toSearch : typeof search === 'object' ? formatSearchObject(search) : search;

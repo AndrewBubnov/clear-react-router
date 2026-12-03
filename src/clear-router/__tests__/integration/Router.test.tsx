@@ -13,9 +13,9 @@ import {
 	useSubmitAction,
 	useActionState,
 	useInvalidate,
-	type RouterProps,
 } from '../..';
-import { resetRawRoutesWarning } from '../../components/Router';
+import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
+import type { RouteItem } from '../../types';
 import { routes } from '../common';
 
 const TEST_TIMEOUT = 10000;
@@ -31,14 +31,21 @@ describe('Router integration', () => {
 			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
 			// Raw objects (path, nested children, no pattern) are rejected by the types;
-			// the cast simulates an untyped (JS) consumer.
-			const raw = [
-				{ path: '/', element: <div>Home</div> },
-			] as unknown as RouterProps['routes'];
-			render(<Router routes={raw} />);
+			// the cast simulates an untyped (JS) consumer. Checked without mounting a
+			// Router: its initial navigation would crash on the raw routes, and the
+			// rejection would surface as an unrelated unhandled error.
+			const raw = [{ path: '/', element: () => null }] as unknown as RouteItem[];
 
+			warnIfRawRoutes(raw);
 			expect(warn).toHaveBeenCalledTimes(1);
 			expect(warn.mock.calls[0][0]).toContain('createRouter');
+
+			// Once per app — a rerender with the same raw routes stays silent.
+			warnIfRawRoutes(raw);
+			expect(warn).toHaveBeenCalledTimes(1);
+
+			warnIfRawRoutes(routes);
+			expect(warn).toHaveBeenCalledTimes(1);
 			warn.mockRestore();
 		});
 	});

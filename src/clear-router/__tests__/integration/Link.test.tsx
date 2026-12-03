@@ -17,7 +17,7 @@ import {
 	type LinkProps,
 } from '../..';
 import { createRouter } from '../../creators/createRouter';
-import { resetLinkParamsWarnings } from '../../components/Link';
+import { resetLinkParamsWarnings } from '../../utils/warnLinkParams';
 
 const TEST_TIMEOUT = 10000;
 
