@@ -53,7 +53,11 @@ const TaskRow = ({ task }: { task: Task }) => {
    reverts to whatever is authoritative.
 2. **The action runs the invalidation.** `useSubmitAction`/`useActionState` invalidate the
    route after success, so the loader refetch replaces the optimistic value with server
-   truth. Do not add a second `invalidate()` for the success path.
+   truth. Do not add a second `invalidate()` for the success path — and never add the
+   current route to a manual `invalidate([...])`: the action has already covered it, and
+   the double refetch can swallow a one-shot server failure, making the rollback *look*
+   broken when the recipe itself is fine (verified in a real project test). Manual lists
+   are for related routes only.
 3. **Roll back before you give up.** Clear the override in the `onError` branch; the user
    sees the checkbox snap back. Surface `error` (toast/banner) — silent rollbacks read as
    flaky UI.
@@ -79,6 +83,24 @@ const TaskRow = ({ task }: { task: Task }) => {
   your store) owns the mutation and the router owns the URL.
 - **Never write into `useLoaderState().data`.** It is the cache projection; mutating it does
   nothing and the next render discards it.
+
+## When to extract a local hook
+
+If the recipe repeats across a project, extract it locally — the router intentionally
+ships no `useOptimisticValue`. The local hook owns the optimistic value, pending and
+rollback, and nothing else:
+
+```tsx
+// App-local; not part of the library API.
+const { value, isPending } = useOptimisticValue(task.done, next => run({ id: task.id, done: next }));
+```
+
+The action lookup, the payload typing and the invalidation lists stay at the call site —
+those are the parts that differ between call sites and between routers, and hiding them
+would make the abstraction leak the router's semantics. Signals that the extraction is
+worth it: a fourth mutation point, the same entity changing on two live screens, parallel
+mutations or a queue, or a rollback bug caused by hand-rolled state. Until then the
+explicit recipe is the better documentation of what actually happens.
 
 ## Position statement: no `setQueryData`
 

@@ -866,6 +866,79 @@ calling the same action track their own runs; it has no global pending store. Us
 when you only need a callable, `useActionState` when the button should know it's working,
 `useSubmitAction` for native `<form>` flows.
 
+### Optimistic updates
+
+The router cache is read-through (there is no `setQueryData` — see the note under
+[`useInvalidate()`](#useinvalidate)), so an optimistic value lives in the **component**,
+backed by the action's automatic invalidation for the authoritative refresh:
+
+```tsx
+import { useState } from 'react';
+import { useLoaderState, useActionState } from 'clear-react-router';
+
+type Task = { id: string; title: string; done: boolean };
+
+const TaskRow = ({ task }: { task: Task }) => {
+	const { data } = useLoaderState<{ tasks: Task[] }>();
+	const { run, isPending } = useActionState('toggleTask');
+
+	// Local mirror: the only place the optimistic value lives.
+	const [override, setOverride] = useState<boolean | null>(null);
+	const current = override ?? data.tasks.find(t => t.id === task.id)!.done;
+
+	const toggle = async () => {
+		setOverride(!current); // 1. apply optimistically
+		const { error } = await run({ id: task.id }); // 2. mutate
+		if (error) {
+			setOverride(null); // 3. roll back — surface `error` as a banner
+			return;
+		}
+		setOverride(null); // 4. drop the mirror — the action's automatic
+		// invalidation has refreshed the loader data; the server value now rules.
+	};
+
+	return (
+		<label>
+			<input type="checkbox" checked={current} disabled={isPending} onChange={toggle} />
+			{task.title}
+		</label>
+	);
+};
+```
+
+Four steps, worth keeping explicit because each one encodes a rule:
+
+1. Apply the change to local state immediately — the loader data stays untouched.
+2. Run the action. It invalidates **the route it ran on automatically** — never add the current
+   route to a manual `invalidate([...])`: the second refetch can swallow a one-shot server
+   failure and make the rollback look broken. Manual lists are for **related** routes only.
+3. On error, roll back by clearing the override and surface the error (a silent rollback reads
+   as flaky UI).
+4. Drop the override after the refetch lands, not before — otherwise the loader's stale data
+   flashes between action success and refetch completion (`keepPreviousData: true` on the route
+   holds the old data during that refetch).
+
+Gotchas:
+
+- Keep the override as the single derived value (as above) — recomputing it from props
+  mid-flight breaks rapid toggles of the same row.
+- Never write into `useLoaderState().data` — it is the cache projection; the next render
+  discards it.
+- Optimism is **per screen**: another screen showing the same entity updates via its own
+  refetch (navigate or `invalidate()`). If a mutation must update several live screens at
+  once, that is a client store's job — `externalCache: true` plus an external cache.
+
+If the pattern repeats in your app, extract it **locally** — the router intentionally ships
+no `useOptimisticValue` hook. The local hook should own the value and the rollback only:
+
+```tsx
+// App-local; not part of the library API.
+const { value, isPending } = useOptimisticValue(task.done, next => run({ id: task.id, done: next }));
+```
+
+while invalidation lists and payload typing stay at the call site — that boundary is what
+keeps the abstraction from hiding the router's semantics.
+
 ### Error Boundaries
 
 You can provide a custom error boundary to catch rendering errors in route components. This is useful for preventing the entire app from crashing when a specific route fails to render.
