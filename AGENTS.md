@@ -27,6 +27,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - `npm run test:e2e` — Playwright, Chromium only, own dev server on **:5174**.
 - `npx eslint .` / `npx eslint <paths>` — must be clean.
 - Library dist build: `npm run build` inside `src/clear-router` (own package.json).
+- `src/clear-router/README.md` (the npm package README) is a plain overwrite-copy of the root
+  `README.md` — after any README edit, `cp README.md src/clear-router/README.md` before publishing.
+  No section-by-section porting; the files must stay byte-identical.
 
 ## Architecture rules (do not break)
 
@@ -86,6 +89,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - E2E: deterministic locators (`data-testid`), `expect.poll` instead of `waitForTimeout`, one behavior per spec.
   If the whole e2e suite fails on the first line with empty DOM, check for a zombie `vite` on :5174 first —
   `reuseExistingServer` silently reuses foreign servers.
+- After every master→publish merge, grep `src/clear-router/__tests__` for `from '../..'` before running
+  tests. Tests on publish import the source via `'../../index'`; a bare `'../..'` resolves through the
+  package `main` into an untracked local `dist/`, so tests can silently run against a stale build
+  (or crash on a clean tree — `resetRouterState.test.tsx` slipped through the 2.9.0 merge this way).
 - jsdom gaps (mocked in `src/test/setup.ts`): `matchMedia`, `scrollTo`, `requestAnimationFrame`,
   `Element.scrollTo` (does NOT exist — mock per element or on prototype), `IntersectionObserver` (absent).
 

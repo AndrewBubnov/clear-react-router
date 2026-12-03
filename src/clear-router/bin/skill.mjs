@@ -28,8 +28,21 @@ const hint = () => {
 	);
 };
 
+// The version lives in package.json, which ships with the published package
+// (it is absent on the development branch). Agents see which release the
+// printed/installed skill describes; appended after the body so the frontmatter
+// stays first for parsers.
+const packageVersion = (() => {
+	try {
+		return JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')).version;
+	} catch {
+		return '';
+	}
+})();
+
 const print = () => {
 	process.stdout.write(readFileSync(join(skillDir, 'SKILL.md'), 'utf8'));
+	if (packageVersion) process.stdout.write(`\n<!-- clear-react-router@${packageVersion} -->\n`);
 };
 
 const targets = () => {
@@ -48,7 +61,7 @@ const install = () => {
 	for (const file of readdirSync(join(skillDir, 'references'))) {
 		copyFileSync(join(skillDir, 'references', file), join(refs, file));
 	}
-	console.log(`Installed the ${skillName} skill to ${target}`);
+	console.log(`Installed the ${skillName}${packageVersion ? `@${packageVersion}` : ''} skill to ${target}`);
 };
 
 // `skill` / `skill install` are the documented npx forms (README, agent skill);

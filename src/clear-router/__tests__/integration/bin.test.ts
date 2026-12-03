@@ -17,6 +17,10 @@ describe('bin/skill.mjs (npx clear-react-router skill)', () => {
 		const out = run(['skill']);
 		expect(out).toContain('name: getting-started');
 		expect(out).toContain('# clear-react-router');
+		// The version stamp comes from package.json (publish-only) — never a bare
+		// 'undefined' placeholder.
+		expect(out).not.toContain('@undefined');
+		expect(out).not.toContain('${packageVersion}');
 	});
 
 	it('install copies SKILL.md and references into the target directory', () => {

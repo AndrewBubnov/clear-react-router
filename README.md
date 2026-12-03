@@ -28,13 +28,21 @@ It provides first-class support for:
 ## For AI agents
 
 This library ships an agent skill: [`src/clear-router/skills/getting-started/SKILL.md`](src/clear-router/skills/getting-started/SKILL.md) —
-setup, route semantics, caching, search params, navigation blocking, with three reference files.
+setup, route semantics, caching, search params, navigation blocking, and reference files by task.
 Point your coding agent at it before writing code against this library:
 
 ```bash
-npx clear-react-router skill           # print SKILL.md
+npx clear-react-router skill           # print SKILL.md (stamped with the package version)
 npx clear-react-router skill install   # copy it to .claude/skills/clear-react-router/ (--to <dir> for other agents)
 ```
+
+If the skill was not picked up, the agent contract is this README plus the `dist/index.d.ts` of the
+**installed** version — they win over any report or summary, and automation claims ("this hook
+invalidates X") are verified there, not assumed. The fastest traps:
+
+- `<Router routes={createRouter([...])} />` — raw route objects have no `pattern` and never match;
+- `<Link path="/tasks/:taskId" params={{...}} />` — `params` applies only with `path`, not `to`;
+- an action invalidates only the route it ran on — related routes are invalidated manually.
 
 ## Features
 
