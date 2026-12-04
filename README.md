@@ -730,6 +730,10 @@ every action hook, without configuration. Because of that, never add the current
 refetch (which can even swallow a one-shot server failure and make a rollback look broken). Manual
 invalidation lists after an action are for **related** routes only.
 
+`actions` are **per-leaf**: declare them on every route whose components call the action hooks —
+they are not inherited from parent routes (unlike `layout`/`externalCache`). Declaring `actions` on
+a section does nothing for its leaves, and the hooks error with the fix in the message.
+
 ```tsx
 actions?: ({ params, context, searchParams, setContext, location }) => ({
   save: async (data: PostInput) => await api.updatePost(params.id, data), // any payload type — checked at useSubmitAction<PostInput>()

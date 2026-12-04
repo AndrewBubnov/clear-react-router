@@ -38,7 +38,15 @@ export const createInvalidate = (
 		});
 
 		const activeLocation = routeDataState.getState().location;
-		if (result && normalizePath(pathname) === normalizePath(`${activeLocation.pathname}${activeLocation.search}`)) {
+		const isActive =
+			normalizePath(pathname) === normalizePath(`${activeLocation.pathname}${activeLocation.search}`);
+		if (result?.error && !isActive) {
+			// The invalidate promised the entry is dirty; a failed forced refresh must
+			// not leave an in-flight write-back (a completing prefetch) sitting fresh.
+			loaderMap.delete(pathname);
+			syncCacheSnapshot();
+		}
+		if (result && isActive) {
 			if (result.error) {
 				// A background failure keeps displayed data and reports instead of swapping
 				// the page; without displayed data the errorElement path stays.

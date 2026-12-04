@@ -50,6 +50,40 @@ describe('Router integration', () => {
 		});
 	});
 
+	describe('layout with its own loader', () => {
+		it("a layout's useLoaderState receives the matched leaf's data — the parent loader never runs", async () => {
+			window.history.pushState({}, '', '/projects/p-1');
+			// The type intentionally describes BOTH shapes: the runtime contract is
+			// that the layout reads the leaf's cache entry (one per pathname+search),
+			// so a generic typed as the parent's loader is a user-side type lie.
+			const Shell = () => {
+				const { data } = useLoaderState<{ name?: string; stats?: string[] }>();
+				return (
+					<div data-testid="layout">
+						{data?.stats ? `leaf:${data.stats[0]}` : `parent:${data?.name ?? 'none'}`}
+					</div>
+				);
+			};
+			const routes = createRouter([
+				{
+					path: '/projects',
+					layout: Shell,
+					loader: () => Promise.resolve({ name: 'parent' }),
+					children: [
+						{
+							path: ':projectId',
+							element: <div>leaf body</div>,
+							loader: () => Promise.resolve({ stats: ['s1'] }),
+						},
+					],
+				},
+			]);
+			render(<Router routes={routes} />);
+
+			await screen.findByText('leaf:s1');
+		});
+	});
+
 	describe('layout-only routes and index children', () => {
 		it('renders the index child when the parent route has no element', async () => {
 			window.history.pushState({}, '', '/projects');

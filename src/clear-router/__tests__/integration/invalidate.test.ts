@@ -183,6 +183,45 @@ describe('invalidate', () => {
 		expect(flightLoader).toHaveBeenCalledTimes(2);
 	});
 
+	it('drops the cache entry when the forced refresh after an in-flight prefetch fails', async () => {
+		let resolvePrefetch!: (value: string) => void;
+		const flightLoader = vi
+			.fn()
+			.mockImplementationOnce(
+				() =>
+					new Promise<string>(resolve => {
+						resolvePrefetch = resolve;
+					})
+			)
+			.mockRejectedValueOnce(new Error('refresh failed'));
+		const routeItem = createMockRouteItem({ path: '/users', pattern: '/users', loader: flightLoader });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+		// The route is NOT active: invalidate targets an unmounted screen.
+		state.routeDataState.setState({
+			routeItem: undefined,
+			location: { pathname: '/other', search: '' },
+			status: 'active',
+			loaderState: EMPTY_LOADER_STATE,
+		});
+
+		const prefetchPromise = revalidateCache({
+			routeItem,
+			location: { pathname: '/users' },
+			reason: 'prefetch',
+		});
+		const invalidatePromise = invalidate('/users');
+		resolvePrefetch('stale prefetch');
+		await prefetchPromise;
+
+		const result = await invalidatePromise;
+
+		expect(result[0].error).toBeTruthy();
+		// The invalidated entry must not come back fresh: the completing prefetch
+		// writes its (pre-mutation) result mid-flight, and a failed forced refresh
+		// must not leave it in the cache.
+		expect(state.loaderMap.has('/users')).toBe(false);
+	});
+
 	it('force adds path even if not in cache', async () => {
 		state.routeDataState.setState({
 			routeItem: createMockRouteItem({ loader }),
