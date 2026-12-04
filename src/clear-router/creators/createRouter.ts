@@ -27,6 +27,13 @@ const parseClientRouteItem = (
 ): RouteItem[] => {
 	warnAboutRepeatedParentPath(parentPattern, el);
 	const pattern = `${parentPattern}/${el.path}`.replace(/\/+/g, '/');
+	if (import.meta.env.DEV && el.loader && el.children?.length) {
+		console.warn(
+			`[clear-router] Route "${pattern}" declares a loader and children — a parent loader never runs: ` +
+				"only the matched leaf's loader loads (the cache is one entry per pathname+search). " +
+				'Move the loader to the leaf; the layout can read its data via useLoaderState or context.'
+		);
+	}
 	const preloadElement = isLazy(el.element)
 		? createLazyComponent(el.element.importFn, el.fallback).preloadElement
 		: undefined;

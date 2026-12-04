@@ -67,8 +67,15 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 
 	const getCurrentAction = (actionKey: string) => {
 		const { routeItem, location } = routerState.routeDataState.getState();
-		if (!routeItem) throw new Error('Route not found');
-		if (!routeItem.actions) throw new Error('Route action creator not found');
+		if (!routeItem)
+			throw new Error(
+				`Route not found: useSubmitAction/useAction can only be called from a rendered route — no route matches "${location.pathname}".`
+			);
+		if (!routeItem.actions)
+			throw new Error(
+				`Route "${routeItem.pattern}" declares no actions — actions are per-leaf and are not inherited ` +
+					'from parent routes (unlike layout/externalCache); declare them on the route that calls the hook.'
+			);
 		const action = routeItem.actions(getPartialLoaderArgs(routerState.contextState, location, routeItem))[
 			actionKey
 		];

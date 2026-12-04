@@ -129,6 +129,12 @@ below):
   replace content with `errorElement`.
 - **Routes without a `loader` never have loader data.** Such routes commit
   `status: 'active'` with `data === undefined`; an element there must not read `data`.
+- **Loaders and actions are per-leaf.** A `loader` on a parent route never runs — only the matched
+  leaf loads (one cache entry per `pathname + search`); a `useLoaderState()` inside a layout reads
+  the leaf's data, so its type must describe the leaf, not the layout. `actions` are not inherited:
+  declare them on every leaf whose components call the action hooks. Dev guards: `createRouter`
+  warns when a route declares a loader together with children, and the hooks error with the fix
+  in the message.
 - **Aborts are automatic.** Each navigation has one signal, passed to the loader;
   superseding a navigation cancels the previous flight. Do not create your own
   `AbortController` for loaders.

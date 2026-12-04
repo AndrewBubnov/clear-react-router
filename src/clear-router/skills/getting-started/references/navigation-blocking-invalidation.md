@@ -1,9 +1,17 @@
-#Take invalidation paths from the actual route declarations — `'/tasks/:taskId'`,
+# Navigation, blocking, invalidation, actions
+
+Take invalidation paths from the actual route declarations — `'/tasks/:taskId'`,
 `'/tasks'` — not from `location.pathname` remembered from another screen. A wrong
 path invalidates the wrong screen or nothing (cache-only paths never fetch).
 Trailing slashes are normalized, so `'/tasks/'` hits the same cache identity as
 `'/tasks'`.
- Navigation, blocking, invalidation, actions
+
+Related-screen misses come from paths typed from memory at every call site. Keep one map per
+entity next to the action and invalidate from it:
+`const TASK_ROUTES = { list: '/tasks', detail: '/tasks/:taskId' }` —
+`invalidate(TASK_ROUTES.list)` after a list-wide mutation, `invalidate(TASK_ROUTES.detail)`
+(never the current route — see below) after a row mutation.
+
 
 ## useNavigate
 
@@ -59,6 +67,10 @@ A prefetch is never a superseder: it rides an already running flight for the sam
 and never aborts it — safe to hover aggressively.
 
 ## Actions (mutations)
+
+Per-leaf: `actions` live on the route that calls the hooks and are **not inherited** from
+parents (unlike `layout`/`externalCache`) — declaring them on a section does nothing for its
+leaves, and the hooks error with the fix in the message.
 
 ```tsx
 // Route config

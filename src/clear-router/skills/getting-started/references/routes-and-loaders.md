@@ -53,6 +53,9 @@ loader: ({ params, searchParams, context, setContext, location, signal, attempt 
 - Key: `pathname + search`. Same path with a different query = a different entry.
 - Fresh within `staleTime` (route-level) or `defaultStaleTime` (Router prop) → the loader
   does not re-run; revisits are instant.
+- Per-leaf: only the **matched** route's loader runs — a `loader` on a parent route never
+  executes (one cache entry per `pathname + search`); `createRouter` warns in dev. A layout
+  that calls `useLoaderState()` receives the leaf's data, so its type must describe the leaf.
 - Router-level defaults: `defaultStaleTime`, `defaultRetry`, `defaultMinLoaderDuration`
   (minimum pending time — prevents skeleton flashing on fast loaders), `maxCacheSize`
   (LRU-style eviction), `gcTime` on routes for idle eviction.

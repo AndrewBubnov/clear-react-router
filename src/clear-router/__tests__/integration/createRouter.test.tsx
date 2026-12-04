@@ -93,6 +93,31 @@ describe('createRouter', () => {
 		expect(result[1].pattern).toBe('/*');
 	});
 
+	it('warns when a parent route declares a loader together with children', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const routes: ClientRouteItem[] = [
+			{
+				path: '/projects',
+				layout: TestElement,
+				loader: () => Promise.resolve({ project: 'p' }),
+				children: [{ path: ':projectId', element: TestElement, loader: () => Promise.resolve({ stats: [] }) }],
+			},
+		];
+
+		createRouter(routes);
+
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('never runs'));
+	});
+
+	it('does not warn when a leaf route declares a loader', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const routes: ClientRouteItem[] = [{ path: '/projects', element: TestElement, loader: () => Promise.resolve(1) }];
+
+		createRouter(routes);
+
+		expect(warn).not.toHaveBeenCalled();
+	});
+
 	it('warns when a child path repeats the parent prefix', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const routes: ClientRouteItem[] = [
