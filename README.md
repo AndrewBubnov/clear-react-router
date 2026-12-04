@@ -122,14 +122,9 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 
 > **Route matching is order-sensitive:** the first matching route wins. Declare static siblings (`/users/new`) before dynamic ones (`/users/:id`), and a `*` catch-all last — in dev mode a warning fires for a shadowed route, a same-shape duplicate, or a catch-all that is not last.
 
-> Route options are **per-leaf**: each route's `staleTime`, `retry`, `gcTime`, etc. apply to that route only (app-wide defaults come from `<Router>` props). The only options inherited from a parent to all its descendants are `layout` and `externalCache` (a child can override either — including opting out with `externalCache: false`).
->
-> `loader` and `actions` are per-leaf too, with sharper edges. A `loader` on a parent route **never
-> runs** — only the matched route loads, and the cache is one entry per `pathname + search`; a
-> `useLoaderState()` inside a layout reads the leaf's data, so its type must describe the leaf, not
-> the layout. `actions` are not inherited: declare them on every leaf whose components call
-> `useSubmitAction` / `useAction` / `useActionState`. `createRouter` warns in dev when a route
-> declares a loader together with children, and the action hooks error with the fix in the message.
+**Route options are per-leaf:** each route's `staleTime`, `retry`, `gcTime`, etc. apply to that route only (app-wide defaults come from `<Router>` props). The only options inherited from a parent to all its descendants are `layout` and `externalCache` (a child can override either — including opting out with `externalCache: false`).
+
+**A `loader` on a parent route never runs** — only the matched route loads, and the cache is one entry per `pathname + search`; a `useLoaderState()` inside a layout reads the leaf's data, so its type must describe the leaf, not the layout. `createRouter` warns in dev when a route declares a loader together with children.
 
 | Property                    | Type                                                                                                                                          | Description                                                                                                                                                                                                                                                         |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
