@@ -86,6 +86,42 @@ const saveNote = useAction('saveNote', { onSuccess, onError }); // raw call
 Actions are route-owned mutations; after a successful action the affected loader data is
 invalidated so the UI reflects the mutation without manual refreshes.
 
+## A mutation refreshing several screens
+
+The full flow in one place: the entity route map next to the action, per-leaf `actions`,
+automatic invalidation of the current route, a manual list for related screens, and the
+failure path.
+
+```tsx
+// One map per entity — the source of invalidation paths (never typed from memory).
+const TASK_ROUTES = { list: '/tasks', detail: '/tasks/:taskId', project: '/projects/:projectId' };
+
+// Route config — the leaf that hosts the form (actions are per-leaf).
+{
+  path: '/tasks/:taskId',
+  element: <TaskPage />,
+  actions: ({ params }) => ({
+    setStatus: async ({ status }) => api.setStatus(params.taskId, status),
+  }),
+}
+
+// Component rendered by that leaf.
+const { submit, isSubmitting, error } = useSubmitAction<{ status: string }>('setStatus');
+const invalidate = useInvalidate();
+
+const setStatus = async (status: string) => {
+  const { error } = await submit({ status }); // automatic invalidation covers /tasks/:taskId
+  if (error) return;                          // a failed action must not refresh screens
+  await invalidate([TASK_ROUTES.list, TASK_ROUTES.project]); // related screens only
+};
+```
+
+- `submit` resolves to `{ data, error }` and also fills the hook's `error` state — check it
+  before invalidating, so a failed action does not refresh screens around data that never
+  changed.
+- An optimistic override on this screen is replaced by the automatic loader refetch; the
+  recipe lives in `optimistic-mutations.md`.
+
 ## Scroll restoration
 
 `scrollRestoration: true` (window) or an array of container ids (`'feed'`, `'gallery'`).
