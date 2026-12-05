@@ -1,4 +1,4 @@
-import { PropsWithChildren, type ComponentType, type ReactNode } from 'react';
+import { PropsWithChildren, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { router } from '../instance';
 import { useNavigation } from '../hooks/useNavigation';
 import { useApplyCustomAnimation } from '../hooks/useApplyCustomAnimation';
@@ -39,7 +39,9 @@ export const Router = ({
 	defaultScrollRestorationBehavior = 'auto',
 	errorBoundary: ErrorBoundary = EmptyBoundary,
 	enableCacheSnapshot = false,
-}: RouterProps) => {
+}: RouterProps): ReactElement | null => {
+	// Explicit ReactElement | null return: an inferred ReactNode leaks into
+	// dist d.ts and breaks consumers on @types/react 18 (TS2786, JSX component).
 	warnIfRawRoutes(routes);
 
 	const isMobileDevice = isMobile();
@@ -93,7 +95,7 @@ export const Router = ({
 		<Boundary key={location.pathname}>{renderElement(routeItem.element)}</Boundary>
 	);
 
-	return routeItem.layouts.reduceRight<ReactNode>(
+	return routeItem.layouts.reduceRight<ReactElement>(
 		(acc, Layout) => {
 			const Wrapper = Layout as ComponentType<{ children: ReactNode }>;
 			return <Wrapper>{acc}</Wrapper>;

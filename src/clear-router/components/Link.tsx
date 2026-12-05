@@ -80,7 +80,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath exte
 	onMouseEnter: onMouseEnterProp,
 	onMouseLeave: onMouseLeaveProp,
 	...rest
-}: LinkProps<T, TPath>) => {
+}: LinkProps<T, TPath>): ReactElement => {
 	// A query may ride in `to` ('/items?filter=x'); the `search` prop, when
 	// given, takes precedence over the query embedded in `to`.
 	const [toPathname, toSearch] = splitPathAndSearch(to ?? '');

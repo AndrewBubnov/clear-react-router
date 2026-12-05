@@ -60,7 +60,7 @@ make a rollback look broken). List related routes only.
 
 ## Prefetch
 
-Router prop `defaultPrefetch: 'hover' | 'viewport' | 'none'` (device-aware default).
+Router prop `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-aware default).
 `<Link>` options: `prefetch` (per-link override), `hoverPrefetchDelay` (ms),
 `preloadElement` runs the lazy import early. Concurrency: 4 desktop / 2 mobile.
 A prefetch is never a superseder: it rides an already running flight for the same key

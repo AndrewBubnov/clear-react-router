@@ -100,7 +100,7 @@ below):
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
   `useAction` (bare call) / `useActionState` (`{ run, isPending, data, error }`),
   with automatic invalidation of affected cache.
-- **Prefetch** — `defaultPrefetch: 'hover' | 'viewport' | 'none'` (device-aware
+- **Prefetch** — `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-aware
   default), per-link `prefetch` override and `hoverPrefetchDelay`, concurrency 4/2,
   a prefetch never supersedes a running flight.
 - **Scroll restoration** — `scrollRestoration` (window or named containers),
