@@ -83,6 +83,16 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		return action;
 	};
 
+	// One function per instance: usePrefetch() must return a stable identity so
+	// the result can live in effect dependency arrays.
+	const prefetchTarget = (arg: string | Location, signal?: AbortSignal) => {
+		if (typeof arg === 'string') {
+			const [pathname, search] = splitPathAndSearch(arg);
+			return prefetch({ pathname, search }, signal);
+		}
+		return prefetch(arg, signal);
+	};
+
 	return {
 		runtime: { navigate, invalidate, prefetch, syncCacheSnapshot, resetRouterState },
 		hooks: {
@@ -119,6 +129,9 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 					await navigate({ ...arg, search, prevLocation });
 				}
 			},
+			// Same input grammar as useNavigate (string or Location); no list/policy
+			// conveniences — scheduling a warmup belongs to the calling component.
+			usePrefetch: () => prefetchTarget,
 			useAction: <Payload = Record<string, unknown>>(action: string, options: Options = {}) => {
 				return async (input: Payload) => {
 					try {

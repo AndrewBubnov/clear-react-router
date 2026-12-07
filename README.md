@@ -56,7 +56,7 @@ invalidates X") are verified there, not assumed. The fastest traps:
 - **Cache invalidation** - Manual route invalidation
 - **Bounded Cache** - Automatically evicts least recently used entries once `maxCacheSize` is reached, keeping memory usage predictable in long sessions
 - **Cache inspection** - Opt into a live, read-only snapshot of cached loader entries with `enableCacheSnapshot` and `useCacheSnapshot()`
-- **Prefetching** - Preload data on hover; prefetched entries of router-cached routes stay fresh for 30 seconds before the first navigation, while `externalCache` routes re-run their loader every time
+- **Prefetching** - Preload data on hover; prefetched entries of router-cached routes stay fresh for 30 seconds before the first navigation, while `externalCache` routes re-run their loader every time. `usePrefetch()` extends the same machinery to triggers a link cannot express — a table row, card or dropdown item that navigates with `onClick` — plus idle warmup
 - **Lazy Loading** - Code-split your routes with dynamic imports for optimal performance
 - **Scroll Restoration** — Automatically saves and restores scroll position when navigating back to a page (preserves user's scroll position)
 - **Optimistic navigation** — Instantly renders stale cached data while fresh data is loaded in the background.
@@ -430,6 +430,8 @@ When using a custom element via `as`, these attributes arrive in `props` togethe
 | `'none'`     | No prefetching                                                             |
 
 > A prefetched entry is considered fresh for the built-in grace window (30 seconds; never shortened by the route's `staleTime`) unless the route is flagged `externalCache`, in which case every navigation re-runs the loader — see [External data cache](#external-data-cache-tanstack-query). The first navigation within the window reuses the entry without running the loader; after that, the route's normal `staleTime` applies (by default `0`, so the next revisit revalidates). A longer route `staleTime` is never shortened by prefetching.
+>
+> These strategies belong to `<Link>` — they warm routes the user is already looking at. Interactive elements that navigate without a `<Link>` (table rows, cards, dropdown items) and idle warmup are covered by [`usePrefetch()`](#useprefetch).
 
 ### Custom elements via `as`
 
@@ -1429,6 +1431,83 @@ stays the single source of truth, and userland code can never overwrite what the
 pipeline owns. In-screen optimistic updates are a component-level pattern (see the skill
 reference "Optimistic mutations"); cross-screen mutations belong to an external store wired
 via [`externalCache`](#router) — the router owns the URL, the external cache owns the data.
+
+### `usePrefetch()`
+
+Returns a stable function that starts a `<Link prefetch>` flight — lazy chunk preloaded and
+`loader` started with the same 30-second grace — for a target you choose in code, with no
+navigating and no link element involved.
+
+**The main case: navigation that never goes through `<Link>`.** In data-heavy applications half
+the transitions are not links: a table row with `onClick`, a kanban card, a dropdown item, a
+custom select. `<Link>`'s hover/viewport strategies do not exist for them — the user hovers a
+row and the router never hears about it. `usePrefetch` restores the same behavior at any
+interactive element:
+
+```tsx
+const navigate = useNavigate();
+const prefetch = usePrefetch();
+
+<tr
+	onMouseEnter={() => prefetch(`/tasks/${task.id}`)}
+	onClick={() => navigate(`/tasks/${task.id}`)}
+/>
+```
+
+The second case is a warmup with no interaction cue at all — the screen the user will most
+likely open next, warmed while the browser is otherwise idle:
+
+```tsx
+function Warmup({ routes, ready }: { routes: string[]; ready: boolean }) {
+	const prefetch = usePrefetch();
+
+	useEffect(() => {
+		if (!ready) return;
+		const id = requestIdleCallback(() => {
+			for (const route of routes) prefetch(route); // the queue runs them 4 at a time
+		});
+		return () => cancelIdleCallback(id);
+	}, [ready, routes, prefetch]);
+
+	return null;
+}
+```
+
+`requestIdleCallback` is not decoration here: without it the effect fires at mount and a dozen
+loaders compete with the page the user is actually looking at.
+
+#### What a warmup is worth
+
+The two things a flight carries age differently:
+
+- **Code never goes stale.** Preloading the lazy chunk of a heavy page (big table, chart library)
+  is a pure win at any distance — a downloaded chunk stays downloaded.
+- **Data goes stale on the route's terms.** The prefetched entry is fresh for the built-in
+  30-second grace (never shortened by the route's `staleTime`). Warm the data long before the
+  visit and the load was wasted; the server already did the work for nobody.
+
+The queue caps concurrency at 4 desktop / 2 mobile so a long list never hits the server all at
+once, and a prefetch never supersedes a flight already running.
+
+#### Semantics
+
+- Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a
+  `Location` object — same grammar as `useNavigate` minus back/typed-path.
+- The returned function never changes identity between renders, so it can live in effect
+  dependency arrays.
+- An optional second argument accepts an `AbortSignal` (for example a controller aborted on
+  unmount).
+- Best-effort, not navigation: an invalid target resolves quietly, loader errors are swallowed.
+  Nothing is awaited for rendering — do not build UI state on the result.
+
+#### Warmup vs `invalidate()`
+
+`invalidate()` with a concrete uncached path also fetches — but the entry is written with the
+**route's own `staleTime`** (no 30-second grace). With the default `staleTime: 0` that entry is
+stale instantly, so the first visit re-runs the loader anyway and the warmup bought nothing.
+Use `usePrefetch` for warming; use `invalidate()` for what it means — data you hold is dirty.
+For a route with a long `staleTime` an `invalidate()` call doubles as a warmup by coincidence,
+but that is an emergent side effect, not the contract.
 
 ### `resetRouterState()`
 

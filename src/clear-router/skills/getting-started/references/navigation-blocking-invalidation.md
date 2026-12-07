@@ -66,6 +66,42 @@ Router prop `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-
 A prefetch is never a superseder: it rides an already running flight for the same key
 and never aborts it — safe to hover aggressively.
 
+`usePrefetch()` extends `<Link prefetch>` machinery to triggers a link cannot express. The main
+case is navigation that never goes through `<Link>` — a table row, kanban card or dropdown item
+that navigates with `onClick` has no hover prefetch today; restore it at the element:
+
+```tsx
+const navigate = useNavigate();
+const prefetch = usePrefetch();
+<tr onMouseEnter={() => prefetch(`/tasks/${task.id}`)} onClick={() => navigate(`/tasks/${task.id}`)} />
+```
+
+The second case is idle warmup of the screen the user will most likely open next:
+
+```tsx
+const prefetch = usePrefetch();
+useEffect(() => {
+	if (!authReady) return;
+	const id = requestIdleCallback(() => HEAVY.forEach(route => prefetch(route)));
+	return () => cancelIdleCallback(id);
+}, [authReady]);
+```
+
+`requestIdleCallback` is not decoration: without it the effect fires at mount and the loaders
+compete with the page the user is looking at. Two currencies age differently: **code never goes
+stale** (a preloaded lazy chunk stays preloaded — the always-worth part), **data goes stale on
+the route's terms** (the entry is fresh for the 30s grace; warm long before the visit and the
+loader ran for nobody).
+
+Input: a string (pathname, optionally with `?query`) or a `Location` object; the function is
+stable across renders, so it can live in effect dependency arrays; a second `AbortSignal`
+argument cancels the flight (e.g. a controller aborted on unmount). Best-effort, not navigation:
+invalid targets resolve quietly, loader errors are swallowed — do not build UI state on the
+result.
+
+Do not use `invalidate()` as a warmer: an invalidate-written entry gets the route's own
+`staleTime` (no grace) — with the default `0` the warmed data is stale before the visit.
+
 ## Actions (mutations)
 
 Per-leaf: `actions` live on the route that calls the hooks and are **not inherited** from

@@ -218,6 +218,8 @@ export type RouterType = {
 			(arg: NavigationLocation | string | -1): Promise<void>;
 			<const TPath extends string>(arg: NavigatePathArg<TPath>): Promise<void>;
 		};
+		/** Warms a route without navigation: runs its lazy preload and loader (reason 'prefetch', 30s grace). Same input grammar as useNavigate minus back/typed-path. Invalid targets resolve quietly — prefetch is best-effort, not navigation. */
+		usePrefetch(): (arg: string | Location, signal?: AbortSignal) => Promise<void>;
 		useAction<Payload = Record<string, unknown>>(
 			action: string,
 			options?: Options

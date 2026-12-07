@@ -5,6 +5,7 @@ export { useParams } from './hooks/useParams';
 export { useLocation } from './hooks/useLocation';
 export { useLoaderState } from './hooks/useLoaderState';
 export { useInvalidate } from './hooks/useInvalidate';
+export { usePrefetch } from './hooks/usePrefetch';
 export { useBlocker } from './hooks/useBlocker';
 export { useAction } from './hooks/useAction';
 export { useRouteStatus } from './hooks/useRouteStatus';
