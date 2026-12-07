@@ -44,7 +44,9 @@ const parseClientRouteItem = (
 		externalCache,
 		pattern,
 		element: resolve(el.element, el.fallback),
-		errorElement: resolve(el.errorElement, el.fallback),
+		// Parse boundary: the declared contract type was checked on the client item;
+		// resolve() only swaps a lazy component in.
+		errorElement: resolve(el.errorElement, el.fallback) as RouteItem['errorElement'],
 		preloadElement,
 		layouts,
 	};

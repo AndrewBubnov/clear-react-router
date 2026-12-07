@@ -11,6 +11,14 @@ export type LazyComponent = {
 
 export type RenderElement = unknown;
 
+// Framework-free structural stand-ins so the error-injection contract stays
+// expressible without importing react (machine-enforced in core): the runtime
+// passes exactly `{ error: Error }` into errorElement / defaultErrorElement.
+// Real React shapes satisfy both — function components covariantly, elements
+// structurally.
+type ErrorElementLike = { type: unknown; props: unknown; key?: string | number | null };
+type ErrorComponent = (props: { error: Error }) => unknown;
+
 type LoaderArgs = {
 	context: Record<string, unknown>;
 	params: Record<string, string>;
@@ -40,7 +48,7 @@ export type ClientRouteItem = {
 	): Promise<unknown>;
 	loaderFallback?: RenderElement;
 	/** Rendered on beforeLoad/loader failure. The component receives `{ error }` in props. */
-	errorElement?: RenderElement | LazyComponent;
+	errorElement?: ErrorComponent | LazyComponent | ErrorElementLike;
 	fallback?: RenderElement;
 	layout?: RenderElement;
 	children?: ClientRouteItem[];
@@ -135,7 +143,7 @@ export type RouterProps = {
 	/** `externalCache` fallback for routes that don't declare it. */
 	defaultExternalCache?: boolean;
 	defaultLoaderFallback?: RenderElement;
-	defaultErrorElement?: RenderElement;
+	defaultErrorElement?: ErrorComponent | ErrorElementLike;
 	defaultPrefetch?: 'hover' | 'render' | 'viewport' | 'none';
 	defaultHoverPrefetchDelay?: number;
 	defaultMinLoaderDuration?: number;

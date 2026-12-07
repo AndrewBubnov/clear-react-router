@@ -87,7 +87,8 @@ below):
   `keepPreviousData` (previous data held during pending, same element),
   `loaderFallback` / `defaultLoaderFallback`, `minLoaderDuration` /
   `defaultMinLoaderDuration` (no skeleton flashing), `errorElement` /
-  `defaultErrorElement`.
+  `defaultErrorElement`. Always declare one of the two: with no fallback anywhere a failed
+  initial load renders an empty page (dev warning points at the missing declaration).
 - **External data cache** — `externalCache` route flag (+ `defaultExternalCache`):
   hand freshness to TanStack Query or similar; the router stores values but never
   claims them fresh.

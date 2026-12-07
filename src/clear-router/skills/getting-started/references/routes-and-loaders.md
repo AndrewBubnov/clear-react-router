@@ -76,6 +76,8 @@ Deciding what to render while a navigation loads, in priority order:
 `keepPreviousData` applies only when the pending navigation targets the same element
 (identity from the routes config) and the previous `loaderState` has data — e.g. changing
 table filters. A failed loader always replaces kept data with `errorElement`.
+With no fallback declared anywhere (route `errorElement`, `<Router defaultErrorElement>`),
+the failed page renders empty — in development the router warns once per route.
 
 A pending status is still reported by `useRouteStatus()` — use it for badges instead of
 blocking the table (an "updating…" chip that shifts layout is an anti-pattern here).

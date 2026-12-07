@@ -10,6 +10,7 @@ import { renderElement } from '../utils/renderElement';
 import { isMobile } from '../utils/utils';
 import { STANDARD_PREFETCH_DELAY } from '../constants';
 import { warnIfRawRoutes } from '../utils/warnIfRawRoutes';
+import { warnIfMissingErrorElement } from '../utils/warnMissingErrorElement';
 import { RouterProps } from '../types';
 
 const EmptyBoundary = ({ children }: PropsWithChildren) => children;
@@ -84,6 +85,8 @@ export const Router = ({
 	useNavigation();
 
 	if (!routeItem) return renderElement(loadingContent ? defaultLoaderFallback : undefined);
+
+	if (isError && !routeItem.errorElement && !defaultErrorElement) warnIfMissingErrorElement(routeItem.pattern);
 
 	const Boundary = ErrorBoundary as ComponentType<{ children: ReactNode }>;
 
