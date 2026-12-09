@@ -105,7 +105,11 @@ below):
   then `process()` / `reset()`.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
   `useAction` (bare call) / `useActionState` (`{ run, isPending, data, error }`),
-  with automatic invalidation of affected cache.
+  with automatic invalidation of affected cache. Import hooks from `'clear-react-router'`,
+  never from `'react'` — `useActionState` collides with React 19's built-in of the same
+  name (form state, different signature).
+- **Search params** — `setSearchParams` is a navigation per call; same-tick calls compose
+  (each builds on the previous committed search, last intent wins).
 - **Prefetch** — `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-aware
   default), per-link `prefetch` override and `hoverPrefetchDelay`, concurrency 4/2,
   a prefetch never supersedes a running flight. `usePrefetch()` extends the same machinery to

@@ -22,6 +22,10 @@ setSearchParams(prev => { prev.set('page', '2'); return prev; }); // functional 
   second visit (within `staleTime`) — instant, no loader call. Pair this with
   `keepPreviousData: true` so unseen combinations keep the current rows on screen.
 - **Identical parameters are a no-op** (no duplicate history entry, no loader call).
+- **Same-tick updates compose.** Several `setSearchParams` calls in one tick chain: each builds
+  on the previous call's committed search, the last user intent wins, and no intermediate URL
+  freezes. Every call is still its own navigation — pair rapid filters with
+  `keepPreviousData: true`.
 - **Back/Forward walks the filter history**, and every entry has its own cached data.
 - Blockers and `beforeLoad` see search-param changes like any navigation.
 

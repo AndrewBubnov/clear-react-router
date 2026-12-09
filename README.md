@@ -877,6 +877,10 @@ This hook is useful when the mutation is triggered programmatically, such as fro
 The stateful sibling of `useAction`: same action lookup, but returns reactive state — no manual
 `isPending` bookkeeping around the call:
 
+> **Not React 19's `useActionState`.** The name collides with React 19's built-in hook
+> (form state, not an action runner). Import it from `clear-react-router`, never from
+> `react` — a wrong import compiles until the first call, where the signatures diverge.
+
 ```tsx
 const { run, isPending, data, error } = useActionState('refresh', {
 	onSuccess: () => toast('Updated'),
@@ -1783,6 +1787,11 @@ function ProductFilter() {
 - **Array support** — `getSearchParams` returns `string[]` when multiple values exist for the same key
 - **Functional updates** — Update parameters based on previous state without losing other params
 - **Stable reference** — `setSearchParams` reference is stable and safe to use in `useEffect`
+- **Same-tick updates compose** — multiple `setSearchParams` calls in one tick (a rapid filter
+change, a select + a text field) do not race as parallel navigations: each builds on the
+previous call's committed search, so the last user intent wins and intermediate values never
+freeze the URL. Each call is still its own navigation (see the note below) — batching into a
+single request is not part of the model; pair rapid filters with `keepPreviousData: true`.
 
 > **Note:** `getSearchParams` returns `string` for single values, `string[]` for multiple values, and `''` if the key is not found.
 
