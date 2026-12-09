@@ -104,10 +104,10 @@ below):
 - **Blocking** — `useBlocker` for dirty forms: `unblocked` → `charged` → `blocked`,
   then `process()` / `reset()`.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
-  `useAction` (bare call) / `useActionState` (`{ run, isPending, data, error }`),
-  with automatic invalidation of affected cache. Import hooks from `'clear-react-router'`,
-  never from `'react'` — `useActionState` collides with React 19's built-in of the same
-  name (form state, different signature).
+  `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`),
+  with automatic invalidation of affected cache. The stateful hook was renamed from
+  `useActionState` — that name collided with React 19's built-in (form state, different
+  signature); pre-3.0 docs and skills may still use the old name.
 - **Search params** — `setSearchParams` is a navigation per call; same-tick calls compose
   (each builds on the previous committed search, last intent wins).
 - **Prefetch** — `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-aware

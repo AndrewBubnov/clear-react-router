@@ -11,7 +11,7 @@ import {
 	useRouterContext,
 	useNavigate,
 	useSubmitAction,
-	useActionState,
+	useRouteActionState,
 	useInvalidate,
 } from '../..';
 import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
@@ -452,7 +452,7 @@ describe('Router integration', () => {
 	);
 
 	it(
-		'exposes action run state through useActionState',
+		'exposes action run state through useRouteActionState',
 		async () => {
 			let resolveSave!: (value: string) => void;
 			const save = vi.fn(
@@ -462,7 +462,7 @@ describe('Router integration', () => {
 					})
 			);
 			function SaveButton() {
-				const { run, isPending, data } = useActionState('save');
+				const { run, isPending, data } = useRouteActionState('save');
 				return (
 					<button data-testid="save" onClick={() => run({})}>
 						{isPending ? 'Pending…' : ((data as string) ?? 'Save')}

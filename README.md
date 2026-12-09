@@ -730,7 +730,7 @@ const routes = createRouter([
 
 Defines route-specific actions for handling data mutations such as creating, updating, or deleting resources.
 
-Actions are available through the `useSubmitAction`, `useAction` and `useActionState` hooks. After a
+Actions are available through the `useSubmitAction`, `useAction` and `useRouteActionState` hooks. After a
 successful action, the route where the action was triggered is **automatically invalidated** — for
 every action hook, without configuration. Because of that, never add the current route to a manual
 `invalidate([...])` after an action: the automatic invalidation plus a manual one means a second
@@ -876,17 +876,17 @@ const handleClick = async () => await save({ data: 'Hello world!' });
 
 This hook is useful when the mutation is triggered programmatically, such as from dialogs, context menus, drag-and-drop interactions, keyboard shortcuts, or custom UI components.
 
-### `useActionState()`
+### `useRouteActionState()`
 
 The stateful sibling of `useAction`: same action lookup, but returns reactive state — no manual
 `isPending` bookkeeping around the call:
 
-> **Not React 19's `useActionState`.** The name collides with React 19's built-in hook
-> (form state, not an action runner). Import it from `clear-react-router`, never from
-> `react` — a wrong import compiles until the first call, where the signatures diverge.
+> **Renamed from `useActionState`** (next major): the old name collided with React 19's built-in
+> hook — form state, not an action runner — and a wrong import compiled until the first call,
+> where the signatures diverge. If upgrading, update imports to `useRouteActionState`.
 
 ```tsx
-const { run, isPending, data, error } = useActionState('refresh', {
+const { run, isPending, data, error } = useRouteActionState('refresh', {
 	onSuccess: () => toast('Updated'),
 });
 
@@ -902,10 +902,10 @@ const { run, isPending, data, error } = useActionState('refresh', {
 | `data` | `unknown` | Result of the last successful run |
 | `error` | `Error \| null` | Error of the last failed run |
 
-`Payload` is typed by the hook's type argument (`useActionState<Payload>('action')`), same as
-`useSubmitAction`. `useActionState` keeps its state per component instance — two components
+`Payload` is typed by the hook's type argument (`useRouteActionState<Payload>('action')`), same as
+`useSubmitAction`. `useRouteActionState` keeps its state per component instance — two components
 calling the same action track their own runs; it has no global pending store. Use `useAction`
-when you only need a callable, `useActionState` when the button should know it's working,
+when you only need a callable, `useRouteActionState` when the button should know it's working,
 `useSubmitAction` for native `<form>` flows.
 
 ### Optimistic updates
@@ -916,13 +916,13 @@ backed by the action's automatic invalidation for the authoritative refresh:
 
 ```tsx
 import { useState } from 'react';
-import { useLoaderState, useActionState } from 'clear-react-router';
+import { useLoaderState, useRouteActionState } from 'clear-react-router';
 
 type Task = { id: string; title: string; done: boolean };
 
 const TaskRow = ({ task }: { task: Task }) => {
 	const { data } = useLoaderState<{ tasks: Task[] }>();
-	const { run, isPending } = useActionState('toggleTask');
+	const { run, isPending } = useRouteActionState('toggleTask');
 
 	// Local mirror: the only place the optimistic value lives.
 	const [override, setOverride] = useState<boolean | null>(null);

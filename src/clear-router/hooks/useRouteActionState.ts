@@ -9,7 +9,7 @@ type Options = {
 // useAction keeps its bare-function shape for event-handler ergonomics; this hook
 // is its stateful sibling: run + reactive isPending, like useSubmitAction without
 // the form bindings.
-export const useActionState = <Payload = Record<string, unknown>>(action: string, options?: Options) => {
+export const useRouteActionState = <Payload = Record<string, unknown>>(action: string, options?: Options) => {
 	const currentAction = router.hooks.useAction<Payload>(action, options);
 	const [data, setData] = useState<unknown>();
 	const [error, setError] = useState<Error | null>(null);

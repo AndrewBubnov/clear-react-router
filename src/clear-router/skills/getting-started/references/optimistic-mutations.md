@@ -12,13 +12,13 @@ Apply the change to local state immediately, run the action, invalidate on succe
 action already does this), roll back on failure:
 
 ```tsx
-import { useLoaderState, useActionState, useInvalidate } from 'clear-react-router';
+import { useLoaderState, useRouteActionState, useInvalidate } from 'clear-react-router';
 
 type Task = { id: string; title: string; done: boolean };
 
 const TaskRow = ({ task }: { task: Task }) => {
 	const { data } = useLoaderState<{ tasks: Task[] }>();
-	const { run, isPending } = useActionState('toggleTask');
+	const { run, isPending } = useRouteActionState('toggleTask');
 	const invalidate = useInvalidate();
 
 	// Local mirror: the only place the optimistic value lives.
@@ -52,7 +52,7 @@ const TaskRow = ({ task }: { task: Task }) => {
    override is a delta, not a copy. Nothing to restore manually — clearing the override
    reverts to whatever is authoritative.
 2. **The action runs the invalidation.** Every action hook (`useSubmitAction`, `useAction`,
-   `useActionState`) invalidates the route it ran on after success, so the loader refetch
+   `useRouteActionState`) invalidates the route it ran on after success, so the loader refetch
    replaces the optimistic value with server truth. Do not add a second `invalidate()` for the success path — and never add the
    current route to a manual `invalidate([...])`: the action has already covered it, and
    the double refetch can swallow a one-shot server failure, making the rollback *look*
