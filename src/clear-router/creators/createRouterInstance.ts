@@ -66,7 +66,10 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	const publish = createPublishRefresh(routerState.routeDataState);
 	const navigate = createNavigate(routerState, revalidateCache, syncCacheSnapshot, publish);
 	const invalidate = createInvalidate(routerState, revalidateCache, syncCacheSnapshot, publish);
-	const resetRouterState = createResetRouterState(routerState, syncCacheSnapshot);
+	const resetRouterState = createResetRouterState(routerState, syncCacheSnapshot, () => {
+		revalidateCache.cancelFlights();
+		navigate.cancelInFlight();
+	});
 
 	const prefetch = createPrefetch(routerState, revalidateCache);
 

@@ -1,10 +1,14 @@
 import type { Location, RouterState } from '../types';
 import { resetMissedInvalidationWarnings } from './invalidate';
 
-// Returns every store to its pristine initial value. Test/Storybook DX: a scenario
-// starts from a clean singleton (cache, context, blocker, scroll positions) without
-// remounting the app. Call it in beforeEach, before any history setup.
-export const createResetRouterState = (state: RouterState, syncCacheSnapshot: () => void) => () => {
+// Returns every store to its pristine initial value and cancels in-flight
+// work (polling, loader flights, the pending navigation) so nothing started
+// before the reset can write into the cleared state. Test/Storybook DX: a
+// scenario starts from a clean singleton (cache, context, blocker, scroll
+// positions) without remounting the app. Call it in beforeEach, before any
+// history setup.
+export const createResetRouterState =
+	(state: RouterState, syncCacheSnapshot: () => void, cancelWork: () => void) => () => {
 	state.loaderMap.clear();
 	state.loadingPromises.clear();
 	state.routeDataState.setState({
@@ -20,4 +24,5 @@ export const createResetRouterState = (state: RouterState, syncCacheSnapshot: ()
 	state.cacheSnapshotState.setState([]);
 	resetMissedInvalidationWarnings();
 	syncCacheSnapshot();
+	cancelWork();
 };

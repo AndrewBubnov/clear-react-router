@@ -27,6 +27,20 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 	const { loaderMap, loadingPromises, contextState, routeDataState } = routerState;
 	const flightOwners = new Map<string, AbortController | AbortSignal>();
 	const flightReasons = new Map<string, RevalidateCacheArgs['reason']>();
+	let generation = 0;
+
+	// Reset path: abort flights this closure owns and invalidate every token
+	// captured before the reset, so a late completion cannot write into the
+	// cleared cache. External signals stay un-aborted (not ours to cancel);
+	// clearing the owner map already discards their results via isOwner().
+	const cancelFlights = () => {
+		generation++;
+		for (const owner of flightOwners.values()) {
+			if (owner instanceof AbortController) owner.abort();
+		}
+		flightOwners.clear();
+		flightReasons.clear();
+	};
 
 	const evict = () => {
 		if (loaderMap.size <= routerConfig.maxCacheSize) return;
@@ -55,13 +69,18 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 
 	const revalidateCache = async (
 		{ routeItem, location, signal, force, reason }: RevalidateCacheArgs,
-		retried = 0
+		retried = 0,
+		flightGeneration?: number
 	): LoadingPromise => {
 		if (!routeItem?.loader) return;
 		// An already-aborted caller would start a flight whose result is
 		// discarded — and would supersede a live flight for nothing. Null =
 		// 'nothing happened', same sentinel as every other discarded flight.
 		if (signal?.aborted) return null;
+		// A retry chain resumed after a reset belongs to the pre-reset
+		// generation: discard it instead of starting a fresh flight.
+		if (flightGeneration !== undefined && flightGeneration !== generation) return null;
+		const gen = flightGeneration ?? generation;
 
 		// The Router-level default is applied here, in the core, and still
 		// respects an explicit `externalCache: false` on the route.
@@ -126,7 +145,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				});
 				// Superseded or aborted flights have no authoritative result: return
 				// null so callers treat it as 'nothing happened' (their guards skip it).
-				if (!isOwner() || effectiveSignal.aborted) return null;
+				if (!isOwner() || effectiveSignal.aborted || gen !== generation) return null;
 				const resolvedStaleTime = routeItem.staleTime ?? routerConfig.defaultStaleTime ?? 0;
 				loaderMap.set(path, {
 					state: { data: result, beforeLoadError: null, loaderError: null },
@@ -142,7 +161,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				syncCacheSnapshot();
 				return { data: result, error: null };
 			} catch (error) {
-				if (effectiveSignal.aborted || !isOwner()) return null;
+				if (effectiveSignal.aborted || !isOwner() || gen !== generation) return null;
 				const retry = getRetry(routeItem);
 				if (retry && retry.count > retried) {
 					if (isOwner()) {
@@ -154,7 +173,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 					// A bare `return promise` runs the finally synchronously and wipes this retry
 					// flight's owner entries (both share the owner token) — the retry's result
 					// would then be discarded as 'not owner'. Await keeps the finally after the chain.
-					return await revalidateCache({ routeItem, location, signal, force, reason }, retried + 1);
+					return await revalidateCache({ routeItem, location, signal, force, reason }, retried + 1, gen);
 				} else {
 					return { data: null, error };
 				}
@@ -172,5 +191,5 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 		syncCacheSnapshot();
 		return promise;
 	};
-	return revalidateCache;
+	return Object.assign(revalidateCache, { cancelFlights });
 };

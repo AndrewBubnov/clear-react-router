@@ -88,6 +88,56 @@ describe('resetRouterState', () => {
 		await waitFor(() => expect(screen.getByTestId('context')).toHaveTextContent('{}'));
 	});
 
+	it('stops polling instead of refilling the cleared cache', async () => {
+		const loader = vi.fn().mockResolvedValue('live data');
+		const LiveView = () => {
+			const { data } = useLoaderState<string>();
+			return <div>{data}</div>;
+		};
+		const routes = createRouter([{ path: '/', element: <LiveView />, loader, pollingInterval: 20 }]);
+		render(<Router routes={routes} />);
+
+		await waitFor(() => expect(screen.getByText('live data')).toBeInTheDocument());
+
+		resetRouterState();
+		const callsAtReset = loader.mock.calls.length;
+
+		// An interval that survived the reset would keep calling the loader and
+		// repopulate the cleared cache; allow one tick already in flight.
+		await new Promise(resolve => setTimeout(resolve, 150));
+		expect(loader.mock.calls.length).toBeLessThanOrEqual(callsAtReset + 1);
+	});
+
+	it('does not let a navigation started before the reset commit after it', async () => {
+		const StatusProbe = () => <div data-testid="status">{useRouteStatus()}</div>;
+		let resolveLoader!: (value: string) => void;
+		const loader = vi.fn(
+			() =>
+				new Promise<string>(resolve => {
+					resolveLoader = resolve;
+				})
+		);
+		const routes = createRouter([{ path: '/users', element: <UsersView />, loader }]);
+		window.history.pushState({}, '', '/users');
+		render(
+			<div>
+				<Router routes={routes} />
+				<StatusProbe />
+			</div>
+		);
+
+		await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+
+		resetRouterState();
+		await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('idle'));
+
+		resolveLoader('late data');
+		await new Promise(resolve => setTimeout(resolve, 50));
+
+		expect(screen.getByTestId('status')).toHaveTextContent('idle');
+		expect(screen.queryByText('late data')).not.toBeInTheDocument();
+	});
+
 	it('returns the route status to idle', async () => {
 		const StatusProbe = () => <div data-testid="status">{useRouteStatus()}</div>;
 		const loader = vi.fn().mockResolvedValue('users data');

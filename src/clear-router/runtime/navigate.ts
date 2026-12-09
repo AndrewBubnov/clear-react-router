@@ -301,5 +301,14 @@ export const createNavigate = (
 		void afterLoad(nextItem, nextLocation, params);
 	};
 
-	return navigate;
+	// Reset path: supersede any in-flight navigation (the seq guards drop its
+	// commit), abort its signal, and stop polling so no tick refills the
+	// cleared cache or republishes into the pristine route.
+	const cancelInFlight = () => {
+		navigationSeq++;
+		abortController?.abort();
+		stopPolling();
+	};
+
+	return Object.assign(navigate, { cancelInFlight });
 };
