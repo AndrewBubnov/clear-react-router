@@ -113,4 +113,19 @@ describe('useBreadcrumbs', () => {
 		await instance.runtime.navigate({ pathname: '/' });
 		expect(instance.hooks.useBreadcrumbs()).toEqual([]);
 	});
+
+	// A subtree catch-all is a wildcard segment, not a place: '/files/*' as a crumb
+	// links nowhere and its label '*' says nothing. Crumbs name the branch up to it.
+	it('skips a subtree catch-all segment and keeps the crumbs before it', async () => {
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/files', pattern: '/files' }),
+				createMockRouteItem({ path: '/files/*', pattern: '/files/*' }),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+
+		await instance.runtime.navigate({ pathname: '/files/a/b' });
+		expect(instance.hooks.useBreadcrumbs()).toEqual([{ path: '/files', label: 'files' }]);
+	});
 });

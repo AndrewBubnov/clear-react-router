@@ -378,6 +378,7 @@ Component for client-side navigation with prefetch support, active state detecti
 `Link` (like every router hook) works outside `<Router>` — all state lives in a global store, there is no React context. Only back/forward-button handling needs a mounted `<Router>`.
 
 Rule of thumb: `to` for plain URLs, `path` + `params` when you want the pattern checked and segments URL-encoded.
+
 > The `params` prop applies only with `path` — with a bare `to` it is ignored and the href keeps the
 > raw pattern (`/tasks/:taskId`). The type system already rejects the mix (and a dev warning fires
 > once for untyped/JS usage), so do not silence the TS error with a cast; switch to `path`.
@@ -1539,27 +1540,30 @@ const product = useLoaderState().data as Product | undefined;
 			{crumb.label ?? (crumb.path === lastParamPath ? product?.name : crumb.path)}
 		</span>
 	))}
-</nav>
+</nav>;
 ```
 
 Semantics:
 
 - Only **declared** routes become crumbs — a prefix that is not a route in the tree is skipped.
   The hook is a pure derivation from the current route: it holds no state and needs no cache.
-- The catch-all (`*`) and the root URL yield an empty array.
+- Catch-alls yield no crumbs of their own: the top-level `*` and the root URL yield an empty array, and a subtree `*` (e.g. the leaf `/files/*`) is skipped — crumbs stop at the declared places before it.
+
 - Crumb paths never carry a query string — sections rarely depend on it, and the cache key of a
   leaf keeps its own.
 
 **Free passenger: a precise chain refresh after a mutation.** `invalidate()` of a section root
-would hit *every* cached sibling under it (twenty visited detail pages refetch for one changed
+would hit _every_ cached sibling under it (twenty visited detail pages refetch for one changed
 row), and only the cache knows which screens the user actually visited. Breadcrumbs name
 exactly the chain, and `{ force: false }` leaves the unvisited ones alone:
 
 ```tsx
 const invalidate = useInvalidate();
-await invalidate(breadcrumbs.map(c => c.path), { force: false });
+await invalidate(
+	breadcrumbs.map(c => c.path),
+	{ force: false }
+);
 ```
-
 
 ### `resetRouterState()`
 
