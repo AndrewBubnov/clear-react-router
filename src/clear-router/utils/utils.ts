@@ -122,12 +122,12 @@ export const updateScrollMap = (routeDataState: Store<RouteData>, scrollMapState
 			};
 		}
 		const scrollingElement = document.scrollingElement;
-		const top = scrollingElement?.scrollTop ?? 0;
-		const left = scrollingElement?.scrollLeft ?? 0;
-		const entries: [string, number][] = [];
-		if (top) entries.push([WINDOW_TOP, top]);
-		if (left) entries.push([WINDOW_LEFT, left]);
-		if (!entries.length) return prevState;
+		// Both axes always recorded, zeros included: skipping a 0 entry would
+		// keep the previous visit's offset and resurrect it on the next restore.
+		const entries: [string, number][] = [
+			[WINDOW_TOP, scrollingElement?.scrollTop ?? 0],
+			[WINDOW_LEFT, scrollingElement?.scrollLeft ?? 0],
+		];
 		const prevEntries = prevState[pathname];
 		if (prevEntries && JSON.stringify(prevEntries) === JSON.stringify(entries)) return prevState;
 		return { ...prevState, [pathname]: entries };

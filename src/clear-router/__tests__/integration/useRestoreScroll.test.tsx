@@ -113,6 +113,51 @@ describe('useRestoreScroll hook', () => {
 	});
 
 	it(
+		'does not restore scroll again on a Router re-render that is not a navigation',
+		async () => {
+			mockWindowScroll(150);
+			const { rerender } = render(<Router routes={routes} />);
+			await waitFor(
+				() => {
+					expect(screen.getByText('Home')).toBeInTheDocument();
+				},
+				{ timeout: 5000 }
+			);
+
+			screen.getByRole('link', { name: /to other/i }).click();
+			await waitFor(
+				() => {
+					expect(screen.getByText('Other')).toBeInTheDocument();
+				},
+				{ timeout: 5000 }
+			);
+
+			screen.getByRole('link', { name: /to home/i }).click();
+			await waitFor(
+				() => {
+					expect(screen.getByText('Home')).toBeInTheDocument();
+				},
+				{ timeout: 5000 }
+			);
+			// The automatic restore on arrival has run; a later re-render of Router
+			// (e.g. from its parent) must not replay it over the user's own scroll.
+			await waitFor(
+				() => {
+					expect(window.scrollTo).toHaveBeenCalledWith({ top: 150, behavior: 'auto' });
+				},
+				{ timeout: 5000 }
+			);
+
+			vi.mocked(window.scrollTo).mockClear();
+			rerender(<Router routes={routes} />);
+			await new Promise(resolve => setTimeout(resolve, 100));
+
+			expect(window.scrollTo).not.toHaveBeenCalled();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'restores saved window scroll on manual call',
 		async () => {
 			mockWindowScroll(150);

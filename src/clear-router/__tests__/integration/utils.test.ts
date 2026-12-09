@@ -396,5 +396,33 @@ describe('utils', () => {
 				['__window_left__', 50],
 			]);
 		});
+
+		it('overwrites a saved window position when the page is left at the top', () => {
+			const routeDataState = create<RouteData>({
+				routeItem: { scrollRestoration: true } as RouteItem,
+				location: { pathname: '/test' },
+				status: 'idle',
+				loaderState: EMPTY_LOADER_STATE,
+			});
+			const scrollMapState = create<ScrollMap>({
+				'/test': [
+					['__window_top__', 100],
+					['__window_left__', 50],
+				],
+			});
+
+			Object.defineProperty(document, 'scrollingElement', {
+				value: { scrollTop: 0, scrollLeft: 0 },
+				writable: true,
+			});
+
+			updateScrollMap(routeDataState, scrollMapState);
+
+			const map: ScrollMap = scrollMapState.getState();
+			expect(map['/test']).toEqual([
+				['__window_top__', 0],
+				['__window_left__', 0],
+			]);
+		});
 	});
 });
