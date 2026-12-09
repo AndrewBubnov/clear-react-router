@@ -34,16 +34,17 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 	const chainRef = useRef<Promise<void>>(Promise.resolve());
 	const setSearchParams = useCallback(
 		(param: string | ((prevState: URLSearchParams) => URLSearchParams), value?: string | string[]) => {
-			chainRef.current = chainRef.current.then(async () => {
+			const run = async () => {
 				const { location: live } = router.hooks.useRouteData();
-				const currentParams = new URLSearchParams(live.search);
+				let currentParams = new URLSearchParams(live.search);
 				if (typeof param === 'string' && value !== undefined) {
 					currentParams.delete(param);
 					const values = Array.isArray(value) ? value : [value];
 					values.forEach(v => currentParams.append(param, v));
 				} else if (typeof param === 'function') {
-					const next = param(currentParams);
-					if (next !== currentParams) Object.assign(currentParams, next);
+					// The updater may return a fresh URLSearchParams or mutate and
+					// return prev — either way its result is the next search state.
+					currentParams = param(currentParams);
 				} else {
 					throw new Error('useSearchParams first argument must be either function or string');
 				}
@@ -54,6 +55,13 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 				// now, so the live store location is the right comparison basis.
 				if (targetSearch === (live.search ?? '')) return;
 				await navigate({ ...live, search: targetSearch });
+			};
+			// A throwing updater must not poison the chain: on a rejected
+			// chainRef every later call would skip its runner and silently stop
+			// working. The API returns void, so there is no caller to throw to —
+			// log and keep the chain resolved for the next call.
+			chainRef.current = chainRef.current.then(run).catch((error: unknown) => {
+				console.error('[clear-router] setSearchParams failed:', error);
 			});
 		},
 		[navigate]

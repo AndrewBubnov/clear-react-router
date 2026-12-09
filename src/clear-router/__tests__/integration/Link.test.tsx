@@ -1125,6 +1125,104 @@ describe('hooks', () => {
 		);
 
 		it(
+			'setSearchParams with function returning a new URLSearchParams updates URL',
+			async () => {
+				const SetParamsComponent = () => {
+					const { setSearchParams } = useSearchParams();
+					return (
+						<button
+							data-testid="set-params-new"
+							onClick={() =>
+								setSearchParams(prev => {
+									const next = new URLSearchParams(prev);
+									next.set('page', '3');
+									return next;
+								})
+							}
+						>
+							Set
+						</button>
+					);
+				};
+
+				const routes = createRouter([{ path: '/test', element: <SetParamsComponent /> }]);
+				window.history.pushState({}, '', '/test?existing=1');
+				render(<Router routes={routes} />);
+
+				await waitFor(
+					() => {
+						expect(screen.getByTestId('set-params-new')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+
+				await act(async () => {
+					screen.getByTestId('set-params-new').click();
+				});
+
+				expect(window.location.search).toContain('page=3');
+				expect(window.location.search).toContain('existing=1');
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
+			'setSearchParams keeps working after an updater throws',
+			async () => {
+				const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+				try {
+					const SetParamsComponent = () => {
+						const { setSearchParams } = useSearchParams();
+						return (
+							<div>
+								<button
+									data-testid="set-params-bad"
+									onClick={() =>
+										setSearchParams(() => {
+											throw new Error('boom');
+										})
+									}
+								>
+									Bad
+								</button>
+								<button data-testid="set-params-good" onClick={() => setSearchParams('color', 'red')}>
+									Good
+								</button>
+							</div>
+						);
+					};
+
+					const routes = createRouter([{ path: '/test', element: <SetParamsComponent /> }]);
+					window.history.pushState({}, '', '/test');
+					render(<Router routes={routes} />);
+
+					await waitFor(
+						() => {
+							expect(screen.getByTestId('set-params-good')).toBeInTheDocument();
+						},
+						{ timeout: 5000 }
+					);
+
+					await act(async () => {
+						screen.getByTestId('set-params-bad').click();
+					});
+					await act(async () => {
+						screen.getByTestId('set-params-good').click();
+					});
+
+					await waitFor(() => {
+						expect(window.location.search).toContain('color=red');
+					});
+					expect(errorSpy).toHaveBeenCalledTimes(1);
+					expect(errorSpy.mock.calls[0][0]).toContain('setSearchParams failed');
+				} finally {
+					errorSpy.mockRestore();
+				}
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
 			'setSearchParams reruns the route loader for the new search',
 			async () => {
 				const loader = vi.fn((args: { searchParams: Record<string, string> }) =>
