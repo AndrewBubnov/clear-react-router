@@ -242,6 +242,8 @@ export type RouterType = {
 		): (arg: Payload) => Promise<{ data: unknown; error: Error | null }>;
 		useScrollRestoration(restorationBehavior: ScrollRestorationBehavior): () => void;
 		useRouteDataSelector<T>(callback: (arg: RouteData) => T): T;
+		/** Synchronous snapshot of the route data (location, routeItem, status, loaderState). Unlike the other hooks this never subscribes — safe inside callbacks and chains, not a render reactive read. */
+		useRouteData(): RouteData;
 		useCacheSnapshot(): CacheSnapshot;
 	};
 };

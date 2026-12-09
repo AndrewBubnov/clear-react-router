@@ -196,6 +196,9 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 				const state = routerState.routeDataState;
 				return synchronizer(state.subscribe, () => callback(state.getState()));
 			},
+			// Synchronous snapshot for callbacks and chains (e.g. same-tick
+			// setSearchParams): reads the store directly, subscribes to nothing.
+			useRouteData: () => routerState.routeDataState.getState(),
 			useCacheSnapshot: () => useGlobalState<CacheSnapshot>(routerState.cacheSnapshotState, synchronizer)[0],
 		},
 	};

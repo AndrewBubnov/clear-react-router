@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { router } from '../instance';
 
 type UseSearchParamsReturn = {
@@ -10,21 +10,11 @@ type UseSearchParamsReturn = {
 	};
 };
 
-const useLatest = <T>(value: T) => {
-	const ref = useRef(value);
-	useEffect(() => {
-		ref.current = value;
-	}, [value]);
-	return ref;
-};
-
 export const useSearchParams = (): UseSearchParamsReturn => {
 	const { useRouteDataSelector, useNavigate } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
 	const { search = window.location.search } = location;
 	const navigate = useNavigate();
-
-	const searchRef = useLatest(search);
 
 	const searchParams = useMemo(() => new URLSearchParams(search), [search]);
 
@@ -36,35 +26,37 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 		[searchParams]
 	);
 
-	const navigateWithSearchParams = useCallback(
-		(params: URLSearchParams) => {
-			const newSearch = params.toString();
-			const search = newSearch ? `?${newSearch}` : '';
-			// Identical parameters are a no-op: the navigation would only push a
-			// duplicate history entry.
-			if (search === (location.search ?? '')) return;
-			navigate({ ...location, search });
-		},
-		[location, navigate]
-	);
-
+	// Same-tick calls must not stack parallel navigations built from the same
+	// render-stale search: each launch would race its own flight, the last commit
+	// would win, and an intermediate value would freeze the URL (earlier intents
+	// lost). Chained through the store promise, every call reads the committed
+	// search of the previous call, so intents compose and the last one wins.
+	const chainRef = useRef<Promise<void>>(Promise.resolve());
 	const setSearchParams = useCallback(
 		(param: string | ((prevState: URLSearchParams) => URLSearchParams), value?: string | string[]) => {
-			const currentParams = new URLSearchParams(searchRef.current);
-
-			if (typeof param === 'string' && value !== undefined) {
-				currentParams.delete(param);
-				const values = Array.isArray(value) ? value : [value];
-				values.forEach(v => currentParams.append(param, v));
-				navigateWithSearchParams(currentParams);
-			} else if (typeof param === 'function') {
-				const newParams = param(currentParams);
-				navigateWithSearchParams(newParams);
-			} else {
-				throw new Error('useSearchParams first argument must be either function or string');
-			}
+			chainRef.current = chainRef.current.then(async () => {
+				const { location: live } = router.hooks.useRouteData();
+				const currentParams = new URLSearchParams(live.search);
+				if (typeof param === 'string' && value !== undefined) {
+					currentParams.delete(param);
+					const values = Array.isArray(value) ? value : [value];
+					values.forEach(v => currentParams.append(param, v));
+				} else if (typeof param === 'function') {
+					const next = param(currentParams);
+					if (next !== currentParams) Object.assign(currentParams, next);
+				} else {
+					throw new Error('useSearchParams first argument must be either function or string');
+				}
+				const newSearch = currentParams.toString();
+				const targetSearch = newSearch ? `?${newSearch}` : '';
+				// Identical parameters are a no-op: the navigation would only push a
+				// duplicate history entry. The previous chained call has committed by
+				// now, so the live store location is the right comparison basis.
+				if (targetSearch === (live.search ?? '')) return;
+				await navigate({ ...live, search: targetSearch });
+			});
 		},
-		[navigateWithSearchParams, searchRef]
+		[navigate]
 	);
 
 	return { searchParams, getSearchParams, setSearchParams };
