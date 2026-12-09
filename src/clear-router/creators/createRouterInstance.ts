@@ -1,6 +1,7 @@
 import { create, useGlobalState } from '../create';
 import { createNavigate } from '../runtime/navigate';
 import { createInvalidate } from '../runtime/invalidate';
+import { createPublishRefresh } from '../runtime/publish';
 import { createPrefetch } from '../runtime/prefetch';
 import { createRevalidateCache } from '../runtime/revalidateCache';
 import { createCacheSnapshot } from '../runtime/syncCacheSnapshot';
@@ -60,8 +61,11 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			cacheSnapshotState.setState(createCacheSnapshot(loaderMap, loadingPromises));
 	};
 	const revalidateCache = createRevalidateCache(routerState, syncCacheSnapshot);
-	const navigate = createNavigate(routerState, revalidateCache, syncCacheSnapshot);
-	const invalidate = createInvalidate(routerState, revalidateCache, syncCacheSnapshot);
+	// One publication gate for the whole instance: background refreshes may not
+	// create their own copy of the ownership rule.
+	const publish = createPublishRefresh(routerState.routeDataState);
+	const navigate = createNavigate(routerState, revalidateCache, syncCacheSnapshot, publish);
+	const invalidate = createInvalidate(routerState, revalidateCache, syncCacheSnapshot, publish);
 	const resetRouterState = createResetRouterState(routerState, syncCacheSnapshot);
 
 	const prefetch = createPrefetch(routerState, revalidateCache);

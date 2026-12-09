@@ -1,4 +1,5 @@
 import { handleBackgroundFailure } from './backgroundError';
+import type { PublishRefresh } from './publish';
 import { findRoute } from '../utils/findRoute';
 import { isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
 import { type InvalidateOptions, InvalidateResult, RevalidateCache, RouteItem, RouterState } from '../types';
@@ -9,12 +10,11 @@ export const resetMissedInvalidationWarnings = () => missedInvalidationWarnings.
 
 const separatePathname = (text: string) => text.split('?')[0].replace(/\/+$/, '') || '/';
 
-const normalizePath = (text: string) => toCacheKey(text);
-
 export const createInvalidate = (
 	{ routeDataState, loaderMap, loadingPromises }: RouterState,
 	revalidateCache: RevalidateCache,
-	syncCacheSnapshot: () => void
+	syncCacheSnapshot: () => void,
+	publish: PublishRefresh
 ) => {
 	const invalidatePath = async (
 		routeItem: RouteItem,
@@ -37,54 +37,49 @@ export const createInvalidate = (
 			force: !options?.staleOnly,
 		});
 
-		const activeState = routeDataState.getState();
-		const { location: activeLocation, status: activeStatus } = activeState;
-		const isActive =
-			normalizePath(pathname) === normalizePath(`${activeLocation.pathname}${activeLocation.search}`);
-		// A pending navigation owns the screen: its location already points at the
-		// target, so `isActive` is true for an invalidate on that same URL. Publishing
-		// here would flip pending -> active mid-flight and render the route before its
-		// own loader commits. The refresh still landed in the cache above; the
-		// navigation's commit settles the screen.
-		const isPending = activeStatus === 'pending';
+		// The gate is a runtime dependency (created once per router instance). The
+		// refresh still landed in the cache above; the navigation's commit settles
+		// the screen. isActiveScreen drives the write-back cleanup below even while
+		// a pending navigation owns the target.
+		const isActive = publish.isActiveScreen(pathname);
 		if (result?.error && !isActive) {
 			// The invalidate promised the entry is dirty; a failed forced refresh must
 			// not leave an in-flight write-back (a completing prefetch) sitting fresh.
 			loaderMap.delete(pathname);
 			syncCacheSnapshot();
 		}
-		if (result && isActive && !isPending) {
-			if (result.error) {
-				// A background failure keeps displayed data and reports instead of swapping
-				// the page; without displayed data the errorElement path stays.
-				const keptData = handleBackgroundFailure(
-					loaderMap,
-					pathname,
-					result.error as Error,
-					routeItem,
-					routeDataState.getState().loaderState.data,
-					syncCacheSnapshot
-				);
-				routeDataState.setState(prevState => ({
-					...prevState,
-					loaderState: {
-						data: keptData ?? null,
-						loaderError: result.error as Error | null,
-						beforeLoadError: null,
-					},
-					status: keptData != null ? 'active' : 'error',
-				}));
-			} else {
-				routeDataState.setState(prevState => ({
-					...prevState,
-					loaderState: {
-						data: result.data,
-						loaderError: null,
-						beforeLoadError: null,
-					},
-					status: 'active',
-				}));
-			}
+		if (result?.error && isActive) {
+			// Reporting and cache demotion are not gated: telemetry must not lose
+			// backend failures that land while a navigation owns the screen. Only the
+			// state write waits for the gate — the navigation keeps its loader state
+			// until its own commit.
+			const keptData = handleBackgroundFailure(
+				loaderMap,
+				pathname,
+				result.error as Error,
+				routeItem,
+				routeDataState.getState().loaderState.data,
+				syncCacheSnapshot
+			);
+			publish.publish(pathname, prevState => ({
+				...prevState,
+				loaderState: {
+					data: keptData ?? null,
+					loaderError: result.error as Error | null,
+					beforeLoadError: null,
+				},
+				status: keptData != null ? 'active' : 'error',
+			}));
+		} else if (result && !result.error) {
+			publish.publish(pathname, prevState => ({
+				...prevState,
+				loaderState: {
+					data: result.data,
+					loaderError: null,
+					beforeLoadError: null,
+				},
+				status: 'active',
+			}));
 		}
 
 		return { path: pathname, matched: true, ...result } as InvalidateResult;

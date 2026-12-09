@@ -1,4 +1,5 @@
 import { handleBackgroundFailure } from './backgroundError';
+import type { PublishRefresh } from './publish';
 import { createCommitState } from '../utils/commitState';
 import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
@@ -10,7 +11,8 @@ import { BeforeLoad, LoaderState, Location, RevalidateCache, RouteItem, RouterSt
 export const createNavigate = (
 	routerState: RouterState,
 	revalidateCache: RevalidateCache,
-	syncCacheSnapshot: () => void
+	syncCacheSnapshot: () => void,
+	publish: PublishRefresh
 ) => {
 	let navigationSeq = 0;
 	let interval = 0;
@@ -27,6 +29,8 @@ export const createNavigate = (
 
 	const { contextState, loaderMap, routeDataState, scrollMapState, blockerState, blockedTargetState } = routerState;
 	const commitState = createCommitState(routerState);
+	// The injected gate publishes background refreshes (polling below); navigation
+	// commits keep their own seq-guarded writes (commitState, optimistic/pending).
 	const isCacheItemFresh = createIsCacheItemFresh(loaderMap);
 
 	const createSignal = () => {
@@ -159,38 +163,38 @@ export const createNavigate = (
 				reason: 'polling',
 			});
 			if (!result || signal.aborted) return;
-			const { location: currentLocation } = routeDataState.getState();
-			const currentPath = toCacheKey(`${currentLocation.pathname}${currentLocation.search ?? ''}`);
-			if (currentPath !== getPath(nextLocation)) return;
-			if (result.error) {
-				// A failed tick must not null the displayed data on a live page: keep it
-				// and report; polling never swaps the page to errorElement.
-				const keptData = handleBackgroundFailure(
-					routerState.loaderMap,
-					currentPath,
-					result.error as Error,
-					routeItem,
-					routeDataState.getState().loaderState.data,
-					syncCacheSnapshot
-				);
-				routeDataState.setState(prevState => ({
+			// The gate checks the screen still shows this route and is not owned by a
+			// navigation: a tick landing after a navigation started never publishes.
+			publish.publish(getPath(nextLocation), prevState => {
+				if (result.error) {
+					// A failed tick must not null the displayed data on a live page: keep it
+					// and report; polling never swaps the page to errorElement.
+					const keptData = handleBackgroundFailure(
+						loaderMap,
+						getPath(nextLocation),
+						result.error as Error,
+						routeItem,
+						prevState.loaderState.data,
+						syncCacheSnapshot
+					);
+					return {
+						...prevState,
+						loaderState: {
+							data: keptData ?? null,
+							loaderError: result.error as Error | null,
+							beforeLoadError: null,
+						},
+					};
+				}
+				return {
 					...prevState,
 					loaderState: {
-						data: keptData ?? null,
-						loaderError: result.error as Error | null,
+						data: result.data,
+						loaderError: null,
 						beforeLoadError: null,
 					},
-				}));
-				return;
-			}
-			routeDataState.setState(prevState => ({
-				...prevState,
-				loaderState: {
-					data: result.data,
-					loaderError: null,
-					beforeLoadError: null,
-				},
-			}));
+				};
+			});
 		}, routeItem.pollingInterval);
 	};
 

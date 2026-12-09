@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
 import { createInvalidate, resetMissedInvalidationWarnings } from '../../runtime/invalidate';
+import { createPublishRefresh } from '../../runtime/publish';
 import { createNavigate } from '../../runtime/navigate';
 import { createRouter } from '../../creators/createRouter';
 import { create } from '../../create';
@@ -54,7 +55,12 @@ describe('invalidate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 	});
 
 	const seedCache = (pathname: string, data = `old ${pathname}`) => {
@@ -99,7 +105,12 @@ describe('invalidate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 		seedCache('/users');
 		seedCache('/users/details');
 
@@ -786,7 +797,12 @@ describe('invalidate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 		seedCache('/users');
 		seedCache('/users/details');
 
@@ -811,7 +827,12 @@ describe('invalidate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 		seedCache('/users');
 		seedCache('/users/details');
 
@@ -836,7 +857,12 @@ describe('invalidate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 		seedCache('/users');
 
 		const result = await invalidate('/users', { force: true });
@@ -859,7 +885,12 @@ describe('invalidate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 		seedCache('/users');
 		seedCache('/users/7');
 		seedCache('/posts');
@@ -895,8 +926,18 @@ describe('invalidate', () => {
 		});
 		state = createMockRouterState();
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		invalidate = createInvalidate(state, revalidateCache, syncCacheSnapshot);
-		const navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+		const navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		// Seed: the navigation's flight resolves first.
 		const seeded = navigate({ pathname: '/users' });
@@ -946,8 +987,18 @@ describe('invalidate', () => {
 				maxCacheSize: 10,
 			});
 			const localRevalidate = createRevalidateCache(localState, syncCacheSnapshot);
-			const localInvalidate = createInvalidate(localState, localRevalidate, syncCacheSnapshot);
-			const navigate = createNavigate(localState, localRevalidate, syncCacheSnapshot);
+			const localInvalidate = createInvalidate(
+				localState,
+				localRevalidate,
+				syncCacheSnapshot,
+				createPublishRefresh(localState.routeDataState)
+			);
+			const navigate = createNavigate(
+				localState,
+				localRevalidate,
+				syncCacheSnapshot,
+				createPublishRefresh(localState.routeDataState)
+			);
 
 			// The navigation starts its flight and stays pending: the loader is
 			// deferred and minLoaderDuration pads the spinner for another 500ms.
@@ -979,6 +1030,166 @@ describe('invalidate', () => {
 			await navigation;
 			expect(localState.routeDataState.getState().status).toBe('active');
 			expect(localState.routeDataState.getState().loaderState.data).toBe('nav data');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// The optimistic commit shows cached data while the navigation revalidates in the
+	// background — the screen still belongs to that navigation until its own commit.
+	// A same-target invalidate riding the flight must not publish mid-flight: it would
+	// flip optimistic -> active before minLoaderDuration elapses and drop the padding.
+	it('does not flip an optimistic navigation to active when a same-target invalidate lands', async () => {
+		vi.useFakeTimers();
+		try {
+			const localState = createMockRouterState();
+			const resolvers: Array<(value: string) => void> = [];
+			const localLoader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+			routerConfig.configure({
+				routes: [
+					createMockRouteItem({
+						path: '/users',
+						pattern: '/users',
+						loader: localLoader,
+						optimistic: true,
+						minLoaderDuration: 500,
+					}),
+				],
+				maxCacheSize: 10,
+			});
+			const localRevalidate = createRevalidateCache(localState, syncCacheSnapshot);
+			const localInvalidate = createInvalidate(
+				localState,
+				localRevalidate,
+				syncCacheSnapshot,
+				createPublishRefresh(localState.routeDataState)
+			);
+			const navigate = createNavigate(
+				localState,
+				localRevalidate,
+				syncCacheSnapshot,
+				createPublishRefresh(localState.routeDataState)
+			);
+
+			// A stale cache entry: the optimistic commit shows it while the loader
+			// revalidates for real.
+			localState.loaderMap.set('/users', {
+				state: { data: 'stale', loaderError: null, beforeLoadError: null },
+				timestamp: 0,
+				staleTime: 0,
+			});
+
+			const navigation = navigate({ pathname: '/users' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(localState.routeDataState.getState().status).toBe('optimistic');
+			expect(localState.routeDataState.getState().loaderState.data).toBe('stale');
+			expect(resolvers).toHaveLength(1);
+
+			// An invalidate on the same target rides the navigation's flight.
+			const invalidation = localInvalidate('/users');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(resolvers).toHaveLength(1);
+
+			// The flight resolves; the invalidate then force-refetches its own entry
+			// and minLoaderDuration still pads the navigation commit.
+			resolvers[0]('fresh');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(resolvers).toHaveLength(2);
+			resolvers[1]('inv data');
+			await vi.advanceTimersByTimeAsync(0);
+			await invalidation;
+
+			// The optimistic navigation still owns the screen: no premature active flip.
+			expect(localState.routeDataState.getState().status).toBe('optimistic');
+
+			// The gate blocked the state write, but the refresh still landed in the cache.
+			expect(localState.loaderMap.get('/users')?.state.data).toBe('inv data');
+
+			await vi.advanceTimersByTimeAsync(500);
+			await navigation;
+			expect(localState.routeDataState.getState().status).toBe('active');
+			expect(localState.routeDataState.getState().loaderState.data).toBe('fresh');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// A failed refresh while a navigation owns the screen must not be swallowed:
+	// reporting (onBackgroundError, dev warning) and cache demotion run ungated;
+	// only the loaderState/status write waits for the gate.
+	it('reports and demotes the cache when a same-target invalidate fails during a pending navigation', async () => {
+		vi.useFakeTimers();
+		try {
+			const localState = createMockRouterState();
+			const resolvers: Array<(value: string) => void> = [];
+			const rejects: Array<(error: Error) => void> = [];
+			const localLoader = vi.fn(
+				() =>
+					new Promise<string>((resolve, reject) => {
+						resolvers.push(resolve);
+						rejects.push(reject);
+					})
+			);
+			const onBackgroundError = vi.fn();
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			routerConfig.configure({
+				routes: [
+					createMockRouteItem({
+						path: '/users',
+						pattern: '/users',
+						loader: localLoader,
+						minLoaderDuration: 500,
+					}),
+				],
+				maxCacheSize: 10,
+				onBackgroundError,
+			});
+			const localRevalidate = createRevalidateCache(localState, syncCacheSnapshot);
+			const localInvalidate = createInvalidate(
+				localState,
+				localRevalidate,
+				syncCacheSnapshot,
+				createPublishRefresh(localState.routeDataState)
+			);
+			const navigate = createNavigate(
+				localState,
+				localRevalidate,
+				syncCacheSnapshot,
+				createPublishRefresh(localState.routeDataState)
+			);
+
+			const navigation = navigate({ pathname: '/users' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(localState.routeDataState.getState().status).toBe('pending');
+			expect(resolvers).toHaveLength(1);
+
+			// The invalidate rides the flight, then force-refetches — and that
+			// forced flight fails while the navigation is still pending.
+			const invalidation = localInvalidate('/users');
+			await vi.advanceTimersByTimeAsync(0);
+			resolvers[0]('nav data');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(resolvers).toHaveLength(2);
+			const refreshError = new Error('backend down');
+			rejects[1](refreshError);
+			await vi.advanceTimersByTimeAsync(0);
+			await invalidation;
+
+			// Ungated: telemetry saw the failure, the cache entry was demoted.
+			expect(onBackgroundError).toHaveBeenCalledWith(refreshError, expect.objectContaining({ path: '/users' }));
+			expect(localState.loaderMap.get('/users')?.staleTime).toBe(0);
+
+			// Gated: the pending navigation keeps the screen; the failed refresh
+			// must not flip it to error or plant its error into the loader state.
+			expect(localState.routeDataState.getState().status).toBe('pending');
+			expect(localState.routeDataState.getState().loaderState.loaderError ?? null).toBeNull();
+
+			// The navigation's own commit still goes through with its own data.
+			await vi.advanceTimersByTimeAsync(500);
+			await navigation;
+			expect(localState.routeDataState.getState().status).toBe('active');
+			expect(localState.routeDataState.getState().loaderState.data).toBe('nav data');
+			warn.mockRestore();
 		} finally {
 			vi.useRealTimers();
 		}

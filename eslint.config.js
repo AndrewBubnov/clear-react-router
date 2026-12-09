@@ -45,4 +45,33 @@ export default defineConfig([
     ],
     rules: { 'no-restricted-imports': 'off' },
   },
+  {
+    // Publication ownership: the screen belongs to a navigation flight until its
+    // commit. Background refreshes (invalidate, polling) may only publish through
+    // the gate in runtime/publish.ts; owner writes live in navigate.ts (seq-guarded),
+    // commitState.ts (the commit itself) and resetRouterState.ts (teardown). Tests
+    // drive the store directly for setup.
+    files: ['src/clear-router/**/*.{ts,tsx}'],
+    ignores: [
+      'src/clear-router/__tests__/**',
+      'src/clear-router/runtime/navigate.ts',
+      'src/clear-router/runtime/publish.ts',
+      'src/clear-router/runtime/resetRouterState.ts',
+      'src/clear-router/utils/commitState.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error',
+        {
+          selector: "CallExpression[callee.object.property.name='routeDataState'][callee.property.name='setState']",
+          message:
+            'Publish into the screen only through createPublishRefresh (runtime/publish.ts) — direct routeDataState.setState here can flip a pending/optimistic navigation mid-flight.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='routeDataState'][callee.property.name='setState']",
+          message:
+            'Publish into the screen only through createPublishRefresh (runtime/publish.ts) — direct routeDataState.setState here can flip a pending/optimistic navigation mid-flight.',
+        },
+      ],
+    },
+  },
 ])

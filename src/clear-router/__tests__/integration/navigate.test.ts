@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
 import { createNavigate } from '../../runtime/navigate';
+import { createPublishRefresh } from '../../runtime/publish';
 import { createRouterInstance } from '../../creators/createRouterInstance';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
@@ -81,7 +82,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -103,7 +109,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/retry' });
 
@@ -114,7 +125,12 @@ describe('navigate', () => {
 	it('warns in dev when no route matches', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/missing/page' });
 
@@ -125,7 +141,12 @@ describe('navigate', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		routerConfig.configure({ routes: [createMockRouteItem({ path: '*', pattern: '/*' })] });
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/missing/page' });
 
@@ -144,7 +165,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		const navPromise = navigate({ pathname: '/test' });
 
@@ -162,7 +188,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		state.blockerState.setState('charged');
 		await navigate({ pathname: '/test' });
@@ -177,7 +208,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		state.blockerState.setState('charged');
 		await navigate({ pathname: '/test' });
@@ -198,7 +234,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -213,7 +254,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -234,7 +280,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeA, routeB] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/a' });
 		expect(state.routeDataState.getState().status).toBe('active');
@@ -256,7 +307,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem], defaultBeforeLoad });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -270,7 +326,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -284,7 +345,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 		const firstCallCount = loader.mock.calls.length;
@@ -308,7 +374,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		const firstNavigation = navigate({ pathname: '/test' });
 		await vi.advanceTimersByTimeAsync(0);
@@ -334,7 +405,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		const p1 = navigate({ pathname: '/test' });
 		await vi.advanceTimersByTimeAsync(0);
@@ -353,7 +429,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test', search: '?foo=bar' });
 
@@ -368,7 +449,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -385,7 +471,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem], defaultAfterLoad });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await expect(navigate({ pathname: '/test' })).resolves.toBeUndefined();
 
@@ -402,7 +493,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem], defaultAfterLoad });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -427,7 +523,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [targetRoute, sourceRoute] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/source' });
 
@@ -441,7 +542,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [gcRoute, otherRoute] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/gc' });
 		expect(state.loaderMap.has('/gc')).toBe(true);
@@ -464,7 +570,12 @@ describe('navigate', () => {
 			maxCacheSize: 1,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/a' });
 		await navigate({ pathname: '/b' });
@@ -506,7 +617,12 @@ describe('navigate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/items', search: '?tag=a&tag=b' });
 		await navigate({ pathname: '/items', search: '?tag=b&tag=a' });
@@ -530,7 +646,12 @@ describe('navigate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/secret' });
 
@@ -545,7 +666,12 @@ describe('navigate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/users' });
 		await navigate({ pathname: '/users/' });
@@ -561,7 +687,12 @@ describe('navigate', () => {
 			maxCacheSize: 10,
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/items', search: '?b=2&a=1' });
 		await navigate({ pathname: '/items', search: '?a=1&b=2' });
@@ -575,7 +706,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -589,7 +725,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		const navPromise = navigate({ pathname: '/test' });
 
@@ -605,7 +746,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem] });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 		expect(loader).toHaveBeenCalledOnce();
@@ -654,7 +800,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [slowRoute, optimisticRoute], isAnimated: true });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/fast' });
 		flushTransition();
@@ -691,7 +842,12 @@ describe('navigate', () => {
 		routerConfig.configure({ routes: [routeItem], isAnimated: true });
 
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/test' });
 
@@ -727,7 +883,12 @@ describe('navigate', () => {
 			routerConfig.configure({ routes: [routeItem] });
 
 			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-			navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+			navigate = createNavigate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
 
 			await navigate({ pathname: '/test' });
 			expect(state.routeDataState.getState().loaderState.data).toBe('v1');
@@ -746,7 +907,12 @@ describe('navigate', () => {
 			routerConfig.configure({ routes: [routeItem], maxCacheSize: 10, onBackgroundError });
 
 			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-			navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+			navigate = createNavigate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
 
 			await navigate({ pathname: '/test' });
 			expect(state.routeDataState.getState().loaderState.data).toBe('v1');
@@ -770,7 +936,12 @@ describe('navigate', () => {
 			routerConfig.configure({ routes: [routeItem] });
 
 			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-			navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+			navigate = createNavigate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
 
 			await navigate({ pathname: '/test' });
 			expect(state.routeDataState.getState().loaderState.data).toBe('v1');
@@ -788,7 +959,12 @@ describe('navigate', () => {
 			routerConfig.configure({ routes: [routeItem, plainItem] });
 
 			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-			navigate = createNavigate(state, revalidateCache, syncCacheSnapshot);
+			navigate = createNavigate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
 
 			await navigate({ pathname: '/test' });
 			expect(loader).toHaveBeenCalledTimes(1);
