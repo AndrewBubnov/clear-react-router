@@ -906,4 +906,66 @@ describe('invalidate', () => {
 
 		expect(state.routeDataState.getState().loaderState.data).toBe('v2');
 	});
+
+	// A navigation owns the screen while it is pending: its location already
+	// points at the target, so `isActive` passes for an invalidate on that same
+	// URL. Publishing the invalidation result would flip pending -> active
+	// mid-flight and render the route before its own loader commits (visible
+	// whenever the commit is padded, e.g. minLoaderDuration). The refresh must
+	// still land in the cache for the next mount.
+	it('does not flip a pending navigation to active when a same-target invalidate lands', async () => {
+		vi.useFakeTimers();
+		try {
+			const localState = createMockRouterState();
+			const resolvers: Array<(value: string) => void> = [];
+			const localLoader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+			routerConfig.configure({
+				routes: [
+					createMockRouteItem({
+						path: '/users',
+						pattern: '/users',
+						loader: localLoader,
+						minLoaderDuration: 500,
+					}),
+				],
+				maxCacheSize: 10,
+			});
+			const localRevalidate = createRevalidateCache(localState, syncCacheSnapshot);
+			const localInvalidate = createInvalidate(localState, localRevalidate, syncCacheSnapshot);
+			const navigate = createNavigate(localState, localRevalidate, syncCacheSnapshot);
+
+			// The navigation starts its flight and stays pending: the loader is
+			// deferred and minLoaderDuration pads the spinner for another 500ms.
+			const navigation = navigate({ pathname: '/users' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(localState.routeDataState.getState().status).toBe('pending');
+			expect(resolvers).toHaveLength(1);
+
+			// An invalidate on the same (still pending) target arrives mid-flight.
+			const invalidation = localInvalidate('/users');
+			await vi.advanceTimersByTimeAsync(0);
+
+			// Settle the navigation's own flight; invalidate then force-refetches.
+			resolvers[0]('nav data');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(resolvers).toHaveLength(2);
+
+			// The invalidate lands well before minLoaderDuration elapses.
+			resolvers[1]('inv data');
+			await vi.advanceTimersByTimeAsync(0);
+			await invalidation;
+
+			// The pending navigation still owns the screen: no premature active flip.
+			expect(localState.routeDataState.getState().status).toBe('pending');
+			// The refreshed data is available in the cache for the next mount.
+			expect(localState.loaderMap.get('/users')?.state.data).toBe('inv data');
+
+			await vi.advanceTimersByTimeAsync(500);
+			await navigation;
+			expect(localState.routeDataState.getState().status).toBe('active');
+			expect(localState.routeDataState.getState().loaderState.data).toBe('nav data');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

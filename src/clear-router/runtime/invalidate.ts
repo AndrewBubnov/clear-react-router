@@ -37,16 +37,23 @@ export const createInvalidate = (
 			force: !options?.staleOnly,
 		});
 
-		const activeLocation = routeDataState.getState().location;
+		const activeState = routeDataState.getState();
+		const { location: activeLocation, status: activeStatus } = activeState;
 		const isActive =
 			normalizePath(pathname) === normalizePath(`${activeLocation.pathname}${activeLocation.search}`);
+		// A pending navigation owns the screen: its location already points at the
+		// target, so `isActive` is true for an invalidate on that same URL. Publishing
+		// here would flip pending -> active mid-flight and render the route before its
+		// own loader commits. The refresh still landed in the cache above; the
+		// navigation's commit settles the screen.
+		const isPending = activeStatus === 'pending';
 		if (result?.error && !isActive) {
 			// The invalidate promised the entry is dirty; a failed forced refresh must
 			// not leave an in-flight write-back (a completing prefetch) sitting fresh.
 			loaderMap.delete(pathname);
 			syncCacheSnapshot();
 		}
-		if (result && isActive) {
+		if (result && isActive && !isPending) {
 			if (result.error) {
 				// A background failure keeps displayed data and reports instead of swapping
 				// the page; without displayed data the errorElement path stays.
