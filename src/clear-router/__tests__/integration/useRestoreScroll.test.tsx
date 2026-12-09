@@ -143,7 +143,7 @@ describe('useRestoreScroll hook', () => {
 			// (e.g. from its parent) must not replay it over the user's own scroll.
 			await waitFor(
 				() => {
-					expect(window.scrollTo).toHaveBeenCalledWith({ top: 150, behavior: 'auto' });
+					expect(window.scrollTo).toHaveBeenCalledWith({ top: 150, left: 0, behavior: 'auto' });
 				},
 				{ timeout: 5000 }
 			);
@@ -185,7 +185,7 @@ describe('useRestoreScroll hook', () => {
 			restoreByPath['/']?.();
 			await waitFor(
 				() => {
-					expect(window.scrollTo).toHaveBeenCalledWith({ top: 150, behavior: 'auto' });
+					expect(window.scrollTo).toHaveBeenCalledWith({ top: 150, left: 0, behavior: 'auto' });
 				},
 				{ timeout: 5000 }
 			);
@@ -219,7 +219,7 @@ describe('useRestoreScroll hook', () => {
 			restoreByPath['/']?.();
 			await waitFor(
 				() => {
-					expect(window.scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'auto' });
+					expect(window.scrollTo).toHaveBeenCalledWith({ top: 300, left: 0, behavior: 'auto' });
 				},
 				{ timeout: 5000 }
 			);

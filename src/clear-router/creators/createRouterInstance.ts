@@ -173,14 +173,15 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 				if (!routeItem || routeItem.scrollRestoration === false || !scrollMap[pathname]) return;
 
 				const behavior = routeItem.scrollRestorationBehavior ?? restorationBehavior;
+				let windowTop: number | undefined;
+				let windowLeft: number | undefined;
 				scrollMap[pathname].forEach(([key, scrollPosition]) => {
-					if (key === WINDOW_TOP || key === WINDOW_LEFT) {
-						requestAnimationFrame(() => {
-							window.scrollTo({
-								[key === WINDOW_TOP ? 'top' : 'left']: scrollPosition,
-								behavior,
-							});
-						});
+					if (key === WINDOW_TOP) {
+						windowTop = scrollPosition;
+						return;
+					}
+					if (key === WINDOW_LEFT) {
+						windowLeft = scrollPosition;
 						return;
 					}
 					const element = document.getElementById(key);
@@ -194,6 +195,15 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 						element.scrollTo({ [axis]: scrollPosition, behavior });
 					});
 				});
+				// One call for both window axes: a second smooth scrollTo cancels
+				// the first one's animation, so per-axis calls would drop the top
+				// restore whenever a left entry (even 0) follows it.
+				if (windowTop !== undefined || windowLeft !== undefined) {
+					const windowScroll: ScrollToOptions = { behavior };
+					if (windowTop !== undefined) windowScroll.top = windowTop;
+					if (windowLeft !== undefined) windowScroll.left = windowLeft;
+					requestAnimationFrame(() => window.scrollTo(windowScroll));
+				}
 			},
 			useRouteDataSelector: <T>(callback: (arg: RouteData) => T): T => {
 				const state = routerState.routeDataState;
