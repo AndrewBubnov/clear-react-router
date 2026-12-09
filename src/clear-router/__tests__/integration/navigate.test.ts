@@ -928,6 +928,33 @@ describe('navigate', () => {
 			routerConfig.configure({ onBackgroundError: undefined });
 		});
 
+		it('recovers from a failed first load when a polling tick succeeds', async () => {
+			const loadError = new Error('first load failed');
+			const loader = vi.fn().mockRejectedValueOnce(loadError).mockResolvedValue('recovered');
+			const routeItem = createMockRouteItem({ loader, pollingInterval: 1000, staleTime: 500 });
+			routerConfig.configure({ routes: [routeItem] });
+
+			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+			navigate = createNavigate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
+
+			await navigate({ pathname: '/test' });
+			expect(state.routeDataState.getState().status).toBe('error');
+			expect(state.routeDataState.getState().loaderState.loaderError).toBe(loadError);
+			expect(loader).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expect(loader).toHaveBeenCalledTimes(2);
+			expect(state.routeDataState.getState().loaderState.data).toBe('recovered');
+			expect(state.routeDataState.getState().loaderState.loaderError).toBeNull();
+			expect(state.routeDataState.getState().status).toBe('active');
+		});
+
 		it('refetches on every polling tick even with an always-fresh cache', async () => {
 			// Regression (playground Live page): polling ticks kept returning the cached value
 			// when the cache was fresh. Polling is an explicit refetch signal and must bypass freshness.

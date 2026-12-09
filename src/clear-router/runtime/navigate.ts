@@ -190,8 +190,12 @@ export const createNavigate = (
 			}
 			// The gate checks the screen still shows this route and is not owned by a
 			// navigation: a tick landing after a navigation started never publishes.
+			// A successful tick revives an error screen (first load failed, polling
+			// kept retrying): without the status flip the fresh data would sit
+			// under errorElement. Mirrors the invalidate success publish.
 			publish.publish(path, prevState => ({
 				...prevState,
+				status: 'active',
 				loaderState: {
 					data: result.data,
 					loaderError: null,
