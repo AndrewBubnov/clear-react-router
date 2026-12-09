@@ -339,6 +339,10 @@ Semantics to know:
 - **Pass a stable reference.** Define a layout at module scope (or keep it stable with `useCallback`). An inline component recreated on each render changes identity and remounts the layout on every navigation.
 - **It's a component, not an element** — it receives `children`, so pass `SectionLayout`, not `<SectionLayout />`. The `lazy()` wrapper is not resolved for layouts; use a plain component.
 - **First frame.** Until the initial route resolves there is no matched route yet, so layouts are not rendered on the very first loading frame (only the `defaultLoaderFallback` is).
+- **Section chrome lives in `layout:`, not inside `element`.** Loading and error states replace the
+  element only — a `loaderFallback` or `errorElement` renders inside every declared `layout:` — so chrome
+  wrapped manually inside `element` disappears on the first error. Put the header/nav shell in `layout:`
+  and let `element` be just the page.
 
 #### Layout-only routes and index children
 
