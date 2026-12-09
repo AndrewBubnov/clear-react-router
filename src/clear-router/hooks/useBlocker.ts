@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
 import { useLocation } from './useLocation';
 import { BlockerState, Location } from '../types';
@@ -25,12 +25,30 @@ export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBl
 	const [nextLocation, setNextLocation] = useBlockedTargetState();
 	const [context] = useContextState();
 	const location = useLocation();
+	const wasArmedRef = useRef(false);
 
 	const args = useMemo(() => ({ location, nextLocation, context }), [context, location, nextLocation]);
 
 	const shouldBlock = blockerFn(args);
 
-	useEffect(() => setBlockerState(shouldBlock ? 'charged' : 'unblocked'), [setBlockerState, shouldBlock]);
+	// The blocker state is a shared singleton: with several blockers mounted
+	// the last effect wins, so one armed blocker per screen is the contract.
+	useEffect(() => {
+		wasArmedRef.current = shouldBlock;
+		setBlockerState(shouldBlock ? 'charged' : 'unblocked');
+	}, [setBlockerState, shouldBlock]);
+
+	// An armed blocker that unmounts must release the shared state: otherwise
+	// it stays 'charged' (or 'blocked' with a pending target) with no dialog
+	// owner left to process/reset, cancelling every later navigation forever.
+	useEffect(
+		() => () => {
+			if (!wasArmedRef.current) return;
+			setBlockerState('unblocked');
+			setNextLocation(null);
+		},
+		[setBlockerState, setNextLocation]
+	);
 
 	const processHandler = useCallback(async () => {
 		if (!nextLocation) return;
