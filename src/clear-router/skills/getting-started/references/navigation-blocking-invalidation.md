@@ -52,6 +52,11 @@ await invalidate('*'); // every cache entry (cache-only, never fetches unvisited
 await invalidate(undefined, { staleOnly: true }); // mark stale, refetch lazily
 ```
 
+Refresh a whole visited chain after a mutation without touching siblings: `useBreadcrumbs()` names the concrete ancestor paths (leaf last), and `{ force: false }` keeps unvisited ancestors out of the network:
+```ts
+await invalidate(breadcrumbs.map(c => c.path), { force: false });
+```
+
 Invalidation deletes the cache entry and re-runs the loader; only the result matching
 the currently active `pathname + search` updates the on-screen loader state. Use for
 post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,

@@ -8,6 +8,7 @@ import { createResetRouterState } from '../runtime/resetRouterState';
 import {
 	formatSearchObject,
 	getParams,
+	getBreadcrumbs,
 	getPartialLoaderArgs,
 	interpolatePath,
 	isVerticalScroll,
@@ -103,6 +104,11 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			useParams: <T>() => {
 				const { routeItem, location } = routerState.routeDataState.getState();
 				return getParams(location, routeItem) as T;
+			},
+			useBreadcrumbs: () => {
+				const { routeItem, location } = routerState.routeDataState.getState();
+				if (!routeItem) return [];
+				return getBreadcrumbs(routeItem.pattern, getParams(location, routeItem), routerConfig.routes);
 			},
 			useNavigate: () => async (arg: NavigationLocation | NavigatePathInput | string | -1) => {
 				const { location } = routerState.routeDataState.getState();

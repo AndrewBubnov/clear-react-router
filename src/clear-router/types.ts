@@ -121,6 +121,12 @@ export type LoaderState<T = unknown> = {
 
 export type Status = 'idle' | 'pending' | 'active' | 'optimistic' | 'error';
 
+/** One entry of useBreadcrumbs(): a declared route on the matched branch. `label` is present only for static segments — param segments get their label from the caller (usually loader data). */
+export type Breadcrumb = {
+	path: string;
+	label?: string;
+};
+
 export type RouteData = {
 	location: Location;
 	routeItem: RouteItem | undefined;
@@ -228,6 +234,8 @@ export type RouterType = {
 		};
 		/** Warms a route without navigation: runs its lazy preload and loader (reason 'prefetch', 30s grace). Same input grammar as useNavigate minus back/typed-path. Invalid targets resolve quietly — prefetch is best-effort, not navigation. */
 		usePrefetch(): (arg: string | Location, signal?: AbortSignal) => Promise<void>;
+		/** The matched branch of the route graph for the current URL: declared ancestor routes plus the leaf, concrete paths, leaf last. Static segments carry a label; param segments leave it to the caller (e.g. from loader data). Pure derivation from the current route — no state. */
+		useBreadcrumbs(): Breadcrumb[];
 		useAction<Payload = Record<string, unknown>>(
 			action: string,
 			options?: Options

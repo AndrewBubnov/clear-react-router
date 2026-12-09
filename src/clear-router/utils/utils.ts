@@ -1,6 +1,6 @@
 import { Store } from '../create';
 import { WINDOW_LEFT, WINDOW_TOP } from '../constants';
-import { Location, RouteItem, RouteData, RouterState, ScrollMap, SearchObject } from '../types';
+import { Breadcrumb, Location, RouteItem, RouteData, RouterState, ScrollMap, SearchObject } from '../types';
 
 const decodeSegment = (value: string) => {
 	try {
@@ -132,6 +132,21 @@ export const updateScrollMap = (routeDataState: Store<RouteData>, scrollMapState
 		if (prevEntries && JSON.stringify(prevEntries) === JSON.stringify(entries)) return prevState;
 		return { ...prevState, [pathname]: entries };
 	});
+};
+
+// The matched branch of the route graph for a URL: every declared route whose pattern is a
+// prefix of the leaf's. Exact pattern equality self-handles the catch-all (pattern '*'
+// yields the prefix '/*', matching nothing) and the root (no segments, no crumbs).
+export const getBreadcrumbs = (pattern: string, params: Record<string, string>, routes: RouteItem[]): Breadcrumb[] => {
+	const segments = pattern.split('/').filter(Boolean);
+	const crumbs: Breadcrumb[] = [];
+	for (let i = 1; i <= segments.length; i++) {
+		const prefixPattern = `/${segments.slice(0, i).join('/')}`;
+		if (!routes.some(el => el.pattern === prefixPattern)) continue;
+		const last = segments[i - 1];
+		crumbs.push({ path: interpolatePath(prefixPattern, params), label: isParamSegment(last) ? undefined : last });
+	}
+	return crumbs;
 };
 
 export const interpolatePath = (pattern: string, params: Record<string, string | number> = {}) =>

@@ -56,6 +56,7 @@ invalidates X") are verified there, not assumed. The fastest traps:
 - **Cache invalidation** - Manual route invalidation
 - **Bounded Cache** - Automatically evicts least recently used entries once `maxCacheSize` is reached, keeping memory usage predictable in long sessions
 - **Cache inspection** - Opt into a live, read-only snapshot of cached loader entries with `enableCacheSnapshot` and `useCacheSnapshot()`
+- **Breadcrumbs** - `useBreadcrumbs()` exposes the matched branch of the route graph as concrete paths for navigation UI and precise chain invalidation
 - **Prefetching** - Preload data on hover; prefetched entries of router-cached routes stay fresh for 30 seconds before the first navigation, while `externalCache` routes re-run their loader every time. `usePrefetch()` extends the same machinery to triggers a link cannot express — a table row, card or dropdown item that navigates with `onClick` — plus idle warmup
 - **Lazy Loading** - Code-split your routes with dynamic imports for optimal performance
 - **Scroll Restoration** — Automatically saves and restores scroll position when navigating back to a page (preserves user's scroll position)
@@ -1512,6 +1513,53 @@ stale instantly, so the first visit re-runs the loader anyway and the warmup bou
 Use `usePrefetch` for warming; use `invalidate()` for what it means — data you hold is dirty.
 For a route with a long `staleTime` an `invalidate()` call doubles as a warmup by coincidence,
 but that is an emergent side effect, not the contract.
+
+### `useBreadcrumbs()`
+
+The matched branch of the route graph for the current URL — declared ancestor routes plus the
+leaf itself — as concrete paths, leaf last:
+
+```tsx
+const crumbs = useBreadcrumbs();
+// on /products/11/review/2 with all three levels declared:
+// [{ path: '/products', label: 'products' }, { path: '/products/11' }, { path: '/products/11/review/2' }]
+```
+
+Static segments carry a `label` (`'products'`); param segments leave it to the caller — the
+natural source is the loader data you already have on screen:
+
+```tsx
+const crumbs = useBreadcrumbs();
+const product = useLoaderState().data as Product | undefined;
+
+<nav aria-label="Breadcrumb">
+	{crumbs.map((crumb, i) => (
+		<span key={crumb.path}>
+			{i > 0 && ' / '}
+			{crumb.label ?? (crumb.path === lastParamPath ? product?.name : crumb.path)}
+		</span>
+	))}
+</nav>
+```
+
+Semantics:
+
+- Only **declared** routes become crumbs — a prefix that is not a route in the tree is skipped.
+  The hook is a pure derivation from the current route: it holds no state and needs no cache.
+- The catch-all (`*`) and the root URL yield an empty array.
+- Crumb paths never carry a query string — sections rarely depend on it, and the cache key of a
+  leaf keeps its own.
+
+**Free passenger: a precise chain refresh after a mutation.** `invalidate()` of a section root
+would hit *every* cached sibling under it (twenty visited detail pages refetch for one changed
+row), and only the cache knows which screens the user actually visited. Breadcrumbs name
+exactly the chain, and `{ force: false }` leaves the unvisited ones alone:
+
+```tsx
+const invalidate = useInvalidate();
+await invalidate(breadcrumbs.map(c => c.path), { force: false });
+```
+
 
 ### `resetRouterState()`
 
