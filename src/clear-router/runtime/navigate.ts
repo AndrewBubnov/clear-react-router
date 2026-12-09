@@ -163,38 +163,41 @@ export const createNavigate = (
 				reason: 'polling',
 			});
 			if (!result || signal.aborted) return;
-			// The gate checks the screen still shows this route and is not owned by a
-			// navigation: a tick landing after a navigation started never publishes.
-			publish.publish(getPath(nextLocation), prevState => {
-				if (result.error) {
-					// A failed tick must not null the displayed data on a live page: keep it
-					// and report; polling never swaps the page to errorElement.
-					const keptData = handleBackgroundFailure(
-						loaderMap,
-						getPath(nextLocation),
-						result.error as Error,
-						routeItem,
-						prevState.loaderState.data,
-						syncCacheSnapshot
-					);
-					return {
-						...prevState,
-						loaderState: {
-							data: keptData ?? null,
-							loaderError: result.error as Error | null,
-							beforeLoadError: null,
-						},
-					};
-				}
-				return {
+			const path = getPath(nextLocation);
+			// Reporting is not gated: a failed tick must always be logged and demoted
+			// (mirrors invalidatePath), even though stopPolling() aborts ticks when a
+			// navigation starts — defense in depth, and the two publishers read alike.
+			if (result.error) {
+				// A failed tick must not null the displayed data on a live page: keep it
+				// and report; polling never swaps the page to errorElement.
+				const keptData = handleBackgroundFailure(
+					loaderMap,
+					path,
+					result.error as Error,
+					routeItem,
+					routeDataState.getState().loaderState.data,
+					syncCacheSnapshot
+				);
+				publish.publish(path, prevState => ({
 					...prevState,
 					loaderState: {
-						data: result.data,
-						loaderError: null,
+						data: keptData ?? null,
+						loaderError: result.error as Error | null,
 						beforeLoadError: null,
 					},
-				};
-			});
+				}));
+				return;
+			}
+			// The gate checks the screen still shows this route and is not owned by a
+			// navigation: a tick landing after a navigation started never publishes.
+			publish.publish(path, prevState => ({
+				...prevState,
+				loaderState: {
+					data: result.data,
+					loaderError: null,
+					beforeLoadError: null,
+				},
+			}));
 		}, routeItem.pollingInterval);
 	};
 
