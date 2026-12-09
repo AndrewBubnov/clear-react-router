@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	getParams,
 	comparePaths,
@@ -13,11 +13,53 @@ import {
 	isParamSegment,
 	matchPathPattern,
 } from '../../utils/utils';
+import { findRoute } from '../../utils/findRoute';
+import { routerConfig } from '../../config/routerConfig';
 import { create } from '../../create';
-import { TestElement, EMPTY_LOADER_STATE } from '../common';
+import { createMockRouteItem, TestElement, EMPTY_LOADER_STATE } from '../common';
 import { Location, RouteItem, RouteData, ScrollMap } from '../../types';
 
 describe('utils', () => {
+	describe('findRoute', () => {
+		afterEach(() => routerConfig.configure({ routes: [] }));
+
+		it('scopes a nested catch-all to its own subtree', () => {
+			const nested = createMockRouteItem({ path: '*', pattern: '/playground/*' });
+			const about = createMockRouteItem({ path: '/about', pattern: '/about' });
+			routerConfig.configure({ routes: [nested, about] });
+
+			// Under its parent it matches, including deeper paths...
+			expect(findRoute('/playground', true)).toBe(nested);
+			expect(findRoute('/playground/deep/page', true)).toBe(nested);
+			// ...but it must not leak outside that subtree.
+			expect(findRoute('/other', true)).toBe(undefined);
+			expect(findRoute('/about', true)).toBe(about);
+		});
+
+		it('lets a specific route win over a nested catch-all', () => {
+			const nested = createMockRouteItem({ path: '*', pattern: '/playground/*' });
+			const index = createMockRouteItem({ path: '', pattern: '/playground' });
+			routerConfig.configure({ routes: [nested, index] });
+
+			expect(findRoute('/playground', true)).toBe(index);
+		});
+
+		it('keeps a top-level catch-all global', () => {
+			const notFound = createMockRouteItem({ path: '*', pattern: '/*' });
+			routerConfig.configure({ routes: [notFound] });
+
+			expect(findRoute('/anything/at/all', true)).toBe(notFound);
+			expect(findRoute('/', true)).toBe(notFound);
+		});
+
+		it('does not resolve a catch-all when includeAll is false', () => {
+			const notFound = createMockRouteItem({ path: '*', pattern: '/*' });
+			routerConfig.configure({ routes: [notFound] });
+
+			expect(findRoute('/anything')).toBe(undefined);
+		});
+	});
+
 	describe('getParams', () => {
 		it('extracts params from matching route pattern', () => {
 			const location: Location = { pathname: '/user/123' };
@@ -72,6 +114,14 @@ describe('utils', () => {
 			const params = getParams(location, routeItem);
 			expect(params).toEqual({ userId: '123' });
 		});
+
+		it('extracts bracket params and ignores a catch-all segment', () => {
+			const bracket = createMockRouteItem({ path: '/user/[userId]', pattern: '/user/[userId]' });
+			expect(getParams({ pathname: '/user/123' }, bracket)).toEqual({ userId: '123' });
+
+			const catchAll = createMockRouteItem({ path: '*', pattern: '/files/*' });
+			expect(getParams({ pathname: '/files/a/b' }, catchAll)).toEqual({});
+		});
 	});
 
 	describe('comparePaths', () => {
@@ -90,6 +140,19 @@ describe('utils', () => {
 			expect(comparePaths(routeItem, '/user')).toBe(false);
 			expect(comparePaths(routeItem, '/user/123/extra')).toBe(false);
 			expect(comparePaths(routeItem, '/post/123')).toBe(false);
+		});
+
+		it('treats bracket segments as params like colon segments', () => {
+			const bracket = createMockRouteItem({ path: '/user/[id]', pattern: '/user/[id]' });
+			expect(comparePaths(bracket, '/user/123')).toBe(true);
+			expect(comparePaths(bracket, '/user')).toBe(false);
+		});
+
+		it('matches a trailing catch-all segment', () => {
+			const catchAll = createMockRouteItem({ path: '*', pattern: '/files/*' });
+			expect(comparePaths(catchAll, '/files')).toBe(true);
+			expect(comparePaths(catchAll, '/files/a/b')).toBe(true);
+			expect(comparePaths(catchAll, '/other/a')).toBe(false);
 		});
 	});
 
@@ -124,6 +187,14 @@ describe('utils', () => {
 		it('matches multiple params', () => {
 			expect(matchPathPattern('/nest/:nestId/item/:itemId', '/nest/a/item/b')).toBe(true);
 			expect(matchPathPattern('/nest/:nestId/item/:itemId', '/nest/a/item')).toBe(false);
+		});
+
+		it('matches a trailing catch-all segment at any depth', () => {
+			expect(matchPathPattern('/files/*', '/files')).toBe(true);
+			expect(matchPathPattern('/files/*', '/files/a')).toBe(true);
+			expect(matchPathPattern('/files/*', '/files/a/b/c')).toBe(true);
+			expect(matchPathPattern('/files/*', '/other/a')).toBe(false);
+			expect(matchPathPattern('/*', '/anything/at/all')).toBe(true);
 		});
 	});
 
@@ -276,9 +347,7 @@ describe('utils', () => {
 		});
 
 		it('replaces multiple params', () => {
-			expect(interpolatePath('/nest/:nestId/item/:itemId', { nestId: 'a', itemId: 'b' })).toBe(
-				'/nest/a/item/b'
-			);
+			expect(interpolatePath('/nest/:nestId/item/:itemId', { nestId: 'a', itemId: 'b' })).toBe('/nest/a/item/b');
 		});
 
 		it('returns the pattern untouched without segments', () => {
@@ -288,6 +357,11 @@ describe('utils', () => {
 		it('encodes values and coerces numbers', () => {
 			expect(interpolatePath('/user/:id', { id: 'a b' })).toBe('/user/a%20b');
 			expect(interpolatePath('/user/:id', { id: 42 })).toBe('/user/42');
+		});
+
+		it('interpolates bracket params like colon params', () => {
+			expect(interpolatePath('/user/[id]', { id: 'a b' })).toBe('/user/a%20b');
+			expect(() => interpolatePath('/user/[id]', {})).toThrow('Missing param "id"');
 		});
 
 		it('ignores extra params', () => {

@@ -63,7 +63,8 @@ below):
 - **Routing** — `replace?: boolean` on any navigation rewrites the current history
   entry (post-login flows); redirects declared in `beforeLoad` always rewrite the
   current entry, so Back never returns into a redirect loop. Object routes with nested `children` (relative paths), `layout` /
-  `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*`,
+  `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*` (top-level or
+  subtree `/section/*`), bracket params `[name]` (= `:name`),
   layout-only parents with an index child (`element` optional, `path: ''` serves the
   section URL), typed path templates in `Link` (`path` + `params`) and `useNavigate`,
   `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`.

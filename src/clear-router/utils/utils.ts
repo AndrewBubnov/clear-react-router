@@ -11,6 +11,10 @@ const decodeSegment = (value: string) => {
 	}
 };
 
+export const isParamSegment = (segment: string) => segment.startsWith(':') || /^\[[^\]]+]$/.test(segment);
+
+const paramName = (segment: string) => (segment.startsWith(':') ? segment.slice(1) : segment.slice(1, -1));
+
 export const getParams = (location: Location, routeItem?: RouteItem) => {
 	if (!routeItem) return {};
 
@@ -19,9 +23,9 @@ export const getParams = (location: Location, routeItem?: RouteItem) => {
 
 	return rawSegments.reduce(
 		(acc, segment, index) => {
-			if (segment.startsWith(':')) {
+			if (isParamSegment(segment)) {
 				// interpolatePath encodes on the way in; decode on the way out.
-				acc[segment.slice(1)] = decodeSegment(pathnameSegments[index]);
+				acc[paramName(segment)] = decodeSegment(pathnameSegments[index]);
 			}
 			return acc;
 		},
@@ -35,14 +39,22 @@ export const parseWindowLocation = (location: typeof window.location): Location 
 	state: history.state ?? undefined,
 });
 
-export const isParamSegment = (segment: string) => segment.startsWith(':') || /^\[[^\]]+]$/.test(segment);
-
+/**
+ * Matches a route pattern against a concrete pathname. `:name` and `[name]`
+ * consume exactly one segment; a trailing `*` consumes the rest (including
+ * none) and is the only wildcard — an embedded `*` is a literal segment.
+ * Static and param segments otherwise require an equal segment count.
+ */
 export const matchPathPattern = (pattern: string, pathname: string) => {
 	const patternSegments = pattern.split('/').filter(Boolean);
 	const pathSegments = pathname.split('/').filter(Boolean);
-	return patternSegments.length === pathSegments.length
-		? patternSegments.every((segment, index) => isParamSegment(segment) || segment === pathSegments[index])
-		: false;
+	for (let index = 0; index < patternSegments.length; index += 1) {
+		const segment = patternSegments[index];
+		if (segment === '*' && index === patternSegments.length - 1) return true;
+		if (index >= pathSegments.length) return false;
+		if (!isParamSegment(segment) && segment !== pathSegments[index]) return false;
+	}
+	return patternSegments.length === pathSegments.length;
 };
 
 /** Splits a path-with-query string; the search part keeps its leading '?' (or is ''). */
@@ -68,13 +80,7 @@ export const toCacheKey = (path: string) => {
 	return `${base.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/'}${canonical ? `?${canonical}` : ''}`;
 };
 
-export const comparePaths = (route: RouteItem, pathname: string) => {
-	const pattern = route.pattern.split('/').filter(Boolean);
-	const current = pathname.split('/').filter(Boolean);
-	return pattern.length === current.length
-		? pattern.every((segment, index) => segment.startsWith(':') || segment === current[index])
-		: false;
-};
+export const comparePaths = (route: RouteItem, pathname: string) => matchPathPattern(route.pattern, pathname);
 
 export const isMobile = () => {
 	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -129,7 +135,8 @@ export const updateScrollMap = (routeDataState: Store<RouteData>, scrollMapState
 };
 
 export const interpolatePath = (pattern: string, params: Record<string, string | number> = {}) =>
-	pattern.replace(/:([^/]+)/g, (_, name: string) => {
+	pattern.replace(/:([^/]+)|\[([^\]]+)\]/g, (_, colonName: string, bracketName: string) => {
+		const name = colonName ?? bracketName;
 		const value = params[name];
 		if (value === undefined) throw new Error(`Missing param "${name}" for path "${pattern}"`);
 		return encodeURIComponent(String(value));

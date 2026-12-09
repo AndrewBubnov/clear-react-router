@@ -47,6 +47,7 @@ await invalidate(); // current route (children included by default)
 await invalidate('/users'); // concrete path + cached children
 await invalidate('/users', { withChildren: false }); // the route itself only
 await invalidate('/users/:id'); // pattern → every matching cache entry
+await invalidate('/files/*'); // cached subtree of a catch-all route, cache-only
 await invalidate('*'); // every cache entry (cache-only, never fetches unvisited routes)
 await invalidate(undefined, { staleOnly: true }); // mark stale, refetch lazily
 ```

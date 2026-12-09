@@ -1,15 +1,19 @@
-import { comparePaths } from './utils';
+import { matchPathPattern } from './utils';
 import { routerConfig } from '../config/routerConfig';
 
 export const NOT_FOUND = '*';
 
+const isCatchAllPattern = (pattern: string) => pattern.split('/').filter(Boolean).includes('*');
+
 export const findRoute = (pathname: string, includeAll?: boolean) => {
-	const matches = routerConfig.routes.filter(el =>
-		includeAll ? el.path === NOT_FOUND || comparePaths(el, pathname) : comparePaths(el, pathname)
+	const matches = routerConfig.routes.filter(
+		route => matchPathPattern(route.pattern, pathname) && (includeAll || !isCatchAllPattern(route.pattern))
 	);
-	// A layout-only route (no element) renders nothing, so it must not shadow a
-	// renderable route matching the same pathname — its index child. It still
-	// wins when it is the sole match, e.g. an element-less redirect route.
-	const renderable = matches.filter(el => el.path !== NOT_FOUND && el.element);
-	return renderable[0] ?? matches.find(el => el.path !== NOT_FOUND) ?? matches.find(el => el.path === NOT_FOUND);
+	// A catch-all only renders when nothing more specific matched. Among specific
+	// matches a renderable route beats an element-less layout/redirect node, which
+	// is why the first pass asks for an element before falling back to declaration order.
+	const specific = matches.filter(route => !isCatchAllPattern(route.pattern));
+	return (
+		specific.find(route => route.element) ?? specific[0] ?? matches.find(route => isCatchAllPattern(route.pattern))
+	);
 };

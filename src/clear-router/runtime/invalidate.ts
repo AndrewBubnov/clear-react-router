@@ -109,7 +109,12 @@ export const createInvalidate = (
 		}
 
 		const targetPathname = separatePathname(pathname);
-		const isPattern = targetPathname.split('/').filter(Boolean).some(isParamSegment);
+		// A trailing '*' matches a cached subtree; treat it like a param template so
+		// it is resolved against cached keys instead of being fetched literally.
+		const isPattern = targetPathname
+			.split('/')
+			.filter(Boolean)
+			.some(segment => isParamSegment(segment) || segment === '*');
 
 		const pathnameSet = new Set<string>();
 		for (const [key] of loaderMap) {

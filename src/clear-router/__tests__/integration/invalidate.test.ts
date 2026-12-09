@@ -679,6 +679,21 @@ describe('invalidate', () => {
 		expect(requestedPaths).not.toContain('/users/:id');
 	});
 
+	it('invalidates a cached subtree with a trailing wildcard pattern', async () => {
+		const dynamicLoader = createDynamicLoader();
+		configureDynamicRoute(dynamicLoader);
+		seedCache('/users/1');
+		seedCache('/users/2');
+		seedCache('/posts');
+
+		const result = await invalidate('/users/*');
+
+		expect(result.map(entry => entry.path).sort()).toEqual(['/users/1', '/users/2']);
+		expect(dynamicLoader).toHaveBeenCalledTimes(2);
+		const requestedPaths = dynamicLoader.mock.calls.map(([args]) => args.location.pathname);
+		expect(requestedPaths).not.toContain('/users/*');
+	});
+
 	it('does not fetch an uncached pattern, even with force', async () => {
 		const dynamicLoader = createDynamicLoader();
 		configureDynamicRoute(dynamicLoader);

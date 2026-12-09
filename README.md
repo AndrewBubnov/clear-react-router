@@ -287,7 +287,9 @@ const routes = createRouter([
 ]);
 ```
 
-`/:notFound` matches exactly one segment; `path: '*'` is the single catch-all for all unknown URLs. Keep it last so it doesn't shadow real routes.
+`/:notFound` matches exactly one segment; a top-level `path: '*'` is the catch-all for all unknown URLs. Keep it last so it doesn't shadow real routes.
+
+A `*` also works as the last segment of a longer pattern, scoping the catch-all to a subtree — `/playground/*` covers `/playground`, `/playground/deep/page` and everything under it, and never matches outside that section. A specific route always wins over a catch-all at the same level, whether top-level or nested.
 
 ### Layouts
 
@@ -693,7 +695,7 @@ import type { createRouter } from 'clear-react-router';
 
 const routes = createRouter([
 	{
-		path: '/user/:userId',
+		path: '/user/:userId', // bracket form '/user/[userId]' is equivalent
 		element: <UserProfile />,
 		loader: async ({ params, context }) => {
 			// params.userId is available from the URL
@@ -1301,7 +1303,7 @@ This revalidates all cached routes such as:
 Pattern-based invalidation is cache-only: it never sends `:param`/`[param]` to a loader.
 If no cached route matches, nothing is fetched.
 
-> Bracket syntax (`[param]`) is an **invalidation-pattern** form of `:param` — route declarations use `:param` only. Both forms are accepted here so you can copy a route pattern straight into `invalidate()`. `*` is not a valid invalidation pattern for catch-all pages: pass it as a standalone argument to revalidate the whole cache (see below), but it never matches a route segment.
+> Bracket syntax (`[param]`) is an **invalidation-pattern** form of `:param` — both forms are accepted here so you can copy a route pattern straight into `invalidate()`. A trailing `*` also works as a pattern segment: it targets the cached subtree of a catch-all route, e.g. `invalidate('/files/*')` revalidates every cached entry under `/files` — while `'*'` as a standalone argument (see below) revalidates the whole cache. Like other patterns, it is cache-only: never-visited routes are not fetched.
 
 This also works for nested dynamic routes:
 
