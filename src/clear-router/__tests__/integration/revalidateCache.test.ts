@@ -621,6 +621,25 @@ describe('revalidateCache', () => {
 		expect(state.loaderMap.has('/new')).toBe(true);
 	});
 
+	it('evicts the least recently used entry after a stale entry is revalidated', async () => {
+		routerConfig.configure({ maxCacheSize: 2 });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const loader = vi.fn().mockResolvedValue('data');
+		const routeItem = createMockRouteItem({ loader, staleTime: 0 });
+
+		await revalidateCache({ routeItem, location: { pathname: '/a' } });
+		await revalidateCache({ routeItem, location: { pathname: '/b' } });
+		// Revalidation writes a fresh entry for /a: /a is now most recently used,
+		// so the next overflow must evict /b, not the just-refreshed /a.
+		await revalidateCache({ routeItem, location: { pathname: '/a' }, force: true });
+		await revalidateCache({ routeItem, location: { pathname: '/c' } });
+
+		expect(state.loaderMap.size).toBe(2);
+		expect(state.loaderMap.has('/a')).toBe(true);
+		expect(state.loaderMap.has('/b')).toBe(false);
+		expect(state.loaderMap.has('/c')).toBe(true);
+	});
+
 	it('returns cached error state from cache', async () => {
 		const error = new Error('cached error');
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);

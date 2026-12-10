@@ -147,6 +147,9 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				// null so callers treat it as 'nothing happened' (their guards skip it).
 				if (!isOwner() || effectiveSignal.aborted || gen !== generation) return null;
 				const resolvedStaleTime = routeItem.staleTime ?? routerConfig.defaultStaleTime ?? 0;
+				// Delete first: set() on an existing key keeps its old position,
+				// which would leave the just-refreshed entry first in line for eviction.
+				loaderMap.delete(path);
 				loaderMap.set(path, {
 					state: { data: result, beforeLoadError: null, loaderError: null },
 					timestamp: Date.now(),
