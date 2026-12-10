@@ -61,7 +61,7 @@ await invalidate(breadcrumbs.map(c => c.path), { force: false });
 Invalidation deletes the cache entry and re-runs the loader; only the result matching
 the currently active `pathname + search` updates the on-screen loader state. Use for
 post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,
-`useRouteActionState`) invalidates the route it ran on automatically — never add that route
+`useRouteActionState`) invalidates the route it ran on (plus its cached children) automatically — never add that route
 to a manual `invalidate([...])` (double refetch; it can swallow a one-shot failure and
 make a rollback look broken). List related routes only.
 
@@ -122,19 +122,19 @@ actions: ({ params, context, setContext, location }) => ({
 }),
 // Component — one hook per action
 const { submit, isSubmitting, data, error } = useSubmitAction('saveNote');
-submit(payload);   // runs the action, then invalidates the current route
+submit(payload);   // runs the action, then invalidates the current route (+ cached children)
 const saveNote = useAction('saveNote', { onSuccess, onError }); // raw call
 ```
 
 Actions are route-owned mutations; after a successful action only the current
-route's loader data is invalidated automatically — related screens are invalidated
-manually (see above), so the UI reflects the mutation without manual refreshes
-on this screen.
+route's — plus its cached children's — loader data is invalidated automatically —
+related screens are invalidated manually (see above), so the UI reflects the
+mutation without manual refreshes on this screen.
 
 ## A mutation refreshing several screens
 
 The full flow in one place: the entity route map next to the action, per-leaf `actions`,
-automatic invalidation of the current route, a manual list for related screens, and the
+automatic invalidation of the current route and its cached children, a manual list for related screens, and the
 failure path.
 
 ```tsx
@@ -155,7 +155,7 @@ const { submit, isSubmitting, error } = useSubmitAction<{ status: string }>('set
 const invalidate = useInvalidate();
 
 const setStatus = async (status: string) => {
-  const { error } = await submit({ status }); // automatic invalidation covers /tasks/:taskId
+  const { error } = await submit({ status }); // automatic invalidation covers /tasks/:taskId (+ cached children)
   if (error) return;                          // a failed action must not refresh screens
   await invalidate([TASK_ROUTES.list, TASK_ROUTES.project]); // related screens only
 };

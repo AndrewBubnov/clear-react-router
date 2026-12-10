@@ -121,7 +121,7 @@ below):
   state); unmounting the armed blocker releases the block.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
   `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`).
-  A successful action invalidates **only the route it ran on** — related screens
+  A successful action invalidates **only the route it ran on (plus its cached children)** — related screens
   are invalidated manually. The stateful hook was renamed from
   `useActionState` — that name collided with React 19's built-in (form state, different
   signature); pre-3.0 docs and skills may still use the old name.

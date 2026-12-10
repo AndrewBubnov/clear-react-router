@@ -42,7 +42,7 @@ invalidates X") are verified there, not assumed. The fastest traps:
 
 - `<Router routes={createRouter([...])} />` — raw route objects have no `pattern` and never match;
 - `<Link path="/tasks/:taskId" params={{...}} />` — `params` applies only with `path`, not `to`;
-- an action invalidates only the route it ran on — related routes are invalidated manually.
+- an action invalidates only the route it ran on (plus its cached children) — related routes are invalidated manually.
 
 ## Features
 
@@ -731,7 +731,7 @@ const routes = createRouter([
 Defines route-specific actions for handling data mutations such as creating, updating, or deleting resources.
 
 Actions are available through the `useSubmitAction`, `useAction` and `useRouteActionState` hooks. After a
-successful action, the route where the action was triggered is **automatically invalidated** — for
+successful action, the route where the action was triggered — plus its cached children — is **automatically invalidated** — for
 every action hook, without configuration. Because of that, never add the current route to a manual
 `invalidate([...])` after an action: the automatic invalidation plus a manual one means a second
 refetch (which can even swallow a one-shot server failure and make a rollback look broken). Manual
@@ -789,8 +789,8 @@ const CreateUserForm = () => {
 
 `submit(data)` accepts a plain JS object, so it works with any form library that gives you validated values — not just native `<form>` submissions.
 
-Like every action hook, `useSubmitAction` invalidates the route where the action ran
-automatically after a successful submission — list related routes in `invalidate([...])`
+Like every action hook, `useSubmitAction` invalidates the route where the action ran (plus its cached
+children) automatically after a successful submission — list related routes in `invalidate([...])`
 manually if needed, but never the current route (double refetch).
 
 ### Typed payloads
@@ -872,7 +872,7 @@ const handleClick = async () => await save({ data: 'Hello world!' });
 <button onClick={handleClick}>Save</button>;
 ```
 
-`useAction` automatically invalidates the route where the action was triggered after a successful action, causing `loader` to run again in the background. This remains the same route even if the user navigates away while the action is in flight.
+`useAction` automatically invalidates the route where the action was triggered (plus its cached children) after a successful action, causing `loader` to run again in the background. This remains the same route even if the user navigates away while the action is in flight.
 
 This hook is useful when the mutation is triggered programmatically, such as from dialogs, context menus, drag-and-drop interactions, keyboard shortcuts, or custom UI components.
 
