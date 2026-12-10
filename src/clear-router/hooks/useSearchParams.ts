@@ -6,7 +6,9 @@ type UseSearchParamsReturn = {
 	searchParams: URLSearchParams;
 	getSearchParams(arg: string): string | string[];
 	setSearchParams: {
+		/** Absolute form: sets `param` to `value` (an array appends repeated keys). In a same-tick burst the last call wins. */
 		(param: string, value: string | string[]): void;
+		/** Functional form: receives the latest committed params. Use for read-modify-write intents (toggles, multi-select) — a value precomputed from a render snapshot overwrites sibling intents in a burst. */
 		(param: (prevState: URLSearchParams) => URLSearchParams): void;
 	};
 };

@@ -26,6 +26,26 @@ setSearchParams(prev => { prev.set('page', '2'); return prev; }); // functional 
   on the previous call's committed search, the last user intent wins, and no intermediate URL
   freezes. Every call is still its own navigation — pair rapid filters with
   `keepPreviousData: true`.
+- **Absolute vs functional form is intent-dependent.** Absolute writes (`setSearchParams('sort', 'amount')`,
+  radio groups, pagination) are fine as-is — last-wins is the correct semantics for them. For
+  **read-modify-write intents over a collection** (toggle a multi-select value, add/remove a
+  tag), compute the next value inside the functional updater from `prev`: a value precomputed
+  from the render-time `searchParams` snapshot is stale within a burst and silently
+  overwrites sibling intents.
+
+```tsx
+// ✗ snapshot toggle — same-tick clicks all compute from the same stale list
+const next = status.includes(s) ? status.filter(x => x !== s) : [...status, s];
+setSearchParams('status', next);
+// ✓ functional toggle — each call reads the latest committed params
+setSearchParams(prev => {
+	const nextParams = new URLSearchParams(prev);
+	const cur = nextParams.getAll('status');
+	nextParams.delete('status');
+	(cur.includes(s) ? cur.filter(x => x !== s) : [...cur, s]).forEach(v => nextParams.append('status', v));
+	return nextParams;
+});
+```
 - **Back/Forward walks the filter history**, and every entry has its own cached data.
 - Blockers and `beforeLoad` see search-param changes like any navigation.
 
