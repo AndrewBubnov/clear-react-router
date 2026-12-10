@@ -3,6 +3,41 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.1
+
+### Fixed
+
+- **Polling recovers a failed first load.** A successful polling tick now clears the
+  error state: a route whose initial load failed no longer stays on `errorElement`
+  with fresh data hidden underneath.
+- **Scroll restoration records the top as a position.** Leaving a page scrolled to 0
+  overwrites the saved offset instead of resurrecting the previous visit's, and the
+  automatic restore runs on navigation commits only — unrelated re-renders no longer
+  replay the saved position over the user's own scroll.
+- **Window scroll restores in a single `scrollTo` call.** Both axes are applied
+  together, so a second per-axis call no longer cancels the first call's smooth
+  animation (which left the page at scroll 0 under smooth-scroll CSS).
+- **Unmounting an armed blocker releases the navigation block.** Previously the
+  shared state stayed `charged`/`blocked` with no dialog owner left, cancelling
+  every later navigation until reload.
+- **`resetRouterState()` cancels in-flight work.** Polling stops and loader flights /
+  the pending navigation are aborted, so nothing started before the reset can commit
+  into or refill the cleared cache.
+- **`setSearchParams` functional updates work as typed.** Returning a new
+  `URLSearchParams` from the updater is now applied (previously merged via
+  `Object.assign`, which copies no entries), and a throwing updater is logged
+  instead of poisoning the call chain for all later calls.
+- **Cache eviction follows LRU order.** A revalidated entry moves to the
+  most-recently-used end instead of keeping its original position and being evicted
+  as the oldest entry right after a refresh.
+
+### Documentation
+
+- **Agent skill guidance.** `SKILL.md` gained a Reading order (skill + task reference
+  → types → playground → README last) and is linked from `AGENTS.md`; corrected the
+  action-invalidation wording (current route **plus its cached children**) and
+  related stale bits.
+
 ## 3.0.0
 
 ### Breaking
