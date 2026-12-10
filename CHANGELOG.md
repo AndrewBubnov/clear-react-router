@@ -3,6 +3,15 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.2
+
+### Documentation
+
+- **README reduced to 1000 lines.** Deep dives (layout semantics, retry policy, external
+  cache, `Link` styling/`as`/accessibility, the `Blocker` render-prop) moved to the skill
+  references; the README keeps contracts and summaries with links over. The `llms.txt`
+  section map updated to the new anchors.
+
 ## 3.0.1
 
 ### Fixed
