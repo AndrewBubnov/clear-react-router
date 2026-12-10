@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
+import { routerConfig } from '../config/routerConfig';
 
 type UseSearchParamsReturn = {
 	searchParams: URLSearchParams;
@@ -32,9 +33,21 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 	// lost). Chained through the store promise, every call reads the committed
 	// search of the previous call, so intents compose and the last one wins.
 	const chainRef = useRef<Promise<void>>(Promise.resolve());
+	// Queued chain runs must not outlive this hook instance (unmount) or the
+	// router reset: otherwise they navigate against whatever mount/live
+	// location exists by the time they finally execute.
+	const cancelledRef = useRef(false);
+	useEffect(() => {
+		cancelledRef.current = false;
+		return () => {
+			cancelledRef.current = true;
+		};
+	}, []);
 	const setSearchParams = useCallback(
 		(param: string | ((prevState: URLSearchParams) => URLSearchParams), value?: string | string[]) => {
+			const resetGeneration = routerConfig.resetGeneration;
 			const run = async () => {
+				if (cancelledRef.current || resetGeneration !== routerConfig.resetGeneration) return;
 				const { location: live } = router.hooks.useRouteData();
 				let currentParams = new URLSearchParams(live.search);
 				if (typeof param === 'string' && value !== undefined) {

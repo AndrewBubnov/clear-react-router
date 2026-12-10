@@ -1,3 +1,4 @@
+import { routerConfig } from '../config/routerConfig';
 import type { Location, RouterState } from '../types';
 import { resetMissedInvalidationWarnings } from './invalidate';
 
@@ -23,6 +24,7 @@ export const createResetRouterState =
 	state.blockedTargetState.setState(null);
 	state.cacheSnapshotState.setState([]);
 	resetMissedInvalidationWarnings();
+	routerConfig.resetGeneration++;
 	syncCacheSnapshot();
 	cancelWork();
 };

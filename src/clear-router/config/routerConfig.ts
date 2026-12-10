@@ -18,6 +18,8 @@ class RouterConfig {
 	defaultMinLoaderDuration?: RouterProps['defaultMinLoaderDuration'];
 	defaultScrollRestorationBehavior: RouterProps['defaultScrollRestorationBehavior'];
 	enableCacheSnapshot: boolean = false;
+	/** Bumped by resetRouterState(); queued hook-side work captured against an older generation must not run. */
+	resetGeneration = 0;
 
 	configure(config: Partial<RouterConfig>) {
 		Object.assign(this, config);
