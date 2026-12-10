@@ -27,18 +27,18 @@ It provides first-class support for:
 
 ## For AI agents
 
-This library ships an agent skill: [`src/clear-router/skills/getting-started/SKILL.md`](src/clear-router/skills/getting-started/SKILL.md) —
-setup, route semantics, caching, search params, navigation blocking, and reference files by task.
-Point your coding agent at it before writing code against this library:
+Point your coding agent at the bundled [skill](src/clear-router/skills/getting-started/SKILL.md) before writing code against this library:
 
 ```bash
 npx clear-react-router skill           # print SKILL.md (stamped with the package version)
 npx clear-react-router skill install   # copy it to .claude/skills/clear-react-router/ (--to <dir> for other agents)
 ```
 
-If the skill was not picked up, the agent contract is this README plus the `dist/index.d.ts` of the
-**installed** version — they win over any report or summary, and automation claims ("this hook
-invalidates X") are verified there, not assumed. The fastest traps:
+Reading order (the contract): skill + task reference first, then the `dist/index.d.ts`
+of the **installed** version for signatures, then the playground; this README is a last-resort
+reference, read by section. (Links below point at `master`; the bundled skill and its
+`dist/index.d.ts` match your installed version.) There is no provider or React context —
+hooks read a global store, by design. The fastest traps:
 
 - `<Router routes={createRouter([...])} />` — raw route objects have no `pattern` and never match;
 - `<Link path="/tasks/:taskId" params={{...}} />` — `params` applies only with `path`, not `to`;
@@ -64,6 +64,41 @@ invalidates X") are verified there, not assumed. The fastest traps:
 - **Browser History** - Full support for browser back/forward buttons
 - **Context-aware** - Pass and update context through routes
 
+## Quick start
+
+Routes are plain objects normalized by `createRouter`; `<Router>` takes its output, never raw config:
+
+```tsx
+import { Router, createRouter, lazy } from 'clear-react-router';
+
+const routes = createRouter([
+	{
+		path: '/users',
+		element: lazy(() => import('./UsersPage')),
+		loader: ({ params, searchParams, signal }) => fetchUsers(params, searchParams, signal),
+		staleTime: 10_000,
+		loaderFallback: <PageSkeleton />,
+		layout: UsersLayout,
+		children: [{ path: ':userId', element: <UserPage /> }],
+	},
+	{ path: '*', element: <NotFound /> },
+]);
+
+createRoot(root).render(<Router routes={routes} />);
+```
+
+From any component:
+
+```tsx
+const { data, loaderError, beforeLoadError } = useLoaderState<User[]>();
+const navigate = useNavigate();
+
+navigate({ pathname: '/users', search: '?sort=asc' });
+navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed template
+
+<Link to="/users" prefetch="hover">Users</Link>;
+```
+
 ## Deployment (static hosting)
 
 The router uses the History API (`pushState` + `popstate`) exclusively — there is no hash mode.
@@ -85,33 +120,38 @@ The host rewrite only serves the app shell. To render your own UI for unknown cl
 
 ## API
 
+Deep dives by task live in the agent skill's references:
+[routes and loaders](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md) ·
+[navigation, blocking, invalidation, actions](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md) ·
+[search params as state](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/search-params-state.md) ·
+[optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/optimistic-mutations.md).
+Signatures are authoritative in the installed package's `dist/index.d.ts`.
+
 ### `Router`
 
-| Prop                               | Type                                                                                             | Default                                        | Description                                                                                                                                                                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`                           | `RouteItem[]`                                                                                    | required                                       | Array of route configurations                                                                                                                                                                                                                         |
-| `maxCacheSize`                     | `number \| undefined`                                                                            | 60 for mobile, 150 for desktop                 | Maximum number of cached loader entries. Once the limit is reached, the least recently used entries are evicted                                                                                                                                       |
-| `isAnimated`                       | `boolean \| undefined`                                                                           | `false`                                        | Enable smooth page fade transitions                                                                                                                                                                                                                   |
-| `animationDuration`                | `number \| undefined`                                                                            | `optional`                                     | Animation duration in milliseconds (browser default is used if not set)                                                                                                                                                                               |
-| `context`                          | `object`                                                                                         | `{}`                                           | Initial context (user, theme, etc.). Merged over the current context whenever the prop changes — loader `setContext` updates on other keys survive a re-render with a new inline object; on key collisions the prop wins |
-| `errorBoundary`                    | `ComponentType<{ children: ReactNode }>`                                                         | `undefined`                                    | Custom error boundary component for catching render errors in route components                                                                                                                                                                        |
-| `defaultMinLoaderDuration`         | `number \| undefined`                                                                            | `0`                                            | Default minimum time the loader fallback stays visible, to avoid flickering                                                                                                                                                                           |
-| `defaultLoaderFallback`            | `ReactElement \| () => ReactElement`                                                             | `optional`                                     | Default loading fallback for every route loader                                                                                                                                                                                                       |
-| `defaultErrorElement`              | `ReactElement \| ({ error }: { error: Error }) => ReactElement`                                   | `optional`                                     | Default error fallback for every route — the component receives `{ error }` in props, the same contract as the route-level `errorElement` |
-| `defaultRetry`                     | `number \| { count: number; delay: number }`                                                     | `optional`                                     | Default cache revalidation retry policy for all routes                                                                                                                                                                                                |
-| `defaultStaleTime`                 | `number`                                                                                         | `0`                                            | Default time in milliseconds before cached loader data is considered stale. When unset (or `0`), data is stale immediately and navigation revalidates it                                                                                              |
-| `defaultExternalCache`             | `boolean`                                                                                        | `undefined`                                    | `externalCache` fallback for routes that don't declare it. Marks routes whose data freshness is owned by the loader's source (e.g. TanStack Query): the router cache stores values but never claims freshness, so every navigation re-runs the loader |
-| `defaultBeforeLoad`                | `({ params, context, redirect, setContext, location }) => Promise<unknown> \| undefined \| void` | `undefined`                                    | Runs before every navigation. Useful for authentication, analytics, or updating shared context.                                                                                                                                                       |
-| `defaultAfterLoad`                 | `({ params, context, searchParams }) => Promise<void>`                                           | `undefined`                                    | Runs after every successful navigation. Useful for analytics, page tracking, or other global side effects.                                                                                                                                            |
-| `defaultPrefetch`                  | `'hover' \| 'render' \| 'viewport' \| 'none'`                                                    | `'hover'` for desktop, `'viewport'` for mobile | Default prefetch strategy for all `<Link>` components                                                                                                                                                                                                 |
-| `defaultHoverPrefetchDelay`        | `number \| undefined`                                                                            | `150`                                          | Default delay in milliseconds before prefetching on hover (only for `'hover'` strategy)                                                                                                                                                               |
-| `defaultScrollRestorationBehavior` | `'auto' \| 'smooth' \| 'instant'`                                                                | `auto`                                         | Default scroll restoration behavior                                                                                                                                                                                                                   |
-| `revalidateOnFocus`                | `boolean \| undefined`                                                                           | `undefined`                                    | Revalidate the current route's `loader` data when the browser tab regains focus                                                                                                                                                                       |
-| `revalidateOnReconnect`            | `boolean \| undefined`                                                                           | `undefined`                                    | Revalidate the current route's `loader` data when the browser regains an internet connection                                                                                                                                                          |
-| `onBackgroundError`                | `(error: Error, context: { path: string; route: RouteItem }) => void`                            | `undefined`                                    | Fires when a background revalidation of the displayed route fails (after `invalidate()`, on tab focus/reconnect, or a failed polling tick). Displayed data is kept and `loaderError` is set next to it — use this for toasts, analytics or error reporting. Failures with nothing displayed (initial load) render `errorElement` as usual |
-| `enableCacheSnapshot`              | `boolean`                                                                                        | `false`                                        | Enables cache snapshot tracking for [`useCacheSnapshot()`](#usecachesnapshot). Off by default: no snapshot is built and the hook returns an empty list                                                                                                |
-
-> **Note:** Global lifecycle hooks wrap every route navigation. The global `defaultBeforeLoad` runs **before** the route-specific beforeLoad, while the global `defaultAfterLoad` runs **after** the route-specific afterLoad.
+| Prop                               | Type                                                                                             | Default                                        | Description                                                                                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`                           | `RouteItem[]`                                                                                    | required                                       | Output of `createRouter([...])` (never raw config)                                                                                                                                                                                                |
+| `maxCacheSize`                     | `number \| undefined`                                                                            | 60 for mobile, 150 for desktop                 | Max cached loader entries; least recently used entries are evicted once reached                                                                                                                                                                 |
+| `isAnimated`                       | `boolean \| undefined`                                                                           | `false`                                        | Enable smooth page fade transitions (View Transitions API)                                                                                                                                                                                        |
+| `animationDuration`                | `number \| undefined`                                                                            | `optional`                                     | Animation duration in milliseconds (browser default if unset)                                                                                                                                                                                     |
+| `context`                          | `object`                                                                                         | `{}`                                           | Initial context (user, theme, etc.). Merged over current context whenever the prop changes — loader `setContext` updates on other keys survive a re-render with a new inline object; on key collisions the prop wins                                   |
+| `errorBoundary`                    | `ComponentType<{ children: ReactNode }>`                                                         | `undefined`                                    | Custom error boundary for render errors in route components (loader/beforeLoad errors go to `errorElement`, not here)                                                                                                                             |
+| `defaultMinLoaderDuration`         | `number \| undefined`                                                                            | `0`                                            | Default minimum time the loader fallback stays visible (anti-flicker)                                                                                                                                                                             |
+| `defaultLoaderFallback`            | `ReactElement \| () => ReactElement`                                                             | `optional`                                     | Default loading fallback for every route loader                                                                                                                                                                                                     |
+| `defaultErrorElement`              | `ReactElement \| ({ error }: { error: Error }) => ReactElement`                                   | `optional`                                     | Default error fallback; receives `{ error }`, same contract as route `errorElement`                                                                                                                                                               |
+| `defaultRetry`                     | `number \| { count: number; delay: number }`                                                     | `optional`                                     | Default cache revalidation retry policy for all routes                                                                                                                                                                                            |
+| `defaultStaleTime`                 | `number`                                                                                         | `0`                                            | Default ms before cached data is stale (`0`/unset = stale immediately, navigation revalidates)                                                                                                                                                     |
+| `defaultExternalCache`             | `boolean`                                                                                        | `undefined`                                    | `externalCache` fallback: marks routes whose freshness is owned by the loader's source (e.g. TanStack Query) — router cache stores values but never claims freshness, every navigation re-runs the loader                                               |
+| `defaultBeforeLoad`                | `({ params, context, redirect, setContext, location }) => Promise<unknown> \| undefined \| void` | `undefined`                                    | Runs before every navigation, before the route's own `beforeLoad` (auth, analytics, shared context)                                                                                                                                                 |
+| `defaultAfterLoad`                 | `({ params, context, searchParams }) => Promise<void>`                                           | `undefined`                                    | Runs after every successful navigation, after the route's own `afterLoad`                                                                                                                                                                         |
+| `defaultPrefetch`                  | `'hover' \| 'render' \| 'viewport' \| 'none'`                                                    | `'hover'` for desktop, `'viewport'` for mobile | Default prefetch strategy for all `<Link>` components                                                                                                                                                                                             |
+| `defaultHoverPrefetchDelay`        | `number \| undefined`                                                                            | `150`                                          | Default hover-prefetch delay in ms (`'hover'` strategy only)                                                                                                                                                                                      |
+| `defaultScrollRestorationBehavior` | `'auto' \| 'smooth' \| 'instant'`                                                                | `auto`                                         | Default scroll restoration behavior                                                                                                                                                                                                               |
+| `revalidateOnFocus`                | `boolean \| undefined`                                                                           | `undefined`                                    | Revalidate the current route when the tab regains focus                                                                                                                                                                                           |
+| `revalidateOnReconnect`            | `boolean \| undefined`                                                                           | `undefined`                                    | Revalidate the current route on reconnect                                                                                                                                                                                                           |
+| `onBackgroundError`                | `(error: Error, context: { path: string; route: RouteItem }) => void`                            | `undefined`                                    | Fires when a background revalidation of the displayed route fails (invalidate, focus/reconnect, polling): displayed data is kept, `loaderError` is set — use for toasts/analytics. Failures with nothing displayed render `errorElement` as usual      |
+| `enableCacheSnapshot`              | `boolean`                                                                                        | `false`                                        | Enables cache snapshot tracking for devtools. Off by default: nothing is built and `useCacheSnapshot()` returns an empty list                                                         |
 
 ### `createRouter(routes)`
 
@@ -119,35 +159,32 @@ Required: `<Router>` expects the output of `createRouter` (`RouteItem[]` with bu
 
 Normalizes route configuration. Extracts dynamic params, builds nested paths.
 
-> **Cache identity is canonical.** Trailing slashes collapse and query params are sorted and re-encoded, so `/users`, `/users/` and reordered query params share one cache entry — one loader run, one `optimistic` hit. The URL in the address bar is never rewritten: the cache key is normalized, your URL spelling stays.
-
-> **Route matching is order-sensitive:** the first matching route wins. Declare static siblings (`/users/new`) before dynamic ones (`/users/:id`), and a `*` catch-all last — in dev mode a warning fires for a shadowed route, a same-shape duplicate, or a catch-all that is not last.
-
-**Route options are per-leaf:** each route's `staleTime`, `retry`, `gcTime`, etc. apply to that route only (app-wide defaults come from `<Router>` props). The only options inherited from a parent to all its descendants are `layout` and `externalCache` (a child can override either — including opting out with `externalCache: false`).
-
-**A `loader` on a parent route never runs** — only the matched route loads, and the cache is one entry per `pathname + search`; a `useLoaderState()` inside a layout reads the leaf's data, so its type must describe the leaf, not the layout. `createRouter` warns in dev when a route declares a loader together with children.
+- **Cache identity is canonical.** Trailing slashes collapse and query params are sorted and re-encoded, so `/users`, `/users/` and reordered query params share one cache entry — one loader run, one `optimistic` hit. The URL in the address bar is never rewritten: the cache key is normalized, your URL spelling stays.
+- **Route matching is order-sensitive:** the first matching route wins. Declare static siblings (`/users/new`) before dynamic ones (`/users/:id`), and a `*` catch-all last — in dev mode a warning fires for a shadowed route, a same-shape duplicate, or a catch-all that is not last.
+- **Route options are per-leaf:** each route's `staleTime`, `retry`, `gcTime`, etc. apply to that route only (app-wide defaults come from `<Router>` props). The only options inherited from a parent to all its descendants are `layout` and `externalCache` (a child can override either — including opting out with `externalCache: false`).
+- **A `loader` on a parent route never runs** — only the matched route loads, and the cache is one entry per `pathname + search`; a `useLoaderState()` inside a layout reads the leaf's data, so its type must describe the leaf, not the layout. `createRouter` warns in dev when a route declares a loader together with children.
 
 | Property                    | Type                                                                                                                                          | Description                                                                                                                                                                                                                                                         |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `path`                      | `string`                                                                                                                                      | Route path, e.g., `/user/:userId`. A child path is appended to the parent pattern — see [Nested routes](#nested-routes)                                                                                                                                             |
-| `element`                   | `ReactElement \| () => ReactElement \| LazyComponent`                                                                                         | Component to render                                                                                                                                                                                                                                                 |
+| `element`                   | `ReactElement \| () => ReactElement \| LazyComponent`                                                                                         | Component to render (optional — an element-less route is a pure layout/redirect node, see [Layouts](#layouts))                                                                                                                                                      |
 | `layout`                    | Component that accepts `children`                                                                                                             | Wraps this route's element and is inherited by every descendant route. A descendant's own `layout` nests _inside_ the inherited ones (see [Layouts](#layouts))                                                                                                      |
-| `beforeLoad`                | `({ params, context, redirect, setContext, location, signal }) => Promise<unknown> \| undefined \| void`                                              | Runs before every route navigation. Auth checks and redirects. Can update context via `setContext`. `redirect` is provided by the router. `signal` aborts when the navigation is superseded — check it before long work or `setContext` |
-| `loader`                    | `({ params, context, setContext, searchParams, signal }) => Promise<unknown>`                                                                 | Fetch data using route params, search params, abort controller signal and context. Can update context via `setContext`                                                                                                                                              |
-| `afterLoad`                 | `({ params, context, searchParams }) => Promise<void> \| void`                                                                                | Runs after a successful navigation once the route has finished loading. Analytics, side effects after data is loaded. Can update context via `setContext`                                                                                                           |
+| `beforeLoad`                | `({ params, context, redirect, setContext, location, signal }) => Promise<unknown> \| undefined \| void`                                              | Runs before every route navigation. Auth checks and redirects. Can update context via `setContext`. `redirect` works via `return redirect(...)`. `signal` aborts when the navigation is superseded — check it before long work or `setContext` |
+| `loader`                    | `({ params, context, setContext, searchParams, signal }) => Promise<unknown>`                                                                 | Fetch data using route params, search params, abort signal and context. Can update context via `setContext`                                                                                                                                                      |
+| `afterLoad`                 | `({ params, context, searchParams }) => Promise<void> \| void`                                                                                | Runs after a successful navigation once loading finished (analytics, side effects)                                                                                                                                                                                  |
 | `minLoaderDuration`         | `number \| undefined`                                                                                                                         | Minimum time the loader fallback stays visible, to avoid flickering                                                                                                                                                                                                 |
 | `fallback`                  | `ReactElement \| () => ReactElement`                                                                                                          | Loading fallback (for lazy loading)                                                                                                                                                                                                                                 |
 | `loaderFallback`            | `ReactElement \| () => ReactElement`                                                                                                          | Loading fallback for the route's `loader`. Overrides the global `Router.defaultLoaderFallback`                                                                                                                                                                      |
 | `retry`                     | `number \| { count: number; delay: number }`                                                                                                  | Overrides the global cache revalidation retry policy for this route                                                                                                                                                                                                 |
-| `optimistic`                | `boolean \| undefined`                                                                                                                        | Instant navigation using stale data while fresh data is loaded in the background                                                                                                                                                                                    |
-| `keepPreviousData`          | `boolean \| undefined`                                                                                                                        | During `pending`, keep the previous loader data on screen instead of showing `loaderFallback` — for same-element navigations (e.g. table filters/sort/pagination). Replaces the previous data with `errorElement` if the new load fails; `optimistic` takes precedence when both are set |
-| `errorElement` | `({ error }: { error: Error }) => ReactElement \| ReactElement \| LazyComponent` | Error fallback for the route. A component (or an element) — the component receives `{ error }` in props (the loader or beforeLoad error), so no hook is needed: `errorElement: ({ error }) => <div>{error.message}</div>` — the types express the contract, so the `error` parameter typechecks without an annotation. Overrides the global `Router.defaultErrorElement` |
-| `staleTime`                 | `number \| undefined`                                                                                                                         | Time in milliseconds before cached loader data is considered stale. Overrides Router.defaultStaleTime. If neither value is provided, data is stale immediately and navigation revalidates it. Use `Infinity` to never consider it stale                             |
-| `externalCache`             | `boolean \| undefined`                                                                                                                        | The route's data freshness is owned by the loader's source (e.g. an external cache like TanStack Query): the router cache stores values but never claims freshness, so every navigation re-runs the loader. Inherited by children; a child can opt out with `false` |
-| `gcTime`                    | `number \| undefined`                                                                                                                         | How long, in milliseconds, an unused cache entry is kept in memory after you navigate away, before it's garbage-collected                                                                                                                                           |
-| `actions`                   | `({ params, context, searchParams, setContext, location }) => Record<string, (data: Payload) => unknown \| Promise<unknown>>` — any payload type; checked at `useSubmitAction<Payload>()` | Defines route actions for data mutations.                                                                                                                                                                                                                           |
-| `pollingInterval`           | `number \| undefined`                                                                                                                         | Polling interval (in milliseconds) for automatically revalidating data while the route is active. Each tick refetches unconditionally, ignoring `staleTime`                                                                                                         |
-| `scrollRestoration`         | `boolean \| string[] \| undefined`                                                                                                            | Restore scroll position when navigating back to this route. `true` restores the window scroll; a string array restores scroll inside specific scrollable elements, matched by their `id`                                                                            |
+| `optimistic`                | `boolean \| undefined`                                                                                                                        | Instant navigation using stale cached data while fresh data loads in the background                                                                                                                                                                               |
+| `keepPreviousData`          | `boolean \| undefined`                                                                                                                        | During `pending`, keep previous loader data on screen instead of `loaderFallback` (same-element navigations: filters/sort/pagination). Failure replaces it with `errorElement`; `optimistic` takes precedence |
+| `errorElement` | `({ error }: { error: Error }) => ReactElement \| ReactElement \| LazyComponent` | Error fallback (loader or beforeLoad error, passed as `{ error }` prop — `errorElement: ({ error }) => <div>{error.message}</div>` typechecks without annotation). Overrides `defaultErrorElement` |
+| `staleTime`                 | `number \| undefined`                                                                                                                         | Ms before cached loader data is stale. Overrides `defaultStaleTime`; neither set = stale immediately. `Infinity` = never stale by time                                                                                                                            |
+| `externalCache`             | `boolean \| undefined`                                                                                                                        | Freshness owned by the loader's source (e.g. TanStack Query): router cache stores values but never claims freshness — every navigation re-runs the loader. Inherited by children; a child can opt out with `false`                                                    |
+| `gcTime`                    | `number \| undefined`                                                                                                                         | Ms an unused cache entry is kept after you navigate away before garbage collection                                                                                                                                                                                  |
+| `actions`                   | `({ params, context, searchParams, setContext, location }) => Record<string, (data: Payload) => unknown \| Promise<unknown>>` — any payload type; checked at `useSubmitAction<Payload>()` | Route actions for data mutations (see [Route Actions](#route-actions))                                                                                                                                                                                       |
+| `pollingInterval`           | `number \| undefined`                                                                                                                         | Ms between automatic revalidations while the route is active; each tick refetches unconditionally, ignoring `staleTime`                                                                              |
+| `scrollRestoration`         | `boolean \| string[] \| undefined`                                                                                                            | Restore scroll on back-navigation to this route: `true` = window, string array = scrollable elements by `id`                                                                                                                                                          |
 | `scrollRestorationBehavior` | `'auto' \| 'smooth' \| 'instant'`                                                                                                             | Scroll restoration behavior                                                                                                                                                                                                                                         |
 
 > **Render during loading:** while a route is `pending`, the router shows, in order of precedence:
@@ -155,18 +192,7 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 > element — table filters, sort and pagination) → `loaderFallback`. An error always replaces the
 > content with `errorElement`.
 
-The `errorElement` component receives the failure as an `error` prop — both loader and
-beforeLoad errors. If no fallback is declared anywhere — neither `errorElement` on the route
-nor `defaultErrorElement` on `<Router>` — a failed load renders an empty page; in development
-the router warns once per route and points at the missing declaration:
-
-```tsx
-{
-	path: '/users',
-	loader: fetchUsers,
-	errorElement: ({ error }: { error: Error }) => <ErrorMessage error={error} />,
-}
-```
+The `errorElement` component receives the failure as an `error` prop — both loader and beforeLoad errors. If no fallback is declared anywhere — neither `errorElement` on the route nor `defaultErrorElement` on `<Router>` — a failed load renders an empty page; in development the router warns once per route and points at the missing declaration.
 
 `beforeLoad`, `loader` and `actions` receive:
 
@@ -183,197 +209,100 @@ the router warns once per route and points at the missing declaration:
 
 Multi-value search params (`?tag=a&tag=b`) need the standard accessor: `searchParams.tag` returns only the last value, `urlSearchParams.getAll('tag')` returns both.
 
-see [`Location`](#uselocation) and [`Where you came from`](#where-you-came-from) for type details
-
-`beforeLoad` additionally receives:
-
-```ts
-{
-	redirect: (arg: Location | string) => Promise<void>; // Programmatic redirection, see [redirect](#redirect)
-}
-```
-
-see [`redirect`](#redirect) for details on programmatic redirects
+`beforeLoad` additionally receives `redirect: (arg: Location | string) => Promise<void>` (see [`redirect`](#redirect)) and `signal`. `loader` additionally receives `signal` (aborted when the navigation is superseded — pass it to `fetch()`) and `attempt` (1-based attempt counter within this fetch: 1 on first try, 2+ on retries).
 
 > `beforeLoad` runs only for the route that matched the URL (plus the global `Router.defaultBeforeLoad`). It is **not inherited** from parent routes — put an auth guard on the leaf route or use `defaultBeforeLoad` for app-wide checks.
+>
+> **Note:** `gcTime` is independent from `staleTime` — `staleTime` controls when cached data is considered outdated (and needs a refetch), while `gcTime` controls how long the cache entry stays in memory at all once you leave that route. Data can be fresh and still get garbage-collected, or stale and still linger in memory, depending on which you set. The timer starts only when you navigate away from the route and is cancelled if you come back before it fires — it isn't affected by prefetching. This is mainly useful for routes with heavy or fast-changing data (large tables, dashboards with charts) that you don't want lingering in memory indefinitely, even when `maxCacheSize` hasn't been reached yet. If a route is both `optimistic` and has `gcTime` set, keep in mind the cached snapshot can disappear while you're relying on it for an instant render — combine the two deliberately, not by default.
 
-`loader` additionally receives:
+### `redirect`
 
-```ts
-{
-	signal: AbortSignal; // Aborted if a newer navigation supersedes this one — pass to fetch() to cancel in-flight requests
-	attempt: number; // 1-based attempt counter within this fetch: 1 on first try, 2+ on retries
-}
-```
-
-> **Note:** `gcTime` is independent from `staleTime` — `staleTime` controls when cached data is considered outdated (and needs a refetch), while `gcTime` controls how long the cache entry stays in memory at all once you leave that route. Data can be fresh and still get garbage-collected, or stale and still linger in memory, depending on which you set. The timer starts only when you navigate away from the route and is cancelled if you come back before it fires — it isn't affected by prefetching. This is mainly useful for routes with heavy or fast-changing data (large tables, dashboards with charts) that you don't want lingering in memory indefinitely, even when `maxCacheSize` hasn't been reached yet.
-> If a route is both `optimistic` and has `gcTime` set, keep in mind the cached snapshot can disappear while you're relying on it for an instant render — combine the two deliberately, not by default.
-
-### External data cache (TanStack Query)
-
-The router stays data-agnostic: a `loader` can delegate storage and freshness to an external cache (e.g. TanStack Query) passed through `<Router context={{ queryClient }}>`. One route flag keeps the router cache from outranking the external cache.
+Function provided to `beforeLoad` for programmatic redirection. **Type:** `(arg: Location | string) => Promise<void>`. Redirects always rewrite the current history entry (`replace: true` semantics) — the user never saw the intermediate URL, so Back must not return into the redirect loop.
 
 ```tsx
-import { QueryClient } from '@tanstack/react-query';
+const routes = createRouter([{
+	path: '/dashboard',
+	element: <Dashboard />,
+	beforeLoad: ({ context, redirect }) => {
+		if (!context.isAuthorized) return redirect('/');
+	},
+}]);
 
-// Single helper with the single legitimate cast: context is Record<string, unknown>.
-const getQueryClient = (context: Record<string, unknown>): QueryClient => {
-	if (context.queryClient instanceof QueryClient) return context.queryClient;
-	throw new Error('getQueryClient: router context has no queryClient');
-};
-
-const productLoader = ({ context, params }: { context: Record<string, unknown>; params: Record<string, string> }) =>
-	getQueryClient(context).query({
-		queryKey: ['product', params.productId],
-		queryFn: () => fetchProduct(params.productId),
-		staleTime: 5000,
-	});
+// Object form: redirect({ pathname: '/login', state: { from: '/dashboard' } })
 ```
-
-The contract:
-
-- `queryClient.query()` resolves from the query cache while the fact is fresh and **awaits a refetch once stale**. The queryKey is **fact identity** (`['product', id]`), not route identity — that is where cross-route fact sharing comes from.
-- Never `ensureQueryData`: in query-core 5.108 it returns cached data whenever it exists regardless of staleness (refetch only via `revalidateIfStale`, still resolving cached) and it is `@deprecated` → use `queryClient.query()`.
-- `<QueryClientProvider client={queryClient}>` wraps the app for components (`useQuery`, `useMutation`); loaders and actions get the client through router context alone.
-- Rules: flag the external section `externalCache: true` — the router cache then stores values but never claims freshness there, so route `staleTime` no longer decides freshness on it (and a global `defaultStaleTime` cannot leak in; `gcTime` still governs eviction). Invalidate **facts** from actions (`queryClient.invalidateQueries({ queryKey: ['product', id] })`), not URLs; router `invalidate()` after a TQ invalidate is optional (it only re-runs loaders — use it solely to refresh the loader snapshot while staying on the page); mutations are TQ primitives.
-
-The prefetch window and the `externalCache` flag:
-
-- By default a prefetched snapshot stays fresh for 30 seconds, so the first navigation reuses it **without running the loader** — TanStack Query is never consulted, and a fact invalidated between hover and click renders stale. This is the one place the router cache outranks the external cache.
-- The fix is one declaration, not disabling prefetch: flag the external section `externalCache: true` (or `defaultExternalCache` on `<Router>` for every route). Hover prefetch still runs the loader and warms the external cache; **every** navigation re-runs the loader, which resolves from the external cache — the router cache stores values but never claims freshness. What this restores is the division of labor: **facts belong to the external cache; the render snapshot belongs to the router.** The router keeps owning its snapshot's `staleTime`/`gcTime`/`optimistic` — they operate on its copy of the value and no longer outrank the fact.
-- For mixed apps (some routes on TanStack Query, some on the router cache), a Router-level default marks router-cache routes too (every navigation refetches) — flag sections instead. The flag is inherited by a section's children (like `layout`), and a child can opt out with `externalCache: false`.
-
-> **Note:** prefetched entries of ordinary routes keep the built-in grace (30s, never shortened by the route's own window) and report it through `useCacheSnapshot()`. Entries of `externalCache` routes are never fresh — the entry is stored with `staleTime: 0`, so the snapshot reports `0` too. An explicit route value beats the `<Router>` default.
-
-Honest limits: `staleTime`/`gcTime`/`optimistic` still operate on the router's **copy** of the loader value (the optimistic snapshot renders the router-cache entry; the gc timer still evicts) — they no longer decide external freshness. See the [playground demo](https://clear-react-router.vercel.app/playground/cache/external/CLR) for the live behavior.
 
 ### Nested routes
 
-A child `path` is **appended to the parent pattern**. Write only the new segment(s), not a full absolute path:
+A child `path` is **appended to the parent pattern**. Write only the new segment(s):
 
 ```tsx
-const routes = createRouter([
-	{
-		path: '/projects',
-		element: <Projects />,
-		children: [
-			{ path: ':projectId', element: <Project /> }, // -> /projects/:projectId
-			{ path: 'new', element: <NewProject /> }, // -> /projects/new
-		],
-	},
-]);
+const routes = createRouter([{
+	path: '/projects',
+	element: <Projects />,
+	children: [
+		{ path: ':projectId', element: <Project /> }, // -> /projects/:projectId
+		{ path: 'new', element: <NewProject /> },     // -> /projects/new
+	],
+}]);
 ```
 
-A leading `/` is tolerated — `settings` and `/settings` produce the same pattern — but it does **not** make the path absolute. Repeating the parent prefix creates a wrong pattern:
-
-```tsx
-// ❌ becomes /projects/projects/p-2 — no URL matches it
-{ path: '/projects', children: [{ path: '/projects/p-2', element: <Project /> }] }
-
-// ✅ /projects/p-2
-{ path: '/projects', children: [{ path: ':projectId', element: <Project /> }] }
-```
-
-In development, `createRouter` warns when a child path repeats the parent prefix, and the router warns when a navigation matches no route. To render a UI for unknown URLs, add a catch-all route.
+A leading `/` is tolerated (`settings` and `/settings` produce the same pattern) but does **not** make the path absolute — repeating the parent prefix (`/projects` child under `/projects`) builds `/projects/projects/...`, which no URL matches; `createRouter` warns in dev. Bracket params (`/user/[userId]`) are equivalent to `:userId` end to end: matching, `params`, `interpolatePath` and typed paths. In development the router also warns when a navigation matches no route.
 
 ### Catch-all / 404
 
-Add one route with `path: '*'` as the **last** entry. It matches any depth:
-
-```tsx
-const routes = createRouter([
-	{ path: '/', element: <Home /> },
-	// ...other routes
-	{ path: '*', element: <NotFound /> },
-]);
-```
-
-`/:notFound` matches exactly one segment; a top-level `path: '*'` is the catch-all for all unknown URLs. Keep it last so it doesn't shadow real routes.
-
-A `*` also works as the last segment of a longer pattern, scoping the catch-all to a subtree — `/playground/*` covers `/playground`, `/playground/deep/page` and everything under it, and never matches outside that section. A specific route always wins over a catch-all at the same level, whether top-level or nested.
+Add one route with `path: '*'` as the **last** entry — it matches any depth, so unknown URLs render your 404 UI. A top-level `*` is the catch-all for all unknown URLs (`/:notFound` matches exactly one segment instead). A `*` as the last segment of a longer pattern scopes the catch-all to a subtree — `/playground/*` covers `/playground` and everything under it, never outside that section. A specific route always wins over a catch-all at the same level, whether top-level or nested.
 
 ### Layouts
 
 A route can declare a `layout`: a component that wraps the route's element and is **inherited by every descendant route**. Layouts **stack**: a descendant's own `layout` nests _inside_ the inherited ones, outermost first. Use it for chrome and state that must survive navigation within a subtree — an app shell, a section navbar, tabs, a scroll container, a wizard.
 
 ```tsx
-const AppShell = ({ children }: { children: ReactNode }) => (
-	<div className="shell">
-		<TopNav />
-		{children}
-	</div>
-);
-
-const SectionLayout = ({ children }: { children: ReactNode }) => (
-	<div className="section">
-		<SectionNav />
-		{children}
-	</div>
-);
-
-const routes = createRouter([
-	{
-		path: '/',
-		element: <Home />,
-		layout: AppShell, // outermost: wraps everything under /
+const routes = createRouter([{
+	path: '/',
+	element: <Home />,
+	layout: AppShell, // outermost: wraps everything under /
+	children: [{
+		path: '/settings',
+		element: <SettingsHome />,
+		layout: SectionLayout, // nests inside AppShell
 		children: [
-			{
-				path: '/settings',
-				element: <SettingsHome />,
-				layout: SectionLayout, // nests inside AppShell
-				children: [
-					{ path: '/profile', element: <Profile /> }, // AppShell ⊃ SectionLayout ⊃ Profile
-					{ path: '/billing', element: <Billing />, layout: BillingLayout }, // AppShell ⊃ SectionLayout ⊃ BillingLayout ⊃ Billing
-				],
-			},
+			{ path: '/profile', element: <Profile /> }, // AppShell ⊃ SectionLayout ⊃ Profile
+			{ path: '/billing', element: <Billing />, layout: BillingLayout },
 		],
-	},
-]);
+	}],
+}]);
 ```
 
 Semantics to know:
 
 - **Stacked, outermost first.** A descendant's `layout` is added innermost; it never replaces an inherited one. Moving within a subtree keeps every outer layout mounted — entering `/settings` does not remount `AppShell`.
 - **No opt-out.** A descendant cannot remove an inherited layout. A full-screen page inside a section must render `{children}` outside the section chrome itself, or sit outside that section.
-- **Survives child navigation**, including navigations that run a `loader` (the layouts stay mounted, only the route element below the innermost one swaps). Their state and DOM identity are preserved.
+- **Survives child navigation**, including navigations that run a `loader` (only the route element below the innermost layout swaps). Layout state and DOM identity are preserved.
 - **Pass a stable reference.** Define a layout at module scope (or keep it stable with `useCallback`). An inline component recreated on each render changes identity and remounts the layout on every navigation.
 - **It's a component, not an element** — it receives `children`, so pass `SectionLayout`, not `<SectionLayout />`. The `lazy()` wrapper is not resolved for layouts; use a plain component.
 - **First frame.** Until the initial route resolves there is no matched route yet, so layouts are not rendered on the very first loading frame (only the `defaultLoaderFallback` is).
-- **Section chrome lives in `layout:`, not inside `element`.** Loading and error states replace the
-  element only — a `loaderFallback` or `errorElement` renders inside every declared `layout:` — so chrome
-  wrapped manually inside `element` disappears on the first error. Put the header/nav shell in `layout:`
-  and let `element` be just the page.
+- **Section chrome lives in `layout:`, not inside `element`.** Loading and error states replace the element only — a `loaderFallback` or `errorElement` renders inside every declared `layout:` — so chrome wrapped manually inside `element` disappears on the first error. Put the header/nav shell in `layout:` and let `element` be just the page.
 
 #### Layout-only routes and index children
 
-`element` is optional. A route without it is a pure nesting or redirect node: it contributes
-its `layout` and `beforeLoad` to the subtree but renders nothing itself. Its section URL is
-served by an **index child** — a child with `path: ''`:
+`element` is optional. A route without it is a pure nesting or redirect node: it contributes its `layout` and `beforeLoad` to the subtree but renders nothing itself. Its section URL is served by an **index child** — a child with `path: ''`:
 
 ```tsx
-const routes = createRouter([
-	{
-		path: '/projects',
-		layout: SectionLayout, // nesting only — no page of its own
-		children: [
-			{ path: '', element: <ProjectsList /> }, // renders at /projects
-			{ path: '/:projectId', element: <ProjectDetail /> }, // renders at /projects/17
-		],
-	},
-]);
+const routes = createRouter([{
+	path: '/projects',
+	layout: SectionLayout, // nesting only — no page of its own
+	children: [
+		{ path: '', element: <ProjectsList /> }, // renders at /projects
+		{ path: '/:projectId', element: <ProjectDetail /> },
+	],
+}]);
 ```
 
-Notes:
+When several routes match a URL, the router prefers the **renderable** one: an index child beats its element-less parent, a specific match always beats the catch-all, and an element-less route still wins when it is the only candidate — that is what keeps element-less root redirects working (`beforeLoad` runs, the URL is replaced, no page flashes). A layout-only route without an index child renders nothing at its own URL — add an index child when the section URL must show a page. Dev-only warning: an index child under a parent that **has** its own element never matches; the router tells you to move the page to the index child or drop the parent element.
 
-- When several routes match a URL, the router prefers the **renderable** one: an index child
-  beats its element-less parent, a specific match always beats the catch-all, and an
-  element-less route still wins when it is the only candidate — that is what keeps
-  element-less root redirects working (`beforeLoad` runs, the URL is replaced, no page
-  flashes).
-- A layout-only route without an index child renders nothing at its own URL — add an index
-  child when the section URL must show a page.
-- Dev-only warning: an index child under a parent that **has** its own element never matches;
-  the router tells you to move the page to the index child or drop the parent element.
+### External data cache (TanStack Query)
+
+The router stays data-agnostic: a `loader` can delegate storage and freshness to an external cache (e.g. TanStack Query via `<Router context={{ queryClient }}>`, using `queryClient.query()` in the loader). Flag the section `externalCache: true` so the router cache stores values but never claims freshness there; invalidate **facts**, not URLs. Full contract (fact identity, the prefetch window, honest limits): [routes-and-loaders reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md#external-data-cache-tanstack-query). Live behavior: [playground demo](https://clear-react-router.vercel.app/playground/cache/external/CLR).
 
 ### `Link`
 
@@ -397,38 +326,33 @@ Active matching: `'/'` matches only exactly `'/'`; any other target is active on
 | `search`             | `string \| Record<string, string \| number \| boolean \| null \| undefined> \| undefined`    | `undefined`                        | Query string or object appended to the target path                                                                                                                                                                                                                                                                                                     |
 | `state`              | `unknown`                                                                                    | `undefined`                        | Arbitrary value attached to the navigation entry                                                                                                                                                                                                                                                                                                       |
 | `replace` | `boolean` | `false` | Rewrite the current history entry instead of pushing a new one (same semantics as `navigate({ replace: true })`) |
-| `as`                 | `(props: ElementProps<T>, state: { isActive: boolean; isPending: boolean }) => ReactElement` | renders `<a>`                      | Render function for using a custom element/component instead of the default <a>. Receives the props to spread onto your element (href, ref, event handlers, className, style, children) as the first argument, and `{ isActive, isPending }` as a separate second argument — kept separate so these values are never accidentally forwarded to the DOM |
-| `exact`              | `boolean`                                                                                    | `false`                            | When `false`, the link is also considered active if the current URL starts with `to` (useful for nested routes)                                                                                                                                                                                                                                        |
-| `prefetch`           | `'hover' \| 'render' \| 'viewport' \| 'none'`                                                | `Router` config                    | Override the global prefetch strategy                                                                                                                                                                                                                                                                                                                  |
+| `as`                 | `(props: ElementProps<T>, state: { isActive: boolean; isPending: boolean }) => ReactElement` | renders `<a>`                      | Render function for a custom element/component instead of `<a>`. Receives props to spread (href, ref, handlers, className, style, children) as first argument and `{ isActive, isPending }` as a separate second argument — never forwarded to the DOM (see [Custom elements via `as`](#custom-elements-via-as)) |
+| `exact`              | `boolean`                                                                                    | `false`                            | When `false`, the link is also active if the current URL starts with `to` (nested routes)                                                                                                                                                                                                                                        |
+| `prefetch`           | `'hover' \| 'render' \| 'viewport' \| 'none'`                                                | `Router` config                    | Override the global prefetch strategy                                                                                                                                                                                                                                                  |
 | `hoverPrefetchDelay` | `number`                                                                                     | `Router` config                    | Override the global hover delay                                                                                                                                                                                                                                                                                                                        |
-| `onMouseEnter` / `onMouseLeave` | Mouse event handlers                                                              | `undefined`                        | Called on hover (e.g. to animate icons). Your handlers run first — the built-in `hover` prefetch still fires afterwards: the handlers are merged, not overridden                                                                                                                                                                                       |
+| `onMouseEnter` / `onMouseLeave` | Mouse event handlers                                                              | `undefined`                        | Called on hover (e.g. to animate icons). Your handlers run first — the built-in `hover` prefetch still fires afterwards: handlers are merged, not overridden                                                                                                                                                                                       |
 | `children`           | `ReactNode`                                                                                  | required                           | Content to render inside the link                                                                                                                                                                                                                                                                                                                      |
-| `className`          | `string \| ({ isActive, isPending }) => string`                                              | `undefined`                        | CSS class name(s). Can be a function for dynamic styling                                                                                                                                                                                                                                                                                               |
-| `style`              | `CSSProperties \| ({ isActive, isPending }) => CSSProperties`                                | `undefined`                        | Inline styles. Can be a function for dynamic styling                                                                                                                                                                                                                                                                                                   |
+| `className`          | `string \| ({ isActive, isPending }) => string`                                              | `undefined`                        | CSS class name(s); a function receives `{ isActive, isPending }` for dynamic styling                                                                                                                                                                                                                                                                 |
+| `style`              | `CSSProperties \| ({ isActive, isPending }) => CSSProperties`                                | `undefined`                        | Inline styles; a function receives `{ isActive, isPending }`                                                                                                                                                                                                                                                                                                   |
 | `activeClassName`    | `string` optional                                                                            | `'active-link'`                    | Class name applied when the link matches the current URL                                                                                                                                                                                                                                                                                               |
 | `pendingClassName`   | `string` optional                                                                            | `'pending-link'`                   | Class name applied when the link's target is loading                                                                                                                                                                                                                                                                                                   |
 | `beforeNavigate`     | `() => Promise<void> \| undefined`                                                           | `undefined`                        | Callback fired before navigation                                                                                                                                                                                                                                                                                                                       |
 
-**State values:**
+**State values:** `isActive` — the link's target matches the current URL considering `exact`; `isPending` — the target route is currently loading.
 
-| State       | Type      | Description                                                                   |
-| ----------- | --------- | ----------------------------------------------------------------------------- |
-| `isActive`  | `boolean` | `true` when the link's `to` matches the current URL considering `exact` value |
-| `isPending` | `boolean` | `true` when the target route is currently loading (loader is running)         |
+```tsx
+<Link to="/settings" activeClassName="active-nav-link" pendingClassName="loading-nav-link">Settings</Link>
+<Link to="/dashboard" className={({ isActive, isPending }) => isActive ? 'text-blue-600' : isPending ? 'text-gray-400' : 'text-gray-600'}>Dashboard</Link>
+<Link to="/profile" search={{ user: 'John Doe' }} style={({ isActive }) => ({ fontWeight: isActive ? 'bold' : 'normal' })}>Profile</Link>
+<Link to="/details" beforeNavigate={saveDashboardData}>Admin Panel</Link>
+<Link to="/settings" exact={false}>Settings</Link>
+```
 
 ### Accessibility
 
 Active links expose `aria-current="page"` so screen readers announce the current page, and links whose target is loading expose `aria-busy="true"` while the loader runs. Both attributes are omitted when inactive, keeping the DOM clean.
 
-Extra `data-*` and `aria-*` props passed to `<Link>` (e.g. `data-testid`, `aria-label`) are forwarded to the rendered element:
-
-```tsx
-<Link to="/about" aria-label="About section" data-testid="about-link">
-	About
-</Link>
-```
-
-When using a custom element via `as`, these attributes arrive in `props` together with everything else — spread them onto the host element as usual.
+Extra `data-*` and `aria-*` props passed to `<Link>` (e.g. `aria-label="About section"`, `data-testid="about-link"`) are forwarded to the rendered element. When using a custom element via `as`, these attributes arrive in `props` together with everything else — spread them onto the host element as usual.
 
 ### Prefetch Strategies
 
@@ -443,14 +367,11 @@ When using a custom element via `as`, these attributes arrive in `props` togethe
 >
 > These strategies belong to `<Link>` — they warm routes the user is already looking at. Interactive elements that navigate without a `<Link>` (table rows, cards, dropdown items) and idle warmup are covered by [`usePrefetch()`](#useprefetch).
 
+> **Important**: `prefetch="render"` should be used sparingly, as it preloads data immediately when the link is rendered, which may cause unnecessary network requests.
+
 ### Custom elements via `as`
 
-When using `as` to render a custom component instead of the default `<a>`, your component **must spread all received props onto the underlying host element** — including `ref`. If any prop is dropped, the corresponding feature silently stops working (no error is thrown):
-
-- Missing `ref` → `viewport` prefetch never triggers (the `IntersectionObserver` has nothing to observe).
-- Missing `onClick` → navigation doesn't happen, the link just does nothing.
-- Missing `onMouseEnter`/`onMouseLeave` → `hover` prefetch doesn't trigger.
-- Missing `href` → the link isn't reachable via keyboard, screen readers, "open in new tab", etc.
+When using `as` to render a custom component instead of the default `<a>`, your component **must spread all received props onto the underlying host element** — including `ref`. If any prop is dropped, the corresponding feature silently stops working (no error is thrown): missing `ref` → `viewport` prefetch never triggers; missing `onClick` → no navigation; missing `onMouseEnter`/`onMouseLeave` → no hover prefetch; missing `href` → unreachable via keyboard, screen readers, "open in new tab", etc.
 
 ```tsx
 // ✅ correct — every prop is forwarded to the host element
@@ -460,46 +381,11 @@ const Button = ({ children, ...props }: ElementProps<HTMLButtonElement>) => <but
 const Button = ({ children }: { children: ReactNode }) => <button>{children}</button>;
 ```
 
-If you only want to add or override specific props (e.g. add a `variant`), spread the received props first, then apply your own on top:
-
-```tsx
-const Button = ({ children, ...props }: ElementProps<HTMLButtonElement>) => (
-	<button {...props} className={`btn ${props.className ?? ''}`}>
-		{children}
-	</button>
-);
-```
+If you only want to add or override specific props (e.g. add a `variant`), spread the received props first, then apply your own on top. For third-party components (MUI, Chakra, etc.), wrap them in an inline arrow function — most accept a single `props` argument and forward it to the host element themselves: `as={(props, { isActive }) => <Button {...props} variant={isActive ? 'contained' : 'text'} />}`.
 
 > **Note:** Because `as` is called as a plain function rather than rendered via JSX, avoid using React hooks (`useState`, `useEffect`, etc.) inside the function you pass to `as` — it isn't tracked by React as a separate component in the fiber tree. A function written for `as` (like `Button` above, which takes a second `state` argument) also isn't a valid standalone React component and shouldn't be rendered directly as `<Button />` elsewhere.
 
-**Example:**
-
-```tsx
-import { Link, type ElementProps } from 'clear-react-router';
-
-const Button = (
-  { children, ...rest }: ElementProps<HTMLButtonElement>,
-  { isActive }: { isActive: boolean }
-) => (
-  <button {...rest} style={{ background: isActive ? 'tomato' : 'green' }}>
-    {children}
-  </button>
-);
-
-<Link to="/about" as={Button}>To about page</Link>
-
-For third-party components (MUI, Chakra, etc.), wrap them in an inline arrow function — most of them accept a
-single `props` argument and forward it to the host element themselves:
-
-import { Button } from '@mui/material';
-
-<Link
-  to="/about"
-  as={(props, { isActive }) => <Button {...props} variant={isActive ? 'contained' : 'text'} />}
->
-  To about page
-</Link>
-```
+Full rendering guidance (including the state-aware `as` example) lives in the [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#link-rendering-as-styling-accessibility).
 
 ### Styling link states with CSS
 
@@ -508,14 +394,6 @@ in the DOM — `Link` sets `aria-current="page"` on the active link (plus your `
 and `aria-busy="true"` while the target is loading. Attribute selectors cover most custom
 designs with zero JS, keeping the native `<a>` semantics (keyboard focus, right-click,
 screen readers) intact:
-
-```tsx
-<Link to="/playground/settings" aria-label="Settings" className="gear-link">
-	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-		<path d="..." />
-	</svg>
-</Link>
-```
 
 ```css
 /* Active page — no state plumbing needed */
@@ -536,210 +414,29 @@ screen readers) intact:
 Reach for `as` only when the element itself must change (a `<button>`, a UI-kit component)
 — for looks alone, attributes + CSS are simpler and accessible by default.
 
-### Prefetch examples
-
-```tsx
-// Global prefetch: hover with 100ms delay
-<Router routes={routes} defaultPrefetch="hover" defaultHoverPrefetchDelay={100} />
-
-// Override for a specific link
-<Link to="/heavy-page" prefetch="viewport">
-  Heavy Page
-</Link>
-
-// Disable prefetch for a specific link
-<Link to="/admin" prefetch="none">
-  Admin Panel
-</Link>
-```
-
-### Appearance and behavior examples
-
-```tsx
-// With custom active/pending classes
-<Link to="/settings" activeClassName="active-nav-link" pendingClassName="loading-nav-link">
-  Settings
-</Link>
-
-// With dynamic className
-<Link to="/dashboard" className={({ isActive, isPending }) => isActive ? 'text-blue-600' : isPending ? 'text-gray-400' : 'text-gray-600'}>
-  Dashboard
-</Link>
-
-// With dynamic style and search object
-<Link to='/profile' search={{ user: 'John Doe' }} style={({ isActive }) => ({ fontWeight: isActive ? 'bold' : 'normal' })}>
-  Profile
-</Link>
-
-// Use `beforeNavigate`
-<Link to="/details" beforeNavigate={saveDashboardData}>
-  Admin Panel
-</Link>
-
-// `exact={false}` — active for nested routes too
-// e.g. active when current URL is "/settings" or "/settings/profile"
-<Link to="/settings" exact={false}>
-  Settings
-</Link>
-```
-
-**Important**: prefetch="render" should be used sparingly, as it preloads data immediately when the link is rendered, which may cause unnecessary network requests.
-
 ## Retry
 
-Sometimes a request may fail because of a temporary network issue or a short-lived server problem. Instead of immediately rendering the error state, you can configure the router to automatically retry loading route data.
-
-### Route-level retry
+Sometimes a request fails because of a temporary network issue or a short-lived server problem. Instead of immediately rendering the error state, configure the router to automatically retry loading route data.
 
 ```tsx
 {
   path: '/posts',
   loader: loadPosts,
-  retry: 3,
+  retry: 3, // up to 3 additional attempts after the first failure (4 total)
 }
 ```
 
-`retry: 3` means the router will make up to **3 additional attempts** after the initial failed request (up to **4 attempts** in total).
+With a delay between attempts: `retry: { count: 3, delay: 500 }`. To apply the same policy to all routes, use `defaultRetry` (`<Router routes={routes} defaultRetry={{ count: 2, delay: 500 }} />`); a route-level `retry` always overrides `defaultRetry`.
 
-You can also specify a delay between attempts:
-
-```tsx
-{
-  path: '/posts',
-  loader: loadPosts,
-  retry: {
-    count: 3,
-    delay: 500,
-  },
-}
-```
-
-### Global retry
-
-To apply the same retry policy to all routes, use `defaultRetry`:
-
-```tsx
-<Router routes={routes} defaultRetry={2} />
-```
-
-or with a delay:
-
-```tsx
-<Router routes={routes} defaultRetry={{ count: 2, delay: 500 }} />
-```
-
-A route-level `retry` always overrides `defaultRetry`.
-
-### How it works
-
-Unlike many routing libraries, retry is **not limited to the initial loader execution**.
-
-The retry policy is applied to the router's **cache revalidation mechanism**, so it automatically works for every operation that reloads route data, including:
-
-- Initial route loading
-- Cache revalidation
-- `invalidate()`
-- `prefetch()`
-
-This ensures consistent behavior regardless of how the data is being refreshed.
-
-### Why?
-
-The router treats the route loader as the single source of truth for route data. Since every data refresh goes through the same cache revalidation pipeline, retry is configured once and automatically applies everywhere without any additional code.
-
-### `redirect`
-
-Function provided to `beforeLoad` for programmatic redirection.
-
-**Type:** `(arg: Location | string) => Promise<void>`
-
-```tsx
-import type { createRouter } from 'clear-react-router';
-
-const routes = createRouter([
-	{
-		path: '/dashboard',
-		element: <Dashboard />,
-		beforeLoad: ({ context, redirect }) => {
-			if (!context.isAuthorized) return redirect('/');
-		},
-	},
-]);
-
-const routes = createRouter([
-	{
-		path: '/dashboard',
-		element: <Dashboard />,
-		beforeLoad: ({ context, redirect }) => {
-			if (!context.isAuthorized) return redirect({ pathname: '/login', state: { from: '/dashboard' } });
-		},
-	},
-]);
-
-const routes = createRouter([
-	{
-		path: '/user/:userId',
-		loader: async ({ params, context, setContext }) => {
-			const user = await fetchUser(params.userId);
-			setContext({ ...context, currentUser: user });
-			return { user };
-		},
-		beforeLoad: async ({ context, setContext, redirect }) => {
-			if (!context.token) return redirect('/login');
-			setContext({ ...context, lastVisit: Date.now() });
-		},
-	},
-]);
-```
-
-### Usage with Parameters
-
-The `loader`, `beforeLoad`, and `afterLoad` hooks receive `params` (extracted from the URL) and `context` as arguments. This allows you to handle route-specific logic directly in the route configuration, keeping your components focused on rendering.
-
-```tsx
-import type { createRouter } from 'clear-react-router';
-
-const routes = createRouter([
-	{
-		path: '/user/:userId', // bracket form '/user/[userId]' is equivalent
-		element: <UserProfile />,
-		loader: async ({ params, context }) => {
-			// params.userId is available from the URL
-			const user = await fetchUser(params.userId);
-			return { user };
-		},
-		beforeLoad: async ({ params, context, redirect }) => {
-			// Authentication check
-			if (!context.isAuthorized) {
-				return redirect('/login');
-			}
-			// Validate parameter
-			if (!params.userId || !isValidUserId(params.userId)) {
-				return redirect('/users');
-			}
-		},
-		afterLoad: ({ params, context }) => {
-			// Analytics or side effects
-			console.log(`User ${params.userId} loaded`);
-		},
-	},
-]);
-```
+Retry is not limited to the initial loader execution: it is applied to the router's **cache revalidation mechanism**, so it automatically works for every operation that reloads route data — initial route loading, cache revalidation, `invalidate()`, `prefetch()`. The router treats the route loader as the single source of truth for route data, so the policy is configured once and applies everywhere without additional code.
 
 ## Route Actions
 
 Defines route-specific actions for handling data mutations such as creating, updating, or deleting resources.
 
-Actions are available through the `useSubmitAction`, `useAction` and `useRouteActionState` hooks. After a
-successful action, the route where the action was triggered — plus its cached children — is **automatically invalidated** — for
-every action hook, without configuration. Because of that, never add the current route to a manual
-`invalidate([...])` after an action: the automatic invalidation plus a manual one means a second
-refetch (which can even swallow a one-shot server failure and make a rollback look broken). Manual
-invalidation lists after an action are for **related** routes only.
+Actions are available through the `useSubmitAction`, `useAction` and `useRouteActionState` hooks. After a successful action, the route where the action was triggered — plus its cached children — is **automatically invalidated** — for every action hook, without configuration. Because of that, never add the current route to a manual `invalidate([...])` after an action: the automatic invalidation plus a manual one means a second refetch (which can even swallow a one-shot server failure and make a rollback look broken). Manual invalidation lists after an action are for **related** routes only.
 
-`actions` are **per-leaf**: declare them on every route whose components call the action hooks —
-they are not inherited from parent routes (unlike `layout`/`externalCache`). Declaring `actions` on
-a section does nothing for its leaves, and the hooks error with the fix in the message.
+`actions` are **per-leaf**: declare them on every route whose components call the action hooks — they are not inherited from parent routes (unlike `layout`/`externalCache`). Declaring `actions` on a section does nothing for its leaves, and the hooks error with the fix in the message.
 
 ```tsx
 actions?: ({ params, context, searchParams, setContext, location }) => ({
@@ -748,24 +445,7 @@ actions?: ({ params, context, searchParams, setContext, location }) => ({
 })
 ```
 
-Declare the payload type at the hook — see [Typed payloads](#typed-payloads) under `useSubmitAction`.
-
-#### Arguments
-
-```ts
-{
-	params: Record<string, string>; // Route parameters
-	context: Record<string, unknown>; // Router context
-	setContext: Dispatch<SetStateAction<Record<string, unknown>>>; // Updates the router context
-	searchParams: Record<string, string>; // URL search parameters — repeated keys collapse to the last value
-	urlSearchParams: URLSearchParams; // Standard accessor for repeated keys: urlSearchParams.getAll('tag')
-	location: Location; // Route location
-}
-```
-
-#### Returns
-
-A record where each key is an action name and each value is a function accepting an object data argument.
+Arguments (`params`, `context`, `setContext`, `searchParams`, `urlSearchParams`, `location`) are the same loader args block above. The route returns a record where each key is an action name and each value is a function accepting an object data argument. Declare the payload type at the hook — see [Typed payloads](#typed-payloads) under `useSubmitAction`.
 
 ## useSubmitAction()
 
@@ -789,61 +469,31 @@ const CreateUserForm = () => {
 
 `submit(data)` accepts a plain JS object, so it works with any form library that gives you validated values — not just native `<form>` submissions.
 
-Like every action hook, `useSubmitAction` invalidates the route where the action ran (plus its cached
-children) automatically after a successful submission — list related routes in `invalidate([...])`
-manually if needed, but never the current route (double refetch).
+Like every action hook, `useSubmitAction` invalidates the route where the action ran (plus its cached children) automatically after a successful submission — list related routes in `invalidate([...])` manually if needed, but never the current route (double refetch).
 
 ### Typed payloads
 
 Declare the payload type once at the hook and every call is checked against it; the route `action` then receives it fully typed — no `Record<string, unknown>` casts:
 
 ```tsx
-const routes = createRouter([
-	{
-		path: '/settings',
-		element: <SettingsPage />,
-		actions: () => ({
-			save: async (data: SettingsInput) => saveSettings(data), // fully typed, no casts
-		}),
-	},
-]);
+const routes = createRouter([{
+	path: '/settings',
+	element: <SettingsPage />,
+	actions: () => ({
+		save: async (data: SettingsInput) => saveSettings(data), // fully typed, no casts
+	}),
+}]);
 
 const { submit } = useSubmitAction<SettingsInput>('save');
 submit({ delayMs: 300 }); // checked
 submit({ delayMs: 'oops' }); // compile error
 ```
 
-The type argument is manual — actions are selected by a string at runtime, so the compiler cannot infer it from the route config (typed route trees are a larger project). Handlers without a custom type (`async () => 'ok'`, legacy `Record<string, unknown>` handlers) keep working unchanged.
+The type argument is manual — actions are selected by a string at runtime, so the compiler cannot infer it from the route config (typed route trees are a larger project). Handlers without a custom type (`async () => 'ok'`, legacy `Record<string, unknown>` handlers) keep working unchanged. Any validated data source works the same way — e.g. React Hook Form: `<form onSubmit={handleSubmit(submit)}>`.
 
-```tsx
-import { useForm } from 'react-hook-form';
+Arguments: `action: string`; `options.onSuccess?: (data: unknown) => void`; `options.onError?: (error: unknown) => void`; `options.autoReset?: boolean` (default `true`; resets the form after a successful native submission — `onSubmit` only, no effect on `submit`).
 
-const { register, handleSubmit } = useForm<FormValues>();
-const { submit, isSubmitting } = useSubmitAction('createUser');
-
-<form onSubmit={handleSubmit(submit)}>
-	<input {...register('email')} disabled={isSubmitting} />
-</form>;
-```
-
-Arguments:
-
-| Argument            | Type                                    | Default     | Description                                                                                               |
-| ------------------- | --------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------- |
-| `action`            | `string`                                | —           | The action key defined in the route's `actions`                                                           |
-| `options.onSuccess` | `(data: unknown) => void \| undefined`  | `undefined` | Called after a successful submission                                                                      |
-| `options.onError`   | `(error: unknown) => void \| undefined` | `undefined` | Called if the action throws                                                                               |
-| `options.autoReset` | `boolean \| undefined`                  | `true`      | Reset the form element after a successful native submission (`onSubmit` only — has no effect on `submit`) |
-
-Return value:
-
-| Field          | Type                                                                                  | Description                                             |
-| -------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `submit`       | `(data: Payload) => Promise<{ data: unknown; error: Error \| null }>` — `Payload` from the type argument, `Record<string, unknown>` by default | Runs the action directly, from any form data source     |
-| `onSubmit`     | `(evt: SubmitEvent<HTMLFormElement>) => Promise<void>`                                | Ready-made handler for a native `<form onSubmit={...}>` |
-| `data`         | `unknown`                                                                             | Result of the last successful submission                |
-| `error`        | `Error \| null`                                                                       | Error from the last failed submission                   |
-| `isSubmitting` | `boolean`                                                                             | `true` while the action is in flight                    |
+Returns `{ submit, onSubmit, data, error, isSubmitting }`: `submit(data)` runs the action directly from any form data source, `onSubmit` is the ready-made native-form handler, `data`/`error` hold the last result, `isSubmitting` tracks the in-flight call.
 
 > The native `onSubmit` handler converts the form via `Object.fromEntries(new FormData(...))` —
 > if your form has multiple fields sharing the same `name` (checkbox groups, `<select multiple>`),
@@ -852,18 +502,7 @@ Return value:
 
 ## useAction()
 
-`useAction` provides direct access to a route action.
-
-### Arguments
-
-| Argument  | Type      | Description                                                                                              |
-| --------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `action`  | `string`  | Name of the route action to execute. Must match a key returned from the route's `actions` configuration. |
-| `options` | `Options` | Optional callbacks invoked after the action succeeds or fails.                                           |
-
-```ts
-type Options = { onSuccess?: (args: unknown) => void; onError?: (args: unknown) => void };
-```
+`useAction` provides direct access to a route action: `useAction(action: string, options?: { onSuccess?: (args: unknown) => void; onError?: (args: unknown) => void })`.
 
 ```tsx
 const save = useAction('save');
@@ -878,8 +517,7 @@ This hook is useful when the mutation is triggered programmatically, such as fro
 
 ### `useRouteActionState()`
 
-The stateful sibling of `useAction`: same action lookup, but returns reactive state — no manual
-`isPending` bookkeeping around the call:
+The stateful sibling of `useAction`: same action lookup, but returns reactive state — no manual `isPending` bookkeeping around the call:
 
 > **Renamed from `useActionState`** (next major): the old name collided with React 19's built-in
 > hook — form state, not an action runner — and a wrong import compiled until the first call,
@@ -895,24 +533,11 @@ const { run, isPending, data, error } = useRouteActionState('refresh', {
 </button>;
 ```
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `run` | `(data: Payload) => Promise<{ data: unknown; error: Error \| null }>` | Runs the route action (and its automatic invalidation) |
-| `isPending` | `boolean` | `true` while the action is in flight |
-| `data` | `unknown` | Result of the last successful run |
-| `error` | `Error \| null` | Error of the last failed run |
-
-`Payload` is typed by the hook's type argument (`useRouteActionState<Payload>('action')`), same as
-`useSubmitAction`. `useRouteActionState` keeps its state per component instance — two components
-calling the same action track their own runs; it has no global pending store. Use `useAction`
-when you only need a callable, `useRouteActionState` when the button should know it's working,
-`useSubmitAction` for native `<form>` flows.
+`run(data)` runs the action (and its automatic invalidation) and resolves to `{ data, error }`; `isPending`, `data` and `error` mirror the last run. `Payload` is typed by the hook's type argument (`useRouteActionState<Payload>('action')`), same as `useSubmitAction`. `useRouteActionState` keeps its state per component instance — two components calling the same action track their own runs; it has no global pending store. Use `useAction` when you only need a callable, `useRouteActionState` when the button should know it's working, `useSubmitAction` for native `<form>` flows.
 
 ### Optimistic updates
 
-The router cache is read-through (there is no `setQueryData` — see the note under
-[`useInvalidate()`](#useinvalidate)), so an optimistic value lives in the **component**,
-backed by the action's automatic invalidation for the authoritative refresh:
+The router cache is read-through (there is no `setQueryData` — see [`useInvalidate()`](#useinvalidate)), so an optimistic value lives in the **component**, backed by the action's automatic invalidation for the authoritative refresh:
 
 ```tsx
 import { useState } from 'react';
@@ -923,11 +548,8 @@ type Task = { id: string; title: string; done: boolean };
 const TaskRow = ({ task }: { task: Task }) => {
 	const { data } = useLoaderState<{ tasks: Task[] }>();
 	const { run, isPending } = useRouteActionState('toggleTask');
-
-	// Local mirror: the only place the optimistic value lives.
-	const [override, setOverride] = useState<boolean | null>(null);
+	const [override, setOverride] = useState<boolean | null>(null); // the only place the optimistic value lives
 	const current = override ?? data.tasks.find(t => t.id === task.id)!.done;
-
 	const toggle = async () => {
 		setOverride(!current); // 1. apply optimistically
 		const { error } = await run({ id: task.id }); // 2. mutate
@@ -935,10 +557,8 @@ const TaskRow = ({ task }: { task: Task }) => {
 			setOverride(null); // 3. roll back — surface `error` as a banner
 			return;
 		}
-		setOverride(null); // 4. drop the mirror — the action's automatic
-		// invalidation has refreshed the loader data; the server value now rules.
+		setOverride(null); // 4. drop the mirror — automatic invalidation refreshed the data
 	};
-
 	return (
 		<label>
 			<input type="checkbox" checked={current} disabled={isPending} onChange={toggle} />
@@ -951,35 +571,17 @@ const TaskRow = ({ task }: { task: Task }) => {
 Four steps, worth keeping explicit because each one encodes a rule:
 
 1. Apply the change to local state immediately — the loader data stays untouched.
-2. Run the action. It invalidates **the route it ran on automatically** — never add the current
-   route to a manual `invalidate([...])`: the second refetch can swallow a one-shot server
-   failure and make the rollback look broken. Manual lists are for **related** routes only.
-3. On error, roll back by clearing the override and surface the error (a silent rollback reads
-   as flaky UI).
-4. Drop the override after the refetch lands, not before — otherwise the loader's stale data
-   flashes between action success and refetch completion (`keepPreviousData: true` on the route
-   holds the old data during that refetch).
+2. Run the action. It invalidates **the route it ran on automatically** — never add the current route to a manual `invalidate([...])`: the second refetch can swallow a one-shot server failure and make the rollback look broken. Manual lists are for **related** routes only.
+3. On error, roll back by clearing the override and surface the error (a silent rollback reads as flaky UI).
+4. Drop the override after the refetch lands, not before — otherwise the loader's stale data flashes between action success and refetch completion (`keepPreviousData: true` on the route holds the old data during that refetch).
 
 Gotchas:
 
-- Keep the override as the single derived value (as above) — recomputing it from props
-  mid-flight breaks rapid toggles of the same row.
-- Never write into `useLoaderState().data` — it is the cache projection; the next render
-  discards it.
-- Optimism is **per screen**: another screen showing the same entity updates via its own
-  refetch (navigate or `invalidate()`). If a mutation must update several live screens at
-  once, that is a client store's job — `externalCache: true` plus an external cache.
+- Keep the override as the single derived value (as above) — recomputing it from props mid-flight breaks rapid toggles of the same row.
+- Never write into `useLoaderState().data` — it is the cache projection; the next render discards it.
+- Optimism is **per screen**: another screen showing the same entity updates via its own refetch (navigate or `invalidate()`). If a mutation must update several live screens at once, that is a client store's job — `externalCache: true` plus an external cache.
 
-If the pattern repeats in your app, extract it **locally** — the router intentionally ships
-no `useOptimisticValue` hook. The local hook should own the value and the rollback only:
-
-```tsx
-// App-local; not part of the library API.
-const { value, isPending } = useOptimisticValue(task.done, next => run({ id: task.id, done: next }));
-```
-
-while invalidation lists and payload typing stay at the call site — that boundary is what
-keeps the abstraction from hiding the router's semantics.
+If the pattern repeats in your app, extract it **locally** — the router intentionally ships no `useOptimisticValue` hook. The local hook should own the value and the rollback only, while invalidation lists and payload typing stay at the call site — that boundary is what keeps the abstraction from hiding the router's semantics. Full recipe: the skill's [optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/optimistic-mutations.md) reference.
 
 ### Error Boundaries
 
@@ -1017,161 +619,56 @@ navigate({ pathname: '/dashboard', replace: true }); // e.g. after login, so /lo
 navigate(-1); // go back
 ```
 
-Redirects declared in `beforeLoad` (`redirect(...)`) always rewrite the current history entry — the user never saw the intermediate URL, so the Back button must not return into the redirect loop.
-
-**Note:** Navigation state can be accessed via [`useLocation()`](#uselocation):
-
-```tsx
-const navigate = useNavigate();
-navigate({ pathname: '/profile', state: { userId: 123 } });
-
-// In Profile component
-const { state } = useLocation();
-console.log(state); // { userId: 123 }
-```
+Redirects declared in `beforeLoad` (`redirect(...)`) always rewrite the current history entry — the user never saw the intermediate URL, so the Back button must not return into the redirect loop. Navigation `state` is readable via [`useLocation()`](#uselocation).
 
 ### `useParams<T>()`
 
-Returns route parameters object.
-
-```tsx
-const params = useParams<{ userId: string }>();
-// URL: /user/123 → params.userId === '123'
-```
-
-Pass a path pattern instead of a shape to infer it — no manual type needed:
-
-```tsx
-const { productId } = useParams<'/product/:productId'>();
-// productId: string
-```
+Returns the route parameters object (`useParams<{ userId: string }>()` on `/user/123` → `{ userId: '123' }`). Pass a path pattern instead of a shape to infer it — `useParams<'/product/:productId'>()` gives `{ productId: string }` with no manual type.
 
 ### Typed paths with `path` + `params`
 
-`Link` and `useNavigate` accept raw URLs via `to` / `pathname` as usual. For type-checked
-navigation, pass a route pattern via `path` with matching `params` instead — the router
-interpolates the segments (values are URL-encoded, a missing param throws):
+`Link` and `useNavigate` accept raw URLs via `to` / `pathname` as usual. For type-checked navigation, pass a route pattern via `path` with matching `params` instead — the router interpolates the segments (values are URL-encoded, a missing param throws):
 
 ```tsx
 <Link path="/product/:productId" params={{ productId: '7' }} />;
 navigate({ path: '/product/:productId', params: { productId: '7' } });
 ```
 
-Parameter names and presence are checked from the literal itself: a missing `params`
-or a wrong param name is a compile error. `params` values accept `string | number`.
+Parameter names and presence are checked from the literal itself: a missing `params` or a wrong param name is a compile error. `params` values accept `string | number`. Declarative and imperative forms are equivalent (a `<Link path=... params=...>` and a button calling `navigate({ path, params })` do the same) — use links for navigation, buttons with `navigate` for actions that end in navigation (submit-then-go, confirm dialogs).
 
-Declarative and imperative forms are equivalent — this link:
+The library's part ends here: generic types (`LinkProps<T, TPath>`, `NavigatePathArg`, `ParamsFor`) that pick up whatever union you give them. Adopt userland patterns ladder-style, each rung optional:
 
-```tsx
-<Link path="/nest/:nestId/item/:itemId" params={{ nestId, itemId }}>
-	{itemId}
-</Link>
-```
-
-does the same as this button:
-
-```tsx
-const navigate = useNavigate();
-
-<button onClick={() => navigate({ path: '/nest/:nestId/item/:itemId', params: { nestId, itemId } })}>{itemId}</button>;
-```
-
-Same type-checking, same interpolation. Use links for navigation, buttons with `navigate`
-for actions that end in navigation (submit-then-go, confirm dialogs).
-
-The library's part ends here: generic types (`LinkProps<T, TPath>`, `NavigatePathArg`,
-`ParamsFor`) that pick up whatever union you give them. Everything above that is a
-userland pattern — adopt it ladder-style, each rung optional:
-
-- **Rung 0 — nothing.** Plain `<Link to="...">` works exactly as before, no unions,
-  no imports, no files. Proven by the library's own suite, which has no union anywhere.
-- **Rung 1 — `path` + `params` on plain `Link`.** No union, no wrapper, no setup:
-  TypeScript infers the pattern from the `path` literal itself and checks `params`
-  against it:
-    ```tsx
-    <Link path="/product/:productId" params={{ productId: '7' }} /> // ok
-    <Link path="/product/:productId" />                             // error: params missing
-    <Link path="/product/:productId" params={{ id: '7' }} />        // error: wrong param name
-    ```
-    But path _existence_ is unchecked — there is no list to check against, so this
-    compiles silently:
-    ```tsx
-    <Link path="/playgroud/cache" /> // typo, no error (no union knows the routes)
-    ```
-    In other words: rung 1 checks internal consistency (`path` ↔ `params`), not the
-    outside world (path ↔ app routes). That half needs a union — rung 3.
-- **Rung 2 — thin wrapper, no union.** Gives the pattern a name without any type file:
-
-    ```tsx
-    import { Link, type LinkProps } from 'clear-react-router';
-
-    export const AppLink = <T extends HTMLElement = HTMLAnchorElement>(props: LinkProps<T>) => <Link {...props} />;
-    ```
-
+- **Rung 0 — nothing.** Plain `<Link to="...">` works exactly as before, no unions, no imports, no files.
+- **Rung 1 — `path` + `params` on plain `Link`.** TypeScript infers the pattern from the `path` literal and checks `params` against it (`<Link path="/product/:productId" />` → error: params missing; wrong param name → error). Path *existence* is unchecked — `<Link path="/playgroud/cache" />` compiles silently (typo, no union knows the routes). Rung 1 checks internal consistency (`path` ↔ `params`), not the outside world (path ↔ app routes).
+- **Rung 2 — thin wrapper, no union.** `export const AppLink = <T extends HTMLElement = HTMLAnchorElement>(props: LinkProps<T>) => <Link {...props} />;` — gives the pattern a name without any type file.
 - **Rung 3 — wrapper + union.** Binds one union for existence checking:
 
-    ```tsx
-    type AppPaths = '/cache' | '/product/:productId';
+```tsx
+type AppPaths = '/cache' | '/product/:productId';
 
-    export const AppLink = <T extends HTMLElement = HTMLAnchorElement>(props: LinkProps<T, AppPaths>) => (
-    	<Link {...props} />
-    );
+export const AppLink = <T extends HTMLElement = HTMLAnchorElement>(props: LinkProps<T, AppPaths>) => (
+	<Link {...props} />
+);
 
-    <AppLink path="/product/:productId" params={{ productId: '7' }} /> // ok
-    <AppLink path="/playgroud/cache" /> // error: not in AppPaths
-    ```
+<AppLink path="/product/:productId" params={{ productId: '7' }} /> // ok
+<AppLink path="/playgroud/cache" /> // error: not in AppPaths
+```
 
-The union is generated by script or hand-written.
-Keep it next to the routes so drift is visible in review; a forgotten path fails
-compilation at usage (fail-closed), a leftover entry is harmless.
+The union is generated by script or hand-written. Keep it next to the routes so drift is visible in review; a forgotten path fails compilation at usage (fail-closed), a leftover entry is harmless.
 
 ### `useLocation()`
 
-Returns current location `{ pathname, search, state }`.
+Returns the current location `{ pathname, search, state, prevLocation }` (`prevLocation` is `Omit<Location, 'state' | 'prevLocation'>`).
 
-```tsx
-type Location = {
-	pathname: string;
-	search?: string;
-	state?: unknown;
-	prevLocation?: Omit<Location, 'state' | 'prevLocation'>;
-};
+#### Where you came from
 
-const { pathname, search, state } = useLocation();
-```
-
-### Where you came from
-
-Every `location` carries `prevLocation` — the pathname and search of the route you
-navigated away from. Useful for a contextual "Back" link, or for redirect logic in
-`beforeLoad`:
-
-```tsx
-const location = useLocation();
-
-<Link to={location.prevLocation?.pathname ?? '/'}>← Back</Link>;
-```
-
-```tsx
-// beforeLoad
-beforeLoad: async ({ location, redirect }) => {
-	if (!isAuthenticated && location.prevLocation?.pathname !== '/login') {
-		await redirect('/login');
-	}
-};
-```
-
-> `prevLocation` reflects only the immediately preceding route — it doesn't accumulate
-> a full navigation history, and it's `undefined` on the very first render (nothing to
-> navigate away from yet).
+Every `location` carries `prevLocation` — the pathname and search of the route you navigated away from. Useful for a contextual "Back" link (`<Link to={location.prevLocation?.pathname ?? '/'}>← Back</Link>`) or redirect logic in `beforeLoad`. `prevLocation` reflects only the immediately preceding route — it doesn't accumulate a full navigation history, and it's `undefined` on the very first render.
 
 ### `useLoaderState<T>()`
 
 Returns the cached data loaded by the current route's `loader`, along with any errors from `loader` or `beforeLoad`. Data is cached, but whether a revisit reuses it depends on `staleTime`: by default cached data is stale immediately and the loader runs again.
 
 > If a **background** revalidation of the displayed route fails (see [`onBackgroundError`](#router)), `data` stays on screen and `loaderError` is set next to it — render a small "stale data" banner from the same component. The page is only replaced by `errorElement` when there is nothing to display (e.g. the initial load fails).
-
-**Returns:**
 
 | Property          |      Type       | Description                                 |
 | ----------------- | :-------------: | ------------------------------------------- |
@@ -1184,51 +681,11 @@ const UserProfile = () => {
   const { data, loaderError, beforeLoadError } = useLoaderState<User>();
 ```
 
-### Caching behavior:
-
-- The loader result is cached. Without `staleTime` (and without `defaultStaleTime`), the entry is stale immediately, so navigating back to the same route runs the loader again. Set `staleTime` to reuse data within a time window:
-
-```tsx
-{
-  path: '/user/:userId',
-  loader: async ({ params }) => fetchUser(params.userId),
-  staleTime: 60000, // 1 minute — cache is fresh for 60 seconds
-}
-```
-
-- Use `staleTime: Infinity` when data should stay fresh until it is explicitly invalidated, garbage-collected or evicted.
-
-- The cache is bounded by `maxCacheSize` — once the limit is reached, the least recently used entry is evicted to make room for a new one, regardless of whether it's still fresh. The currently active route's entry is never evicted. This caps memory usage for apps with many high-cardinality dynamic routes (e.g. `/product/:id` across a large catalog). It defaults to a device-aware value (lower on mobile) and can be overridden on the `Router`:
-
-```tsx
-<Router routes={routes} maxCacheSize={200} />
-```
+Caching essentials (full contract in [routes and loaders](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md#caching)): set `staleTime` to reuse data within a window (`staleTime: Infinity` = fresh until explicitly invalidated, garbage-collected or evicted). The cache is bounded by `maxCacheSize` — once reached, the least recently used entry is evicted, regardless of freshness; the currently active route's entry is never evicted. The default is device-aware (lower on mobile) and overridable via `<Router routes={routes} maxCacheSize={200} />`.
 
 ### `useCacheSnapshot()`
 
-Returns a read-only snapshot of the loader cache — intended for devtools panels, debugging, and cache
-monitoring. Requires `<Router enableCacheSnapshot>`; while the flag is off the snapshot is empty and nothing is built.
-
-```tsx
-import { useCacheSnapshot } from 'clear-react-router';
-
-const CachePanel = () => {
-	const entries = useCacheSnapshot();
-
-	return (
-		<ul>
-			{entries.map(entry => (
-				<li key={entry.path}>
-					{entry.path} — {entry.reason ?? 'unknown'} —{' '}
-					{entry.isCached ? (entry.isLoading ? 'revalidating' : 'cached') : 'loading'}
-				</li>
-			))}
-		</ul>
-	);
-};
-
-<Router routes={routes} enableCacheSnapshot />;
-```
+Returns a read-only snapshot of the loader cache — intended for devtools panels, debugging, and cache monitoring. Requires `<Router enableCacheSnapshot>`; while the flag is off the snapshot is empty and nothing is built. Render each entry's `path`, `reason`, and cached/loading state in your panel:
 
 ```ts
 type CacheReason = 'navigation' | 'prefetch' | 'invalidate' | 'polling';
@@ -1260,203 +717,40 @@ Notes:
 
 Returns a function that revalidates **cached** route data. Calling `invalidate()` clears cached route data and immediately runs the corresponding route `loader` again.
 
-#### Current route
-
-Revalidate the currently active route:
-
 ```tsx
 const invalidate = useInvalidate();
 
-await invalidate();
-```
-
-#### Specific route
-
-Revalidate any registered route by passing its pathname:
-
-```tsx
-await invalidate('/posts');
-```
-
-#### Multiple routes
-
-You can revalidate several routes at once by passing an array of pathnames:
-
-```tsx
-await invalidate(['/posts', '/profile', '/settings']);
-```
-
-#### Dynamic routes
-
-Pass a concrete dynamic pathname to revalidate only that cached route:
-
-```tsx
-await invalidate('/post/17');
-```
-
-Only `/post/17` is refetched; cached `/post/1` and `/post/42` are left untouched.
-
-Pass a dynamic route pattern to revalidate every cached route that matches it:
-
-```tsx
-await invalidate('/post/[id]'); // or await invalidate('/post/:id')
-```
-
-This revalidates all cached routes such as:
-
-```text
-/post/1
-/post/17
-/post/42
-```
-
-Pattern-based invalidation is cache-only: it never sends `:param`/`[param]` to a loader.
-If no cached route matches, nothing is fetched.
-
-> Bracket syntax (`[param]`) is an **invalidation-pattern** form of `:param` — both forms are accepted here so you can copy a route pattern straight into `invalidate()`. A trailing `*` also works as a pattern segment: it targets the cached subtree of a catch-all route, e.g. `invalidate('/files/*')` revalidates every cached entry under `/files` — while `'*'` as a standalone argument (see below) revalidates the whole cache. Like other patterns, it is cache-only: never-visited routes are not fetched.
-
-This also works for nested dynamic routes:
-
-```tsx
-await invalidate('/post/[id]/comment/:commentId');
-```
-
-#### Force revalidation
-
-By default concrete pathnames are always revalidated, even if they were never cached
-— this also makes `invalidate()` work on an error page with an empty cache.
-Pass `{ force: false }` to go back to cache-only revalidation:
-
-```tsx
-await invalidate('/about', { force: false });
-```
-
-Explicit `{ force: true }` behaves the same as the default for concrete paths. Pattern
-targets stay cache-only regardless of `force`.
-
-#### Everything in the cache
-
-`'*'` as a standalone argument revalidates **every cache entry**, across all routes and search variants:
-
-```tsx
-await invalidate('*');
-```
-
-It is cache-only, like patterns: routes the user never visited are not fetched, and on an empty
-cache it resolves to an empty result without any requests. Typical use cases: signing out,
-switching the active workspace — anything that makes every cached page obsolete at once.
-
-#### Stale-only revalidation
-
-By default, `invalidate` deletes matching cache entries and refetches them.
-Pass `{ staleOnly: true }` to only revalidate entries that are already stale, leaving fresh ones untouched:
-
-```tsx
-await invalidate('/notes', { staleOnly: true });
-```
-
-Note: `staleOnly` disables the default force — uncached paths are left alone, so no new
-network requests are started for routes you never visited.
-
-#### Including child routes
-
-A mutation usually stales a whole branch of data, so `invalidate(path)` revalidates the route
-**together with its cached child routes by default**:
-
-```tsx
-await invalidate('/posts'); // children included
+await invalidate(); // current route (children included by default)
+await invalidate('/posts'); // concrete path
+await invalidate(['/posts', '/profile', '/settings']); // multiple routes
+await invalidate('/post/17'); // one concrete dynamic path — only /post/17 refetches
+await invalidate('/post/:id'); // pattern (or '/post/[id]') — every cached match
+await invalidate('*'); // every cache entry (cache-only)
+await invalidate('/about', { force: false }); // cache-only, never fetches uncached
+await invalidate('/notes', { staleOnly: true }); // only already-stale entries
 await invalidate('/posts', { withChildren: false }); // the route itself only
 ```
 
-Child routes are cache-only: if the following routes have been visited:
+Semantics:
 
-```text
-/posts
-/post/17
-/post/23
-/post/42/comments
-```
-
-then:
-
-```tsx
-await invalidate('/posts');
-```
-
-will revalidate the cached child routes:
-
-```text
-/post/17
-/post/23
-/post/42/comments
-```
-
-Routes below `/posts` that were never visited are not fetched — invalidation never starts loads
-for pages that have no cache entry. The same applies to `'*'` and to `force`: only the paths you
-pass explicitly are fetched when uncached, children and `'*'` stay cache-only.
-
-#### Status transitions
-
-When the revalidated path matches the currently active `pathname + search`, a successful
-revalidation also resets its status to `active`, while a failed one sets it to `error` — so
-recovering from an error page is just `await invalidate()`:
-
-```tsx
-// On an errorElement: refetch, and show the page again on success
-await invalidate();
-```
-
-Revalidating any other route or search variant never touches the current page status —
-background refreshes stay invisible. Note that invalidating a pathname revalidates every
-cached search variant of that pathname.
-
-#### Returns
-
-An array of objects with the following structure:
-
-```ts
-{
-	path: string;
-	data: unknown;
-	error: unknown;
-}
-```
-
-Each object represents a revalidated route, where `path` is the route pathname, `data` is the revalidated loader result, and `error` is the loader error, if any.
-
-#### Notes
-
-- Without `force: false`, concrete pathnames you pass are always revalidated (and stored in the cache), even if they were never cached. Dynamic patterns only revalidate cached matches and never fetch the pattern itself. Pass `{ force: false }` to revalidate **only routes that already have cached data**.
-- With `{ staleOnly: true }`, uncached paths are never fetched — the default force does not apply.
+- **Concrete paths are force-fetched by default**, even when never cached — this also makes `invalidate()` work on an error page with an empty cache. Passing `{ force: false }` switches to cache-only revalidation of already-cached data. Explicit `{ force: true }` behaves the same as the default for concrete paths; pattern targets stay cache-only regardless of `force`.
+- **Patterns match cached entries only** (`:param`, `[param]`, and a trailing `*` segment are pattern forms — copy a route pattern straight in). A pattern never reaches a loader; if nothing cached matches, nothing is fetched. `'*'` as a standalone argument revalidates **every cache entry** across all routes and search variants — likewise cache-only (never-visited routes are not fetched; empty cache resolves empty). Typical uses: signing out, switching workspace.
+- **Children are included by default** (`withChildren: true`): `invalidate('/posts')` also revalidates its cached descendants — but children stay cache-only, so invalidation never starts loads for pages with no cache entry. Only explicitly passed concrete paths may be fetched when uncached; `withChildren: false` limits to the route itself. Invalidating a pathname revalidates every cached search variant of that pathname.
+- **`staleOnly: true`** revalidates only entries that are already stale, leaving fresh ones untouched — and disables the default force (uncached paths are left alone).
+- **Status transitions:** when the revalidated path matches the currently active `pathname + search`, a successful revalidation resets status to `active`, a failed one sets `error` — recovering from an error page is just `await invalidate()`. Revalidating any other route or search variant never touches the current page status.
+- **Returns** an array of `{ path: string; data: unknown; error: unknown }` — one per revalidated route (`data` is the loader result, `error` the loader error if any).
 - Cached data is cleared before the new loader starts.
-- When used as an event handler, wrap the call in an arrow function:
-
-```tsx
-<button onClick={() => invalidate()}>Refresh</button>
-```
-
-Passing `invalidate` directly (`onClick={invalidate}`) is not supported because React passes a `MouseEvent` object to event handlers.
+- When used as an event handler, wrap the call in an arrow function (`onClick={() => invalidate()}`) — passing `invalidate` directly is not supported because React passes a `MouseEvent` object to event handlers.
 
 #### Why there is no `setQueryData`
 
-The router cache is **read-through**: it is only ever written by the loader pipeline
-(navigation, prefetch, invalidate, polling). There is no public cache-write API — the loader
-stays the single source of truth, and userland code can never overwrite what the revalidation
-pipeline owns. In-screen optimistic updates are a component-level pattern (see the skill
-reference "Optimistic mutations"); cross-screen mutations belong to an external store wired
-via [`externalCache`](#router) — the router owns the URL, the external cache owns the data.
+The router cache is **read-through**: it is only ever written by the loader pipeline (navigation, prefetch, invalidate, polling). There is no public cache-write API — the loader stays the single source of truth, and userland code can never overwrite what the revalidation pipeline owns. In-screen optimistic updates are a component-level pattern (see the skill reference "Optimistic mutations"); cross-screen mutations belong to an external store wired via [`externalCache`](#router) — the router owns the URL, the external cache owns the data.
 
 ### `usePrefetch()`
 
-Returns a stable function that starts a `<Link prefetch>` flight — lazy chunk preloaded and
-`loader` started with the same 30-second grace — for a target you choose in code, with no
-navigating and no link element involved.
+Returns a stable function that starts a `<Link prefetch>` flight — lazy chunk preloaded and `loader` started with the same 30-second grace — for a target you choose in code, with no navigating and no link element involved.
 
-**The main case: navigation that never goes through `<Link>`.** In data-heavy applications half
-the transitions are not links: a table row with `onClick`, a kanban card, a dropdown item, a
-custom select. `<Link>`'s hover/viewport strategies do not exist for them — the user hovers a
-row and the router never hears about it. `usePrefetch` restores the same behavior at any
-interactive element:
+**The main case: navigation that never goes through `<Link>`.** In data-heavy applications half the transitions are not links: a table row with `onClick`, a kanban card, a dropdown item, a custom select. `<Link>`'s hover/viewport strategies do not exist for them — `usePrefetch` restores the same behavior at any interactive element:
 
 ```tsx
 const navigate = useNavigate();
@@ -1468,65 +762,22 @@ const prefetch = usePrefetch();
 />
 ```
 
-The second case is a warmup with no interaction cue at all — the screen the user will most
-likely open next, warmed while the browser is otherwise idle:
+The second case is a warmup with no interaction cue at all — the screen the user will most likely open next, warmed while the browser is otherwise idle. Use `requestIdleCallback` for it (it is not decoration: without it the effect fires at mount and a dozen loaders compete with the page the user is actually looking at): in an effect, warm via `requestIdleCallback(() => routes.forEach(route => prefetch(route)))` with `cancelIdleCallback` on cleanup.
 
-```tsx
-function Warmup({ routes, ready }: { routes: string[]; ready: boolean }) {
-	const prefetch = usePrefetch();
+What a warmup is worth: **code never goes stale** (a preloaded lazy chunk stays downloaded — a pure win at any distance), while **data goes stale on the route's terms** (30-second grace; warm long before the visit and the load was wasted). The queue caps concurrency at 4 desktop / 2 mobile, and a prefetch never supersedes a flight already running.
 
-	useEffect(() => {
-		if (!ready) return;
-		const id = requestIdleCallback(() => {
-			for (const route of routes) prefetch(route); // the queue runs them 4 at a time
-		});
-		return () => cancelIdleCallback(id);
-	}, [ready, routes, prefetch]);
+Semantics:
 
-	return null;
-}
-```
+- Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a `Location` object — same grammar as `useNavigate` minus back/typed-path.
+- The returned function never changes identity between renders, so it can live in effect dependency arrays.
+- An optional second argument accepts an `AbortSignal` (e.g. a controller aborted on unmount).
+- Best-effort, not navigation: an invalid target resolves quietly, loader errors are swallowed — do not build UI state on the result.
 
-`requestIdleCallback` is not decoration here: without it the effect fires at mount and a dozen
-loaders compete with the page the user is actually looking at.
-
-#### What a warmup is worth
-
-The two things a flight carries age differently:
-
-- **Code never goes stale.** Preloading the lazy chunk of a heavy page (big table, chart library)
-  is a pure win at any distance — a downloaded chunk stays downloaded.
-- **Data goes stale on the route's terms.** The prefetched entry is fresh for the built-in
-  30-second grace (never shortened by the route's `staleTime`). Warm the data long before the
-  visit and the load was wasted; the server already did the work for nobody.
-
-The queue caps concurrency at 4 desktop / 2 mobile so a long list never hits the server all at
-once, and a prefetch never supersedes a flight already running.
-
-#### Semantics
-
-- Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a
-  `Location` object — same grammar as `useNavigate` minus back/typed-path.
-- The returned function never changes identity between renders, so it can live in effect
-  dependency arrays.
-- An optional second argument accepts an `AbortSignal` (for example a controller aborted on
-  unmount).
-- Best-effort, not navigation: an invalid target resolves quietly, loader errors are swallowed.
-  Nothing is awaited for rendering — do not build UI state on the result.
-
-#### Warmup vs `invalidate()`
-
-`invalidate()` with a concrete uncached path also fetches — but the entry is written with the
-**route's own `staleTime`** (no 30-second grace). With the default `staleTime: 0` that entry is
-stale instantly, so the first visit re-runs the loader anyway and the warmup bought nothing.
-Use `usePrefetch` for warming; use `invalidate()` for what it means — data you hold is dirty.
-For a route with a long `staleTime` an `invalidate()` call doubles as a warmup by coincidence,
-but that is an emergent side effect, not the contract.
+Use `usePrefetch` for warming; `invalidate()` with a concrete uncached path also fetches, but writes the entry with the route's own `staleTime` (default `0`, stale instantly) — that warmup bought nothing. Full contract: the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#prefetch).
 
 ### `useBreadcrumbs()`
 
-The matched branch of the route graph for the current URL — declared ancestor routes plus the
-leaf itself — as concrete paths, leaf last:
+The matched branch of the route graph for the current URL — declared ancestor routes plus the leaf itself — as concrete paths, leaf last:
 
 ```tsx
 const crumbs = useBreadcrumbs();
@@ -1534,36 +785,15 @@ const crumbs = useBreadcrumbs();
 // [{ path: '/products', label: 'products' }, { path: '/products/11' }, { path: '/products/11/review/2' }]
 ```
 
-Static segments carry a `label` (`'products'`); param segments leave it to the caller — the
-natural source is the loader data you already have on screen:
-
-```tsx
-const crumbs = useBreadcrumbs();
-const product = useLoaderState().data as Product | undefined;
-
-<nav aria-label="Breadcrumb">
-	{crumbs.map((crumb, i) => (
-		<span key={crumb.path}>
-			{i > 0 && ' / '}
-			{crumb.label ?? (crumb.path === lastParamPath ? product?.name : crumb.path)}
-		</span>
-	))}
-</nav>;
-```
+Static segments carry a `label` (`'products'`); param segments leave it to the caller — the natural source is the loader data you already have on screen.
 
 Semantics:
 
-- Only **declared** routes become crumbs — a prefix that is not a route in the tree is skipped.
-  The hook is a pure derivation from the current route: it holds no state and needs no cache.
+- Only **declared** routes become crumbs — a prefix that is not a route in the tree is skipped. The hook is a pure derivation from the current route: it holds no state and needs no cache.
 - Catch-alls yield no crumbs of their own: the top-level `*` and the root URL yield an empty array, and a subtree `*` (e.g. the leaf `/files/*`) is skipped — crumbs stop at the declared places before it.
+- Crumb paths never carry a query string — sections rarely depend on it, and the cache key of a leaf keeps its own.
 
-- Crumb paths never carry a query string — sections rarely depend on it, and the cache key of a
-  leaf keeps its own.
-
-**Free passenger: a precise chain refresh after a mutation.** `invalidate()` of a section root
-would hit _every_ cached sibling under it (twenty visited detail pages refetch for one changed
-row), and only the cache knows which screens the user actually visited. Breadcrumbs name
-exactly the chain, and `{ force: false }` leaves the unvisited ones alone:
+**Free passenger: a precise chain refresh after a mutation.** `invalidate()` of a section root would hit _every_ cached sibling under it (twenty visited detail pages refetch for one changed row), and only the cache knows which screens the user actually visited. Breadcrumbs name exactly the chain, and `{ force: false }` leaves the unvisited ones alone:
 
 ```tsx
 const invalidate = useInvalidate();
@@ -1575,9 +805,7 @@ await invalidate(
 
 ### `resetRouterState()`
 
-Returns the singleton router to its pristine state: loader cache and in-flight promises
-cleared, context emptied, blocker disarmed, scroll positions dropped, route back to `idle`.
-The URL is untouched — set up `window.history` yourself after the call.
+Returns the singleton router to its pristine state: loader cache and in-flight promises cleared, context emptied, blocker disarmed, scroll positions dropped, route back to `idle` — and in-flight work cancelled (polling stops; loader flights and the pending navigation are aborted, so nothing started before the reset can commit into or refill the cleared state). The URL is untouched — set up `window.history` yourself after the call.
 
 ```tsx
 import { resetRouterState } from 'clear-react-router';
@@ -1588,10 +816,7 @@ beforeEach(() => {
 });
 ```
 
-Without it, the router singleton carries the previous test's cache and active route into the
-next one — a test can start on stale data. Also handy in Storybook to re-run a story from a
-clean router. It never navigates: after a reset the router renders nothing until the next
-navigation (or history setup) selects a route.
+Without it, the router singleton carries the previous test's cache and active route into the next one — a test can start on stale data. Also handy in Storybook to re-run a story from a clean router. It never navigates: after a reset the router renders nothing until the next navigation (or history setup) selects a route.
 
 ### `useBlocker(callback)`
 
@@ -1632,39 +857,15 @@ useEffect(() => {
 
 > Works for programmatic navigation and browser Back/Forward alike — including the case where the URL already changed via Back/Forward, which the library reverts until `process()` or `reset()` is called.
 >
-> **One blocker per page.** The blocked state is global (a single store, by design): two `useBlocker` hooks on the same page do not compose — the last mounted one wins. If you need conditional blocking, decide inside one blocker callback instead of mounting several.
+> **One blocker per page.** The blocked state is global (a single store, by design): two `useBlocker` hooks on the same page do not compose — the last mounted one wins. If you need conditional blocking, decide inside one blocker callback instead of mounting several. Unmounting the armed blocker releases the block (and any pending target).
 
-### Custom Blocker component
-
-If you'd rather not manage the `useEffect` or conditional rendering yourself, you can wrap `useBlocker` in a small render-prop component:
-
-```tsx
-type BlockerProps = {
-	children: (blocker: ReturnType<typeof useBlocker>) => ReactNode;
-	callback: (args: BlockerCallback) => boolean;
-};
-
-const Blocker = ({ callback, children }: BlockerProps) => {
-	const blocker = useBlocker(callback);
-	return blocker.state === 'blocked' ? children(blocker) : null;
-};
-```
-
-```tsx
-<Blocker callback={() => formState.isDirty}>
-	{({ process, reset }) => <Dialog onConfirm={process} onClose={reset} />}
-</Blocker>
-```
+If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocker` in a small render-prop component — the example lives in the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#blocking-useblocker).
 
 ### `useRestoreScroll()`
 
 Returns a callback that restores the saved scroll position for the current route — the same restoration the router performs automatically after every navigation, but triggered manually whenever you need it.
 
-The automatic restore covers content that is ready when navigation finishes (including route `loader` data). Call the callback yourself for content that arrives later:
-
-- deferred data streamed via React 19 `use()`,
-- lazily loaded route chunks,
-- any container that mounts after the initial render.
+The automatic restore covers content that is ready when navigation finishes (including route `loader` data). Call the callback yourself for content that arrives later: deferred data streamed via React 19 `use()`, lazily loaded route chunks, or any container that mounts after the initial render. Data fetched outside the route `loader` (e.g. a `useEffect` fetch inside the component) is invisible to the router, so the automatic restore can't account for it either. The rule of thumb is simple: whenever _your_ data arrives and the scrollable content is in place, call the callback — waiting a frame (`requestAnimationFrame(() => restoreScroll())`) if you set state in the same tick.
 
 ```tsx
 import { useRestoreScroll, useLoaderState } from 'clear-react-router';
@@ -1681,25 +882,6 @@ const SlowTable = () => {
 };
 ```
 
-Data fetched outside the route `loader` (e.g. a `useEffect` fetch inside the component) is invisible to the router, so the automatic restore can't account for it either. The rule of thumb is simple: whenever _your_ data arrives and the scrollable content is in place, call the callback:
-
-```tsx
-const Dashboard = () => {
-	const restoreScroll = useRestoreScroll();
-	const [rows, setRows] = useState<Row[] | null>(null);
-
-	useEffect(() => {
-		fetchRows().then(data => {
-			setRows(data);
-			// DOM updates after setState — wait a frame so the container exists
-			requestAnimationFrame(() => restoreScroll());
-		});
-	}, [restoreScroll]);
-
-	return rows ? <Table rows={rows} /> : <Skeleton />;
-};
-```
-
 Details worth knowing:
 
 - The callback reads the latest saved positions at call time, not at render time — so it stays correct even if called long after mount, and repeated calls pick up the newest data. It also works from components outside `<Router>` (e.g. a static navbar), since it doesn't depend on the render tree.
@@ -1709,34 +891,13 @@ Details worth knowing:
 
 ### `useRouteStatus()`
 
-Returns the current route status (`'idle' | 'pending' | 'active' | 'optimistic' | 'error'`), or — when called with a predicate — whether it matches. Useful for global loading indicators (progress bar, spinner in the layout, etc.) and for reacting to specific states.
+Returns the current route status (`'idle' | 'pending' | 'active' | 'optimistic' | 'error'`), or — when called with a predicate — whether it matches. Useful for global loading indicators (progress bar, spinner in the layout, etc.) and for reacting to specific states:
 
 ```tsx
-import { useRouteStatus } from 'clear-react-router';
-
 const isLoading = useRouteStatus(status => status === 'pending' || status === 'optimistic');
-const isOptimistic = useRouteStatus(status => status === 'optimistic');
 ```
 
-To render your own loading indicator (for example next to a link while its target revalidates), combine it with the link state:
-
-```tsx
-import { Link, useRouteStatus } from 'clear-react-router';
-
-const NavLink = ({ to, children }: { to: string; children: ReactNode }) => {
-	const isLoading = useRouteStatus(status => status === 'pending' || status === 'optimistic');
-	return (
-		<Link to={to} className={({ isPending }) => (isPending ? 'link-pending' : '')}>
-			{children}
-			{isLoading && <span aria-hidden="true"> •••</span>}
-		</Link>
-	);
-};
-```
-
-For per-link pending styling without custom components, `pendingClassName` and the `className`/`style` functions (which receive `{ isActive, isPending }`) cover most cases with no extra code.
-
-> **Migration note:** `useIsDataLoading()` is removed — it is exactly `useRouteStatus(status => status === 'pending' || status === 'optimistic')`.
+Combine with `Link`'s pending state (`className={({ isPending }) => ...}`) for per-link indicators; `pendingClassName` and the `className`/`style` functions cover most cases with no extra code.
 
 ### `useRouterContext()`
 
@@ -1749,7 +910,7 @@ const loginHandler = () => setContext({ ...context, user: { name: 'John' } });
 
 ### `useSearchParams()`
 
-Returns an object for working with URL query parameters. Supports reading and setting both single values and arrays.
+Returns an object for working with URL query parameters. Supports reading and setting both single values and arrays. `setSearchParams` performs a full navigation (history entry + loader re-run for the new `pathname + search`); the query string is the single source of truth, so components read it and never mirror it in state.
 
 ```tsx
 import { useSearchParams } from 'clear-react-router';
@@ -1757,58 +918,32 @@ import { useSearchParams } from 'clear-react-router';
 function ProductFilter() {
 	const { searchParams, getSearchParams, setSearchParams } = useSearchParams();
 
-	// Get a single value or array
 	const brand = getSearchParams('brand'); // 'nike' | ['nike', 'reebok'] | ''
-
-	// Set a single value
 	setSearchParams('brand', 'nike'); // ?brand=nike
-
-	// Set multiple values (array)
 	setSearchParams('brand', ['nike', 'reebok']); // ?brand=nike&brand=reebok
-
-	// Functional update (preserves other params)
 	setSearchParams(prev => {
 		prev.set('page', '2');
-		prev.append('color', 'red');
 		return prev;
-	});
+	}); // functional update (may also return a fresh URLSearchParams)
 
-	// Direct access to URLSearchParams
 	const allParams = searchParams.toString(); // "brand=nike&brand=reebok&page=2"
 }
 ```
 
-**Returns:**
-
 | Property          | Type                                                                                                                      | Description                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `searchParams`    | `URLSearchParams`                                                                                                         | Raw `URLSearchParams` object for low-level access                              |
-| `getSearchParams` | `(key: string) => string \| string[]`                                                                                     | Returns a single value or an array if multiple values exist for the key        |
-| `setSearchParams` | `(param: string, value: string \| string[]) => void` `or` `(updater: (prev: URLSearchParams) => URLSearchParams) => void` | Update query parameters. Supports single values, arrays, or functional updates |
+| `getSearchParams` | `(key: string) => string \| string[]`                                                                                     | Single value, array if multiple values exist, `''` if not found                |
+| `setSearchParams` | `(param: string, value: string \| string[]) => void` `or` `(updater: (prev: URLSearchParams) => URLSearchParams) => void` | Update query parameters: single values, arrays, or functional updates          |
 
-**Key features:**
+Key features:
 
-- **Array support** — `getSearchParams` returns `string[]` when multiple values exist for the same key
-- **Functional updates** — Update parameters based on previous state without losing other params
-- **Stable reference** — `setSearchParams` reference is stable and safe to use in `useEffect`
-- **Same-tick updates compose** — multiple `setSearchParams` calls in one tick (a rapid filter
-change, a select + a text field) do not race as parallel navigations: each builds on the
-previous call's committed search, so the last user intent wins and intermediate values never
-freeze the URL. Each call is still its own navigation (see the note below) — batching into a
-single request is not part of the model; pair rapid filters with `keepPreviousData: true`.
+- **Array support** — `getSearchParams` returns `string[]` when multiple values exist for the same key.
+- **Functional updates** — update parameters based on previous values without losing other params.
+- **Stable reference** — `setSearchParams` is safe to use in `useEffect` dependency arrays.
+- **Same-tick updates compose** — multiple calls in one tick (a rapid filter change, a select + a text field) do not race as parallel navigations: each builds on the previous call's committed search, so the last user intent wins and intermediate values never freeze the URL. Each call is still its own navigation — batching into a single request is not part of the model; pair rapid filters with `keepPreviousData: true`.
 
-> **Note:** `getSearchParams` returns `string` for single values, `string[]` for multiple values, and `''` if the key is not found.
-
-> **Note:** `setSearchParams` performs a full navigation to the same pathname with the new query:
-> it pushes a history entry and runs the route `loader` again with the updated `searchParams`.
-> Loader data is cached per `pathname + search`, so returning to a previously visited combination
-> of parameters is instant. To revalidate the current parameters without adding a history entry,
-> use `useInvalidate()`:
-
-```tsx
-const invalidate = useInvalidate();
-await invalidate(); // reruns the loader, keeps the history entry
-```
+> **Note:** To revalidate the current parameters without adding a history entry, use `useInvalidate()` (`await invalidate()` reruns the loader, keeps the history entry). Table-filter patterns, per-combination caching and common mistakes: the skill's [search params reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/search-params-state.md).
 
 ## Lazy Loading
 
@@ -1826,47 +961,11 @@ import { lazy } from 'clear-react-router';
 
 ## Deferred data (React 19 `use()`)
 
-`loader` can return a value containing unresolved promises — the router doesn't await
-anything beyond what your `loader` itself awaits. This lets you unblock navigation on
-fast data while slow data streams in separately:
-
-```tsx
-{
-  path: '/about',
-  loader: async () => {
-     const fast = await fetchFast();
-     const slow = fetchSlow(); // not awaited — passed through as a promise
-     return { fast, slow };
-  },
-}
-```
-
-```tsx
-const Slow = () => {
-	const { data } = useLoaderState<{ slow: Promise<string> }>();
-	return use(data.slow);
-};
-
-const About = () => (
-	<Suspense fallback={<Skeleton />}>
-		<Slow />
-	</Suspense>
-);
-```
-
-> Wrap deferred parts in their own `ErrorBoundary` — a rejected promise passed to `use()`
-> is not caught by the route's `errorElement`. Also set `staleTime` generously enough to
-> outlast your slowest deferred request, or a fast repeat visit may trigger a redundant
-> refetch while the previous one is still resolving.
+A `loader` may return a value containing unresolved promises — the router awaits only what the loader itself awaits, so navigation can unblock on fast data while slow data streams in behind its own `Suspense` + `ErrorBoundary` (`use(data.slow)`; a rejected promise is **not** caught by the route's `errorElement`). Set `staleTime` generously enough to outlast the slowest deferred request, or a repeat visit may refetch while the previous one is still resolving. Full pattern: the skill's [routes-and-loaders reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md#deferred-data-react-19-use).
 
 ## Animations
 
-Clear Router supports smooth page transitions using the native View Transitions API. When animations are enabled, the router waits for all data to load before starting the transition, ensuring a jank-free experience.
-
-## How It Works
-
-- **Data loads first** — All `loader` and `beforeLoad` hooks complete before animation starts
-- **Native API** — Uses `document.startViewTransition` for smooth, hardware-accelerated animations
+Clear Router supports smooth page transitions using the native View Transitions API. When animations are enabled, the router waits for all data to load before starting the transition, ensuring a jank-free experience: all `loader` and `beforeLoad` hooks complete before animation starts, via `document.startViewTransition` for smooth, hardware-accelerated animations.
 
 ## Browser Support
 

@@ -40,6 +40,19 @@ the next navigation (links, programmatic, browser Back) suspends; show a dialog 
 armed. Use for dirty forms. One armed blocker per screen is the contract (shared
 singleton state); unmounting the armed blocker releases the block and any pending target.
 
+A render-prop wrapper avoids managing the effect yourself:
+
+```tsx
+const Blocker = ({ callback, children }: { callback: Parameters<typeof useBlocker>[0]; children: (blocker: ReturnType<typeof useBlocker>) => ReactNode }) => {
+	const blocker = useBlocker(callback);
+	return blocker.state === 'blocked' ? children(blocker) : null;
+};
+
+<Blocker callback={() => formState.isDirty}>
+	{({ process, reset }) => <Dialog onConfirm={process} onClose={reset} />}
+</Blocker>
+```
+
 ## Invalidation (useInvalidate)
 
 ```tsx
@@ -64,6 +77,28 @@ post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,
 `useRouteActionState`) invalidates the route it ran on (plus its cached children) automatically — never add that route
 to a manual `invalidate([...])` (double refetch; it can swallow a one-shot failure and
 make a rollback look broken). List related routes only.
+
+## Link rendering: `as`, styling, accessibility
+
+- Active links expose `aria-current="page"`; links whose target is loading expose
+  `aria-busy="true"`; both are omitted when inactive. Extra `data-*`/`aria-*` props
+  (e.g. `data-testid`, `aria-label`) are forwarded to the rendered element.
+- Styling usually needs no `as`: attribute selectors over a class cover active/pending
+  looks with native `<a>` semantics intact:
+
+```css
+.gear-link[aria-current='page'] { color: steelblue; }
+.gear-link[aria-current='page'] svg { fill: steelblue; stroke: steelblue; }
+.gear-link[aria-busy='true'] { opacity: 0.6; }
+```
+
+- With `as`, the render function **must spread all received props onto the host element,
+  including `ref`** — dropped props fail silently: no `ref` → viewport prefetch never
+  triggers; no `onClick` → no navigation; no mouse handlers → no hover prefetch; no
+  `href` → not keyboard/screen-reader reachable. For third-party components, wrap inline:
+  `as={(props, { isActive }) => <Button {...props} variant={isActive ? 'contained' : 'text'} />}`.
+  Because `as` is called as a plain function, not rendered via JSX, avoid React hooks
+  inside it, and don't render such a function directly as a component elsewhere.
 
 ## Prefetch
 

@@ -38,6 +38,19 @@ segment of a longer pattern scopes it to a subtree (`/playground/*`), and a spec
 always beats a catch-all at the same level. Bracket params (`/user/[userId]`) are
 equivalent to `:userId` in matching, `params` and typed paths.
 
+Layout semantics worth knowing:
+
+- Stacked layouts stay mounted across child navigation (only the element below the innermost
+  layout swaps); their state and DOM identity survive, including loader navigations.
+- There is no opt-out: a descendant cannot remove an inherited layout — put full-screen pages
+  outside the section or render `{children}` outside the chrome yourself.
+- Pass a stable reference (module scope, or kept stable with `useCallback`): an inline layout
+  recreated per render remounts on every navigation. `layout` is a component, not an element
+  (`SectionLayout`, not `<SectionLayout />`), and `lazy()` is not resolved for layouts.
+- Loading and error states replace only the element, inside every layout — put section chrome
+  in `layout:`, not inside `element`, or it disappears on the first error. On the very first
+  frame (initial route unresolved) only `defaultLoaderFallback` renders, without layouts.
+
 ## Loader args
 
 ```ts
@@ -64,6 +77,62 @@ loader: ({ params, searchParams, context, setContext, location, signal, attempt 
   (LRU-style eviction), `gcTime` on routes for idle eviction.
 - `revalidateOnFocus` / `revalidateOnReconnect` revalidate the active route in the
   background.
+- **Retry** is part of the same revalidation pipeline, so it applies everywhere route data
+  reloads — initial load, cache revalidation, `invalidate()`, prefetch — not just the first
+  loader run. `retry: 3` means up to 3 additional attempts after the first failure (4 total);
+  `{ count, delay }` adds a delay between attempts. A route-level `retry` always overrides
+  `defaultRetry`; aborted flights never retry.
+
+## External data cache (TanStack Query)
+
+The router stays data-agnostic: a `loader` can delegate storage and freshness to an external
+cache (e.g. TanStack Query passed through `<Router context={{ queryClient }}>`):
+
+```tsx
+import { QueryClient } from '@tanstack/react-query';
+
+// Single helper with the single legitimate cast: context is Record<string, unknown>.
+const getQueryClient = (context: Record<string, unknown>): QueryClient => {
+	if (context.queryClient instanceof QueryClient) return context.queryClient;
+	throw new Error('getQueryClient: router context has no queryClient');
+};
+
+const productLoader = ({ context, params }: { context: Record<string, unknown>; params: Record<string, string> }) =>
+	getQueryClient(context).query({
+		queryKey: ['product', params.productId],
+		queryFn: () => fetchProduct(params.productId),
+		staleTime: 5000,
+	});
+```
+
+The contract:
+
+- `queryClient.query()` resolves from the query cache while the fact is fresh and **awaits a
+  refetch once stale**. The queryKey is **fact identity** (`['product', id]`), not route
+  identity — that is where cross-route fact sharing comes from.
+- Never `ensureQueryData`: in query-core 5.108 it returns cached data whenever it exists
+  regardless of staleness and is `@deprecated` → use `queryClient.query()`.
+- `<QueryClientProvider client={queryClient}>` wraps the app for components (`useQuery`,
+  `useMutation`); loaders and actions get the client through router context alone.
+- Flag the external section `externalCache: true`: the router cache then stores values but
+  never claims freshness there, so route `staleTime` (and a global `defaultStaleTime`) cannot
+  decide freshness on it (`gcTime` still governs eviction). Invalidate **facts** from actions
+  (`queryClient.invalidateQueries({ queryKey: ['product', id] })`), not URLs; router
+  `invalidate()` after a TQ invalidate is optional — it only re-runs loaders to refresh the
+  loader snapshot while staying on the page. Mutations are TQ primitives.
+- The prefetch window is the one place the router cache can outrank the external cache: by
+  default a prefetched snapshot stays fresh 30s and the first navigation reuses it **without
+  running the loader**. `externalCache: true` (or `defaultExternalCache`) fixes it by
+  declaration, not by disabling prefetch: hover prefetch still warms the external cache, but
+  **every** navigation re-runs the loader, which resolves from the external cache. Facts belong
+  to the external cache; the render snapshot belongs to the router. The flag is inherited by a
+  section's children (like `layout`); a child can opt out with `externalCache: false`. For
+  mixed apps, flag sections instead of a Router-level default (which marks router-cache routes
+  too, forcing a refetch on every navigation).
+- Honest limits: prefetched entries of ordinary routes keep the 30s grace (never shortened by
+  the route's own window; reported via `useCacheSnapshot()`), while `externalCache` entries are
+  stored with `staleTime: 0` and reported as such. `staleTime`/`gcTime`/`optimistic` still
+  operate on the router's **copy** of the value — they no longer decide external freshness.
 
 ## Loading UX pipeline
 
@@ -96,3 +165,21 @@ const status = useRouteStatus(); // 'idle' | 'pending' | 'active' | 'optimistic'
 previous route's `loaderState` until the new one is committed. Do not assume `data`
 belongs to the current URL unless `status` is `active`/`optimistic` (or the route
 committed with `keepPreviousData` — then the mismatch is intentional and flagged).
+
+## Deferred data (React 19 `use()`)
+
+A `loader` may return a value containing unresolved promises — the router awaits only what
+the loader itself awaits, so navigation can unblock on fast data while slow data streams in:
+
+```tsx
+loader: async () => {
+	const fast = await fetchFast();
+	const slow = fetchSlow(); // not awaited — passed through as a promise
+	return { fast, slow };
+}
+```
+
+Consume the promise behind its own `Suspense` + `ErrorBoundary`: a rejected promise passed
+to `use()` is **not** caught by the route's `errorElement`. Also set `staleTime` generously
+enough to outlast the slowest deferred request, or a fast repeat visit may trigger a redundant
+refetch while the previous one is still resolving.
