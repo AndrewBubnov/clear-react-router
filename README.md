@@ -99,6 +99,23 @@ navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed templat
 <Link to="/users" prefetch="hover">Users</Link>;
 ```
 
+## Core contracts
+
+The testable assertions the rest of the API hangs on — details in the sections and
+references linked from them:
+
+- **Cache key is canonical `pathname + search`:** trailing slashes collapse and query params are sorted/re-encoded, so URL spelling variants share one entry; the address bar URL is never rewritten.
+- **Loaders are per-leaf:** only the matched route's `loader` runs (a parent loader with children never runs). A route without a `loader` commits with `data === undefined` — its element must not read `data`.
+- **Loading pipeline:** `optimistic` (cached snapshot of the new key) → `keepPreviousData` (previous data, same element) → `loaderFallback`; any error replaces content with `errorElement`. With no `errorElement`/`defaultErrorElement` anywhere, a failed load renders an empty page (dev warning once per route).
+- **Background failures keep the screen:** a failed invalidate/focus/reconnect/polling revalidation of a displayed page keeps its data, sets `loaderError` and fires `onBackgroundError`; `errorElement` is only for failures with nothing displayed (e.g. initial load — polling keeps retrying and a successful tick revives the screen).
+- **`beforeLoad` is not inherited:** it runs for the matched leaf plus `defaultBeforeLoad` only — put guards on the leaf or the global default. Redirects always rewrite the current history entry, so Back never loops into them.
+- **`setSearchParams` is a navigation per call** (history entry + loader re-run; each query combination is its own cache entry). Same-tick calls compose through the chain — each builds on the previous *committed* search, last intent wins; identical params are a no-op. Compose toggles with the functional updater, not a render-time snapshot.
+- **Actions invalidate their own route only** (plus cached children): related screens are invalidated manually, and the current route is never added to a manual list (double refetch).
+- **`invalidate()` blast radius:** concrete paths force-fetch by default (works on an empty-cache error page); patterns, `'*'` and children are cache-only — invalidation never starts loads for unvisited routes.
+- **Blocking is one armed blocker per screen** (shared singleton state); show the dialog on `blocked`, settle with `process()`/`reset()`; unmounting the armed blocker releases the block.
+- **`resetRouterState()` cancels in-flight work:** polling stops, loader flights and the pending navigation are aborted, and queued `setSearchParams` runs are dropped — nothing started before the reset commits afterwards.
+- **Typed `path` checks params, not existence:** without your own paths union, a typo'd pattern compiles silently.
+
 ## Deployment (static hosting)
 
 The router uses the History API (`pushState` + `popstate`) exclusively — there is no hash mode.
