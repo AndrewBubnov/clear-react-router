@@ -3,6 +3,32 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.3
+
+### Fixed
+
+- **Queued `setSearchParams` calls no longer outlive their hook.** Same-tick calls chain
+  through a per-hook queue; after unmount + `resetRouterState()` the queued runs still
+  executed against whatever mount/location existed next and committed stale intents into
+  it (surfaced by an external multi-router comparison app). Queued runs are now dropped
+  on unmount and tagged with the reset generation, so a reset also discards calls queued
+  before it — instead of navigating against the pristine location and failing into the
+  error log.
+
+### Documentation
+
+- **Same-tick composition is now qualified.** The docs state the guarantee covers updates
+  composed through the chain (functional updaters receive the latest committed params); a
+  value precomputed from a render snapshot is an absolute write and overwrites by design.
+  The conditional rule — absolute form is fine for sort/radio/pagination, functional form
+  for read-modify-write intents like toggles — is spelled out in the skill's search-params
+  reference and in JSDoc on both `setSearchParams` overloads, so it reaches `.d.ts`
+  consumers directly.
+- **Core contracts block in the README.** The testable assertions the API hangs on
+  (canonical cache key, per-leaf loaders, the loading pipeline, background-error behavior,
+  same-tick composition, invalidation scope, blocker/reset semantics) are collected right
+  after the Quick start instead of being scattered through the hooks reference.
+
 ## 3.0.2
 
 ### Documentation
