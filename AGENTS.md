@@ -15,6 +15,9 @@ Single maintainer project — keep changes small, consistent and verified.
   - `utils/` — `lazy`/`createLazyComponent`/`renderElement` are React-side; the rest is core.
   - `config/routerConfig.ts`, `constants.ts`, `types.ts`, `instance.ts` (singleton wiring).
   - `index.ts` — the ONLY public entry point. Never import internals from outside the package.
+  - `skills/getting-started/SKILL.md` (+ `references/`) — the agent-facing usage skill for this
+    library. For library-usage questions start there (see its Reading order); keep it in sync
+    when behavior changes. The root `README.md` is the last resort, read by section.
 - `src/playground/` — public demo app (fake in-browser server in `api.ts`), deployed to Vercel.
 - `src/e2e-demo.tsx` — minimal app for Playwright, rendered only with `VITE_E2E=1`.
 - Tests live next to sources: `src/clear-router/__tests__/integration/*.test.*` (vitest),

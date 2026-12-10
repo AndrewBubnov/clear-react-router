@@ -46,7 +46,7 @@ loader: ({ params, searchParams, context, setContext, location, signal, attempt 
 
 - `params` — path params (`/users/:userId` → `{ userId }`).
 - `searchParams` — plain object built from the URL query (multi-value keys collapse to
-  the last value; for multi-value reads use `location.search` directly).
+  the last value; for multi-value reads use `urlSearchParams.getAll('tag')`).
 - `signal` — abort signal of the owning navigation; pass it to `fetch`.
 - `attempt` — 1-based retry attempt number.
 - `setContext` — write shared context during load (React-friendly: batched updates).

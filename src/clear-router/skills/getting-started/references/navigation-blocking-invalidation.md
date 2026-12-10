@@ -37,7 +37,8 @@ The callback receives `{ location, nextLocation, context }` and returns whether 
 should be blocked — re-evaluated on every render, so plain booleans work. When armed,
 the next navigation (links, programmatic, browser Back) suspends; show a dialog on
 `state === 'blocked'`, then `process()` to continue to the target or `reset()` to stay
-armed. Use for dirty forms.
+armed. Use for dirty forms. One armed blocker per screen is the contract (shared
+singleton state); unmounting the armed blocker releases the block and any pending target.
 
 ## Invalidation (useInvalidate)
 
@@ -121,12 +122,14 @@ actions: ({ params, context, setContext, location }) => ({
 }),
 // Component — one hook per action
 const { submit, isSubmitting, data, error } = useSubmitAction('saveNote');
-submit(payload);   // runs the action, then invalidates affected cache
+submit(payload);   // runs the action, then invalidates the current route
 const saveNote = useAction('saveNote', { onSuccess, onError }); // raw call
 ```
 
-Actions are route-owned mutations; after a successful action the affected loader data is
-invalidated so the UI reflects the mutation without manual refreshes.
+Actions are route-owned mutations; after a successful action only the current
+route's loader data is invalidated automatically — related screens are invalidated
+manually (see above), so the UI reflects the mutation without manual refreshes
+on this screen.
 
 ## A mutation refreshing several screens
 
@@ -167,5 +170,5 @@ const setStatus = async (status: string) => {
 ## Scroll restoration
 
 `scrollRestoration: true` (window) or an array of container ids (`'feed'`, `'gallery'`).
-Router prop `defaultScrollRestorationBehavior: 'auto' | 'smooth'`. Paired with the
+Router prop `defaultScrollRestorationBehavior: 'auto' | 'smooth' | 'instant'`. Paired with the
 browser history so Back restores the scroll position of the previous entry.

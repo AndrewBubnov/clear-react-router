@@ -19,6 +19,17 @@ view transitions. There is no provider and no React context: all state lives in 
 global store, components subscribe through hooks. One `<Router>` at the root,
 hooks anywhere.
 
+## Reading order
+
+Use sources in this order — do not load the full README first:
+
+1. This skill, plus the one reference for your task (see Load by task below).
+2. Signatures: `dist/index.d.ts` in an installed package; in this repo,
+   `src/clear-router/index.ts` and `src/clear-router/types.ts`.
+3. The playground (`src/playground/routes.tsx`) for wired end-to-end behavior.
+4. `README.md` only as a last resort, by section — it is a long reference,
+   not a starting point.
+
 ## Setup
 
 Routes are plain objects created by `createRouter`:
@@ -80,10 +91,13 @@ below):
 - **Retry** — `retry: { count, delay }` or a number, per route or `defaultRetry`;
   attempts get an `attempt` counter; aborted flights never commit.
 - **Polling** — `pollingInterval` re-runs the loader while the route is active; stops
-  on leave, restarts on return.
+  on leave, restarts on return. A route whose first load failed keeps polling;
+  a successful tick revives the screen from `error` to `active`.
 - **Test reset** — `resetRouterState()` clears every store (loader cache, context,
-  blocker, scroll positions, snapshot) back to the pristine singleton state; call it
-  in `beforeEach` before history setup, otherwise tests inherit previous cache.
+  blocker, scroll positions, snapshot) back to the pristine singleton state **and
+  cancels in-flight work** (polling, loader flights, the pending navigation), so
+  nothing started before the reset can commit into or refill the cleared state;
+  call it in `beforeEach` before history setup, otherwise tests inherit previous cache.
 - **Background errors** — a failed background revalidation (invalidate, focus/reconnect, polling)
   keeps displayed data and reports instead of swapping the page: `loaderError` is set next to the
   data, `onBackgroundError(error, { path, route })` fires on `<Router>`, the cache entry is demoted
@@ -98,18 +112,19 @@ below):
   hand freshness to TanStack Query or similar; the router stores values but never
   claims them fresh.
 - **Search params** — `useSearchParams()`; every combination is a cached navigation
-  (see the dedicated reference — the data-table pattern).
+  (see the dedicated reference — the data-table pattern). Same-tick calls compose:
+  each builds on the previous committed search, last intent wins.
 - **Guards & hooks** — `beforeLoad` (redirect, signal), `afterLoad`,
   `defaultBeforeLoad`, `defaultAfterLoad`, shared context via `useRouterContext`.
 - **Blocking** — `useBlocker` for dirty forms: `unblocked` → `charged` → `blocked`,
-  then `process()` / `reset()`.
+  then `process()` / `reset()`. One armed blocker per screen (shared singleton
+  state); unmounting the armed blocker releases the block.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
-  `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`),
-  with automatic invalidation of affected cache. The stateful hook was renamed from
+  `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`).
+  A successful action invalidates **only the route it ran on** — related screens
+  are invalidated manually. The stateful hook was renamed from
   `useActionState` — that name collided with React 19's built-in (form state, different
   signature); pre-3.0 docs and skills may still use the old name.
-- **Search params** — `setSearchParams` is a navigation per call; same-tick calls compose
-  (each builds on the previous committed search, last intent wins).
 - **Prefetch** — `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-aware
   default), per-link `prefetch` override and `hoverPrefetchDelay`, concurrency 4/2,
   a prefetch never supersedes a running flight. `usePrefetch()` extends the same machinery to
@@ -119,7 +134,7 @@ below):
   with a long route `staleTime`. Do not use `invalidate()` as a warmer — its entry gets the
   route's own `staleTime`, which is `0` by default, so the warmed data is stale before the visit.
 - **Scroll restoration** — `scrollRestoration` (window or named containers),
-  `defaultScrollRestorationBehavior` (`'auto' | 'smooth'`), `useRestoreScroll`.
+  `defaultScrollRestorationBehavior` (`'auto' | 'smooth' | 'instant'`), `useRestoreScroll`.
 - **View transitions** — `isAnimated` / `animationDuration` wrap navigations in
   `startViewTransition`.
 - **Cache observability** — `useCacheSnapshot()` + `enableCacheSnapshot` expose live
