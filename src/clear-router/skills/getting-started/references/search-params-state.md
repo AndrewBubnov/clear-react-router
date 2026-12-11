@@ -26,6 +26,11 @@ setSearchParams(prev => { prev.set('page', '2'); return prev; }); // functional 
   on the previous call's committed search, the last user intent wins, and no intermediate URL
   freezes. Every call is still its own navigation — pair rapid filters with
   `keepPreviousData: true`.
+- **The functional updater runs async.** It executes on the chain's turn — after the previous
+  navigation commits — not at call time. Capture event values (`e.target.value`) into plain
+  variables *before* calling `setSearchParams`; reading them inside the updater sees later
+  state (a controlled input may already have reverted to the URL value, making the update a
+  silent no-op).
 - **Absolute vs functional form is intent-dependent.** Absolute writes (`setSearchParams('sort', 'amount')`,
   radio groups, pagination) are fine as-is — last-wins is the correct semantics for them. For
   **read-modify-write intents over a collection** (toggle a multi-select value, add/remove a
