@@ -209,7 +209,9 @@ below):
 
 In an installed package, the public surface is
 `node_modules/clear-react-router/dist/index.d.ts` — every exported symbol with its
-signatures; consult `dist/index.js` only when runtime behavior is unclear.
+signatures; consult `dist/index.js` only when runtime behavior is unclear. The package
+root also ships `llms.txt`, a one-page map of the docs (README sections, changelog,
+this skill, the type contract).
 In the repository, the entry point is `src/clear-router/index.ts` and
 `src/clear-router/types.ts` holds `RouteItem` and hook signatures. The playground
 (`src/playground/routes.tsx`) shows every feature wired end-to-end against a fake

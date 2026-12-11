@@ -37,7 +37,9 @@ npx clear-react-router skill install   # copy it to .claude/skills/clear-react-r
 Reading order (the contract): skill + task reference first, then the `dist/index.d.ts`
 of the **installed** version for signatures, then the playground; this README is a last-resort
 reference, read by section. (Links below point at `master`; the bundled skill and its
-`dist/index.d.ts` match your installed version.) There is no provider or React context —
+`dist/index.d.ts` match your installed version.) The package root also ships `llms.txt` —
+a one-page map of this README's sections, the changelog, the skill, and the type contract,
+for agents working inside `node_modules`. There is no provider or React context —
 hooks read a global store, by design. The fastest traps:
 
 - `<Router routes={createRouter([...])} />` — raw route objects have no `pattern` and never match;
