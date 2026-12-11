@@ -3,6 +3,17 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.5
+
+### Documentation
+
+- **`llms.txt` restructured to be dual-valid.** The single shipped file now separates
+  "In this package" (relative paths to the shipped README sections, changelog, skill,
+  and the `dist` type contract — alive in `node_modules`) from "In the repository"
+  (absolute URLs for sources, playground wiring, and `AGENTS.md`), with development
+  commands explicitly marked repository-only — instead of repository-oriented links
+  that were partially dead inside the installed package.
+
 ## 3.0.4
 
 ### Documentation

@@ -4,36 +4,41 @@
 
 Render `<Router routes={createRouter([...])} />` once and use hooks such as `useNavigate`, `useParams`, `useLoaderState`, `useInvalidate`, `useBlocker`, and `useSearchParams` anywhere. There is no provider or React context: state lives in a global store.
 
-## Docs
+## In this package
 
-- [README](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md): full API reference, hooks, caching, actions, blockers, prefetch, and scroll restoration.
-- [Nested routes](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#nested-routes): a child `path` is appended to the parent pattern; write only the new segment(s), do not repeat the parent prefix.
-- [Layouts](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#layouts): layouts stack outermost-first and are inherited by every descendant.
-- [Catch-all / 404](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#catch-all--404): `{ path: '*' }` matches any depth and should be the last route.
-- [Link](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#link): `to` vs `path` + `params`, active matching, `exact`, prefetch strategies, and custom elements via `as`.
-- [useNavigate](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#usenavigate): string, `NavigationLocation`, typed `path` + `params`, or `-1`.
-- [useLoaderState](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useloaderstatet): cached loader data, loader errors, and `beforeLoad` errors; `staleTime`, `maxCacheSize`, and cache eviction.
-- [useInvalidate](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useinvalidate): revalidate the current route, concrete paths, dynamic patterns, stale-only, and child routes.
-- [useBlocker](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useblockercallback): block programmatic navigation and browser Back/Forward.
-- [useSearchParams](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#usesearchparams): read and update query parameters, including functional updates.
-- [Route Actions](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#route-actions): `useSubmitAction`, `useAction`, and `useRouteActionState`.
-- [Deployment](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#deployment-static-hosting): History API only; configure an SPA fallback on static hosts.
+Paths below are relative to the installed package root:
 
-## Examples
+- [README](README.md): full API reference, hooks, caching, actions, blockers, prefetch, and scroll restoration.
+- [Nested routes](README.md#nested-routes): a child `path` is appended to the parent pattern; write only the new segment(s), do not repeat the parent prefix.
+- [Layouts](README.md#layouts): layouts stack outermost-first and are inherited by every descendant.
+- [Catch-all / 404](README.md#catch-all--404): `{ path: '*' }` matches any depth and should be the last route.
+- [Link](README.md#link): `to` vs `path` + `params`, active matching, `exact`, prefetch strategies, and custom elements via `as`.
+- [useNavigate](README.md#usenavigate): string, `NavigationLocation`, typed `path` + `params`, or `-1`.
+- [useLoaderState](README.md#useloaderstatet): cached loader data, loader errors, and `beforeLoad` errors; `staleTime`, `maxCacheSize`, and cache eviction.
+- [useInvalidate](README.md#useinvalidate): revalidate the current route, concrete paths, dynamic patterns, stale-only, and child routes.
+- [useBlocker](README.md#useblockercallback): block programmatic navigation and browser Back/Forward.
+- [useSearchParams](README.md#usesearchparams): read and update query parameters, including functional updates.
+- [Route Actions](README.md#route-actions): `useSubmitAction`, `useAction`, and `useRouteActionState`.
+- [Deployment](README.md#deployment-static-hosting): History API only; configure an SPA fallback on static hosts.
+- [Changelog](CHANGELOG.md): release history.
+- [Agent skill](skills/getting-started/SKILL.md): SKILL.md for AI coding agents — setup, mental model, the loading pipeline, and per-task references (routes and loaders, search params as URL state, navigation/blocking/invalidation, optimistic mutations).
+- [Type contract](dist/index.d.ts): public signatures of the installed version.
 
-- [Live playground](https://clear-react-router.vercel.app/playground): interactive demo against a fake in-browser server.
-- [Playground routes](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/playground/routes.tsx): nested routes, params, loaders, layouts, and catch-all.
+## In the repository
+
+Absolute URLs — valid from anywhere, but describe the head branch, not your installed version:
+
+- [Source](https://github.com/AndrewBubnov/clear-react-router/tree/master/src/clear-router): library source (the `src/` tree is not shipped).
+- [Playground routes](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/playground/routes.tsx): nested routes, params, loaders, layouts, and catch-all wiring.
 - [E2E demo](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/e2e-demo.tsx): minimal app used by Playwright.
+- [Agent guide (AGENTS.md)](https://github.com/AndrewBubnov/clear-react-router/blob/master/AGENTS.md): repository conventions for coding agents; not part of the public API docs.
+- [Live playground](https://clear-react-router.vercel.app/playground): interactive demo against a fake in-browser server.
+
+## Development (repository only)
+
+- `npm run dev` (playground on :5173) and `npm run test:e2e` (own dev server on :5174) require a repository checkout; nothing under `src/playground/` or `src/e2e-demo.tsx` is shipped.
 
 ## Package
 
 - [npm](https://www.npmjs.com/package/clear-react-router)
 - [GitHub](https://github.com/AndrewBubnov/clear-react-router)
-
-## Agent Skills
-
-- [getting-started skill](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/SKILL.md): SKILL.md for AI coding agents — setup, mental model, the loading pipeline, and per-task references (routes and loaders, search params as URL state, navigation/blocking/invalidation, optimistic mutations). Ships with the package; the source of truth lives in `src/clear-router/skills/`.
-
-## Optional
-
-- [AGENTS.md](https://github.com/AndrewBubnov/clear-react-router/blob/master/AGENTS.md): repository conventions for coding agents; not part of the public API docs.
