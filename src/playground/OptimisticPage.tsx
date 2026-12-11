@@ -1,4 +1,4 @@
-import { Link, useRouteStatus, useLoaderState } from '../clear-router';
+import { Link, useRouteStatus, useLoaderState } from '../clear-router/index';
 import { getCallCount } from './api';
 
 const OptimisticPage = () => {

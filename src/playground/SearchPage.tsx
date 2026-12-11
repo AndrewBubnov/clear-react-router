@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLoaderState, useSearchParams } from '../clear-router';
+import { Link, useLoaderState, useSearchParams } from '../clear-router/index';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import type { TablePayload, TableRow } from './api';
 import { isMobileViewport } from './utils';

@@ -1,5 +1,5 @@
 import { Button as MantineButton } from '@mantine/core';
-import type { ElementProps } from '../clear-router';
+import type { ElementProps } from '../clear-router/index';
 
 type Props = ElementProps<HTMLAnchorElement> & { variant: 'gradient' | 'subtle'; size: 'compact-md' };
 

@@ -13,7 +13,7 @@ import {
 	useSubmitAction,
 	useRouteActionState,
 	useInvalidate,
-} from '../..';
+} from '../../index';
 import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
 import type { RouteItem } from '../../types';
 import { routes } from '../common';

@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MantineProvider, type MantineTheme } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Router, useCacheSnapshot, useRouteStatus } from './clear-router';
+import { Router, useCacheSnapshot, useRouteStatus } from './clear-router/index';
 import { PlaygroundNav } from './playground/PlaygroundNav';
 import { playgroundRoutes } from './playground/routes';
 import { PlaygroundSettingsProvider } from './playground/settings';

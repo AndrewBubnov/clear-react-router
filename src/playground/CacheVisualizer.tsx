@@ -1,5 +1,5 @@
 import { CSSProperties, useState } from 'react';
-import { useCacheSnapshot, type CacheReason, type CacheSnapshotEntry } from '../clear-router';
+import { useCacheSnapshot, type CacheReason, type CacheSnapshotEntry } from '../clear-router/index';
 import { AnimatePresence, motion } from 'motion/react';
 import { Badge, Card, Group, Loader, Text, ThemeIcon, Tooltip } from '@mantine/core';
 import { ArrowRightIcon, RefreshCwIcon, RotateCwIcon, ZapIcon } from '@animateicons/react/lucide';

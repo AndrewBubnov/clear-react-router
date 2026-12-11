@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams, type LinkProps } from '../..';
+import { Link, useNavigate, useParams, type LinkProps } from '../../index';
 
 type AppPaths = '/playground/cache' | '/playground/product/:productId' | '/playground/nest/:nestId/item/:itemId';
 

@@ -1,0 +1,69 @@
+{
+  "name": "clear-react-router",
+  "version": "3.0.6",
+  "description": "A lightweight routing library for React applications",
+  "author": "Andrew Bubnov",
+  "bin": {
+    "clear-react-router": "bin/skill.mjs"
+  },
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly",
+    "prepublishOnly": "npm run build",
+    "postinstall": "node bin/skill.mjs hint"
+  },
+  "keywords": [
+    "react",
+    "router",
+    "routing",
+    "typescript",
+    "spa",
+    "nested-routes",
+    "data-loading",
+    "navigation-blocker",
+    "scroll-restoration",
+    "search-params",
+    "lazy-loading",
+    "prefetching",
+    "view-transitions",
+    "animations",
+    "retry",
+    "polling",
+    "cache-invalidation"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndrewBubnov/clear-react-router.git"
+  },
+  "sideEffects": false,
+  "peerDependencies": {
+    "react": ">=16.8.0",
+    "react-dom": ">=16.8.0"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "skills",
+    "bin",
+    "view-transitions.d.ts",
+    "llms.txt"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@vitejs/plugin-react": "^6.0.2",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16"
+  }
+}

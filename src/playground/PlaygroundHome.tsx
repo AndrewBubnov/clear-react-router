@@ -15,7 +15,7 @@ import {
 	ShieldCheckIcon,
 	ZapIcon,
 } from '@animateicons/react/lucide';
-import { Link, useRouteStatus } from '../clear-router';
+import { Link, useRouteStatus } from '../clear-router/index';
 import { isMobileViewport } from './utils';
 
 type Tone = 'indigo' | 'cyan' | 'rose' | 'amber' | 'violet' | 'teal';

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const docsDir = join(repoRoot, 'src', 'clear-router', 'skills', 'getting-started');
+const packageDir = resolve(docsDir, '..', '..');
 const docFiles = [
 	join(repoRoot, 'README.md'),
 	join(docsDir, 'SKILL.md'),
@@ -51,6 +52,23 @@ describe('documentation hygiene', () => {
 				`${file}: no H1 title`
 			).toBe(true);
 		}
+	});
+
+	it('package copies are byte-identical to their sources', () => {
+		const pairs: [string, string][] = [
+			[join(repoRoot, 'README.md'), join(packageDir, 'README.md')],
+			[join(repoRoot, 'CHANGELOG.md'), join(packageDir, 'CHANGELOG.md')],
+			[join(repoRoot, 'public', 'llms.txt'), join(packageDir, 'llms.txt')],
+		];
+		for (const [source, copy] of pairs) {
+			expect(readFileSync(copy, 'utf8'), `${copy} drifted from ${source}`).toBe(readFileSync(source, 'utf8'));
+		}
+	});
+
+	it('root and library package versions stay in sync', () => {
+		const rootVersion = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).version;
+		const libraryVersion = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).version;
+		expect(libraryVersion).toBe(rootVersion);
 	});
 
 	it('every markdown table is well-formed', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLoaderState, useRouterContext } from '../clear-router';
+import { Link, useLoaderState, useRouterContext } from '../clear-router/index';
 import { PageSkeleton } from './Skeletons';
 
 type Badge = { id: number; cached: boolean } | null;

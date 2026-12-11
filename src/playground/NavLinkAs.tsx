@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import type { ElementProps, LinkProps } from '../clear-router';
+import type { ElementProps, LinkProps } from '../clear-router/index';
 
 export type NavLinkAs = 'link' | 'mui' | 'mantine';
 

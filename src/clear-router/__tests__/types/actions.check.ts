@@ -1,4 +1,4 @@
-import { createRouter, useAction, useSubmitAction } from '../..';
+import { createRouter, useAction, useSubmitAction } from '../../index';
 
 type SettingsInput = { delayMs: number; failMode?: boolean };
 

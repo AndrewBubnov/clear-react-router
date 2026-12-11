@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from '../clear-router';
+import { Link } from '../clear-router/index';
 import { MenuIcon, MoonIcon, RouteIcon, SettingsIcon, SunIcon, XIcon } from '@animateicons/react/lucide';
 import { usePlaygroundSettings } from './usePlaygroundSettings';
 import { NAV_LINK_AS } from './NavLinkAs';

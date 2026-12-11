@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { Router, createRouter } from '../..';
+import { Router, createRouter } from '../../index';
 
 // The error contract is expressible in types: the runtime injects exactly
 // `{ error: Error }` (loader or beforeLoad failure) into errorElement /

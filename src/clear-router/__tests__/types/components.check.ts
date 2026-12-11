@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { Link, Router } from '../..';
+import { Link, Router } from '../../index';
 
 // A component whose d.ts leaks an inferred ReactNode return compiles against
 // @types/react 19 (which widened JSX to accept ReactNode) but breaks

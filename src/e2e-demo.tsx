@@ -9,7 +9,7 @@ import {
 	useLoaderState,
 	useLocation,
 	useParams,
-} from './clear-router';
+} from './clear-router/index';
 
 declare global {
 	interface Window {

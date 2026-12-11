@@ -15,6 +15,8 @@ Single maintainer project — keep changes small, consistent and verified.
   - `utils/` — `lazy`/`createLazyComponent`/`renderElement` are React-side; the rest is core.
   - `config/routerConfig.ts`, `constants.ts`, `types.ts`, `instance.ts` (singleton wiring).
   - `index.ts` — the ONLY public entry point. Never import internals from outside the package.
+  - `package.json`/`vite.config.ts`/`tsconfig.json` — the publishable npm package; publish from
+    master by running `npm publish` inside this dir (see Commands).
   - `skills/getting-started/SKILL.md` (+ `references/`) — the agent-facing usage skill for this
     library. For library-usage questions start there (see its Reading order); keep it in sync
     when behavior changes. The root `README.md` is the last resort, read by section.
@@ -30,12 +32,12 @@ Single maintainer project — keep changes small, consistent and verified.
 - `npm run test:e2e` — Playwright, Chromium only, own dev server on **:5174**.
 - `npx eslint .` / `npx eslint <paths>` — must be clean.
 - Library dist build: `npm run build` inside `src/clear-router` (own package.json).
-- `src/clear-router/README.md` (the npm package README) is a plain overwrite-copy of the root
-  `README.md` — after any README edit, `cp README.md src/clear-router/README.md` before publishing.
-  No section-by-section porting; the files must stay byte-identical.
-- Same for `llms.txt`: `cp public/llms.txt src/clear-router/llms.txt` before publishing, and keep
-  `"llms.txt"` in the publish-branch `src/clear-router/package.json` `files` list — offline agents
-  only see the installed package, and the repo copy describes `master`, not their version.
+- Publishing is from master — there is no publish branch. `src/clear-router/` is the npm package
+  (`package.json` `files` incl. `llms.txt`); release = bump the root and `src/clear-router/package.json`
+  versions together, then `npm publish` inside `src/clear-router/` (`prepublishOnly` rebuilds dist).
+- Package copies must stay byte-identical to their sources — `docs.test.ts` enforces it: after editing
+  root `README.md`/`CHANGELOG.md` or `public/llms.txt`, copy them into `src/clear-router/` in the same
+  commit. No section-by-section porting.
 
 ## Architecture rules (do not break)
 
@@ -95,10 +97,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - E2E: deterministic locators (`data-testid`), `expect.poll` instead of `waitForTimeout`, one behavior per spec.
   If the whole e2e suite fails on the first line with empty DOM, check for a zombie `vite` on :5174 first —
   `reuseExistingServer` silently reuses foreign servers.
-- After every master→publish merge, grep `src/clear-router/__tests__` for `from '../..'` before running
-  tests. Tests on publish import the source via `'../../index'`; a bare `'../..'` resolves through the
-  package `main` into an untracked local `dist/`, so tests can silently run against a stale build
-  (or crash on a clean tree — `resetRouterState.test.tsx` slipped through the 2.9.0 merge this way).
+- Tests and the playground import the source entry explicitly (`'../../index'`, `'../clear-router/index'`) —
+  never the package directory: with `src/clear-router/package.json` present, a bare directory import
+  resolves through its `main` into `dist/`, so tests would silently run against a stale build
+  (or crash on a clean tree).
 - jsdom gaps (mocked in `src/test/setup.ts`): `matchMedia`, `scrollTo`, `requestAnimationFrame`,
   `Element.scrollTo` (does NOT exist — mock per element or on prototype), `IntersectionObserver` (absent).
 

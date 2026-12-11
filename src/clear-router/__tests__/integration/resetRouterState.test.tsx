@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { Router, Link, createRouter, useLoaderState, useRouterContext, useRouteStatus, resetRouterState } from '../..';
+import { Router, Link, createRouter, useLoaderState, useRouterContext, useRouteStatus, resetRouterState } from '../../index';
 
 const UsersView = () => {
 	const { data } = useLoaderState<string>();

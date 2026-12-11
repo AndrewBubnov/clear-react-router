@@ -3,6 +3,15 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.6
+
+### Documentation
+
+- **`llms.txt` is now discoverable from the docs themselves.** One line each in the
+  README's agent section and the skill's API-discovery section points at the shipped
+  doc map, closing the discovery chain (README/skill → `llms.txt` → sections, skill,
+  type contract) instead of relying on agents finding the file by listing the package.
+
 ## 3.0.5
 
 ### Documentation

@@ -15,7 +15,7 @@ import {
 	useNavigate,
 	ElementProps,
 	type LinkProps,
-} from '../..';
+} from '../../index';
 import { createRouter } from '../../creators/createRouter';
 import { resetLinkParamsWarnings } from '../../utils/warnLinkParams';
 

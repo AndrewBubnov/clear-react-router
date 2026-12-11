@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useState } from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { Router, Link, createRouter, useBlocker, resetRouterState } from '../..';
+import { Router, Link, createRouter, useBlocker, resetRouterState } from '../../index';
 
 const TEST_TIMEOUT = 10000;
 

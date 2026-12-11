@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Button, Stack, Text } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlugZapIcon } from '@animateicons/react/lucide';
-import { Link, useInvalidate, useLoaderState, useParams } from '../clear-router';
+import { Link, useInvalidate, useLoaderState, useParams } from '../clear-router/index';
 
 import { EXTERNAL_QUOTE_STALE_TIME, fetchExternalQuote, type ExternalQuote } from './api';
 
