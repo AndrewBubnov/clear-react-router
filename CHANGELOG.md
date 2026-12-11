@@ -3,6 +3,19 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.4
+
+### Documentation
+
+- **Async-updater warning in the search-params skill reference.** The functional updater
+  runs on the chain's turn, not at call time — capture event values (`e.target.value`) into
+  plain variables before calling `setSearchParams`; reading them inside the updater sees
+  later state and can degrade the update into a silent no-op.
+- **`llms.txt` now ships in the npm package.** The doc map travels with the installed
+  version (package root, synced from `public/llms.txt` at publish time) instead of living
+  only in the repository, where it describes the head branch rather than the version an
+  offline agent actually has installed.
+
 ## 3.0.3
 
 ### Fixed

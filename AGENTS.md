@@ -33,6 +33,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - `src/clear-router/README.md` (the npm package README) is a plain overwrite-copy of the root
   `README.md` — after any README edit, `cp README.md src/clear-router/README.md` before publishing.
   No section-by-section porting; the files must stay byte-identical.
+- Same for `llms.txt`: `cp public/llms.txt src/clear-router/llms.txt` before publishing, and keep
+  `"llms.txt"` in the publish-branch `src/clear-router/package.json` `files` list — offline agents
+  only see the installed package, and the repo copy describes `master`, not their version.
 
 ## Architecture rules (do not break)
 

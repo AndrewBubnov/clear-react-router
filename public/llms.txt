@@ -12,11 +12,11 @@ Render `<Router routes={createRouter([...])} />` once and use hooks such as `use
 - [Catch-all / 404](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#catch-all--404): `{ path: '*' }` matches any depth and should be the last route.
 - [Link](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#link): `to` vs `path` + `params`, active matching, `exact`, prefetch strategies, and custom elements via `as`.
 - [useNavigate](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#usenavigate): string, `NavigationLocation`, typed `path` + `params`, or `-1`.
-- [useLoaderState](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useloaderstatet): cached loader data, loader errors, and `beforeLoad` errors; `staleTime`, `gcTime`, `maxCacheSize`, and cache eviction.
+- [useLoaderState](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useloaderstatet): cached loader data, loader errors, and `beforeLoad` errors; `staleTime`, `maxCacheSize`, and cache eviction.
 - [useInvalidate](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useinvalidate): revalidate the current route, concrete paths, dynamic patterns, stale-only, and child routes.
 - [useBlocker](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#useblockercallback): block programmatic navigation and browser Back/Forward.
 - [useSearchParams](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#usesearchparams): read and update query parameters, including functional updates.
-- [Route Actions](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#route-actions): `useSubmitAction` and `useAction`.
+- [Route Actions](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#route-actions): `useSubmitAction`, `useAction`, and `useRouteActionState`.
 - [Deployment](https://github.com/AndrewBubnov/clear-react-router/blob/master/README.md#deployment-static-hosting): History API only; configure an SPA fallback on static hosts.
 
 ## Examples
@@ -32,7 +32,7 @@ Render `<Router routes={createRouter([...])} />` once and use hooks such as `use
 
 ## Agent Skills
 
-- [getting-started skill](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/SKILL.md): SKILL.md for AI coding agents — setup, mental model, the loading pipeline, and per-task references (routes and loaders, search params as URL state, navigation/blocking/invalidation). Ships with the package; the source of truth lives in `src/clear-router/skills/`.
+- [getting-started skill](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/SKILL.md): SKILL.md for AI coding agents — setup, mental model, the loading pipeline, and per-task references (routes and loaders, search params as URL state, navigation/blocking/invalidation, optimistic mutations). Ships with the package; the source of truth lives in `src/clear-router/skills/`.
 
 ## Optional
 
