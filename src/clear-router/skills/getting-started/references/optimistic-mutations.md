@@ -66,6 +66,49 @@ const TaskRow = ({ task }: { task: Task }) => {
    `keepPreviousData: true` on the route the old data stays on screen during that refetch,
    which is usually what you want.
 
+## Variant: one hook for the whole list (keyed override map)
+
+The recipe above extracts a row component so each row owns its hook and override. When
+rows share one page-level hook instead, keep the overrides in a map keyed by entity id
+and drop only that entity's key when the run settles:
+
+```tsx
+const { run } = useRouteActionState('setPriority');
+const [override, setOverride] = useState<Record<number, string>>({});
+const [pendingId, setPendingId] = useState<number | null>(null);
+
+const change = async (invoice: Invoice, next: string) => {
+	setOverride(prev => ({ ...prev, [invoice.id]: next }));
+	setPendingId(invoice.id);
+	try {
+		await run({ id: invoice.id, priority: next });
+	} finally {
+		// Success: run() resolved only after the automatic invalidation landed
+		// the confirmed value, so dropping the key reveals it. Failure: the
+		// loader value was never touched, so dropping the key is the rollback.
+		setOverride(prev => {
+			const { [invoice.id]: _dropped, ...rest } = prev;
+			return rest;
+		});
+		setPendingId(null);
+	}
+};
+// Render: shown = override[invoice.id] ?? invoice.priority,
+// disabled = pendingId === invoice.id
+```
+
+Rules of this variant:
+
+- **Per-key functional updates only.** Never replace the whole map with a snapshot taken
+  at click time — a second row's in-flight override would be lost when the first settles.
+  The "roll back one key, not the map" rule below applies verbatim.
+- **Pending is per hook instance.** A page-level hook's `isPending` covers every row;
+  track the pending id (as above) to disable only the row being mutated — or use the
+  per-row recipe above, where each row's hook instance carries its own pending.
+- **Unmounting mid-flight is safe:** the action still completes server-side and its
+  automatic invalidation refreshes the route cache regardless of the override state,
+  which simply dies with the component.
+
 ## Races and gotchas
 
 - **Two rapid toggles of one row.** Each run sets the override from the *current* value at

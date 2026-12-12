@@ -600,7 +600,7 @@ Gotchas:
 - Never write into `useLoaderState().data` — it is the cache projection; the next render discards it.
 - Optimism is **per screen**: another screen showing the same entity updates via its own refetch (navigate or `invalidate()`). If a mutation must update several live screens at once, that is a client store's job — `externalCache: true` plus an external cache.
 
-If the pattern repeats in your app, extract it **locally** — the router intentionally ships no `useOptimisticValue` hook. The local hook should own the value and the rollback only, while invalidation lists and payload typing stay at the call site — that boundary is what keeps the abstraction from hiding the router's semantics. Full recipe: the skill's [optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/optimistic-mutations.md) reference.
+If the pattern repeats in your app, extract it **locally** — the router intentionally ships no `useOptimisticValue` hook. The local hook should own the value and the rollback only, while invalidation lists and payload typing stay at the call site — that boundary is what keeps the abstraction from hiding the router's semantics. For a list driven by one page-level hook, the skill reference also documents the keyed-override-map variant (per-key functional updates, per-row pending). Full recipe: the skill's [optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/optimistic-mutations.md) reference.
 
 ### Error Boundaries
 
