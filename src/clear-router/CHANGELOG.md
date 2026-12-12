@@ -3,6 +3,17 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.7
+
+### Documentation
+
+- **Optimistic recipe now states its completion signal.** The `useSubmitAction` and
+  `useRouteActionState` docs and step 4 of the optimistic recipe (README + skill
+  reference) now say the returned promise resolves only after the automatic
+  invalidation refetch completes — so dropping the override right after a successful
+  `await run()` is the literal, safe order, with no data comparison needed to guess
+  when the refetch landed.
+
 ## 3.0.6
 
 ### Documentation

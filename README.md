@@ -488,7 +488,7 @@ const CreateUserForm = () => {
 
 `submit(data)` accepts a plain JS object, so it works with any form library that gives you validated values — not just native `<form>` submissions.
 
-Like every action hook, `useSubmitAction` invalidates the route where the action ran (plus its cached children) automatically after a successful submission — list related routes in `invalidate([...])` manually if needed, but never the current route (double refetch).
+Like every action hook, `useSubmitAction` invalidates the route where the action ran (plus its cached children) automatically after a successful submission — list related routes in `invalidate([...])` manually if needed, but never the current route (double refetch). Its returned promise resolves only after that invalidation completes.
 
 ### Typed payloads
 
@@ -552,7 +552,7 @@ const { run, isPending, data, error } = useRouteActionState('refresh', {
 </button>;
 ```
 
-`run(data)` runs the action (and its automatic invalidation) and resolves to `{ data, error }`; `isPending`, `data` and `error` mirror the last run. `Payload` is typed by the hook's type argument (`useRouteActionState<Payload>('action')`), same as `useSubmitAction`. `useRouteActionState` keeps its state per component instance — two components calling the same action track their own runs; it has no global pending store. Use `useAction` when you only need a callable, `useRouteActionState` when the button should know it's working, `useSubmitAction` for native `<form>` flows.
+`run(data)` runs the action and resolves — only after its automatic invalidation completes — to `{ data, error }`; `isPending`, `data` and `error` mirror the last run. `Payload` is typed by the hook's type argument (`useRouteActionState<Payload>('action')`), same as `useSubmitAction`. `useRouteActionState` keeps its state per component instance — two components calling the same action track their own runs; it has no global pending store. Use `useAction` when you only need a callable, `useRouteActionState` when the button should know it's working, `useSubmitAction` for native `<form>` flows.
 
 ### Optimistic updates
 
@@ -592,7 +592,7 @@ Four steps, worth keeping explicit because each one encodes a rule:
 1. Apply the change to local state immediately — the loader data stays untouched.
 2. Run the action. It invalidates **the route it ran on automatically** — never add the current route to a manual `invalidate([...])`: the second refetch can swallow a one-shot server failure and make the rollback look broken. Manual lists are for **related** routes only.
 3. On error, roll back by clearing the override and surface the error (a silent rollback reads as flaky UI).
-4. Drop the override after the refetch lands, not before — otherwise the loader's stale data flashes between action success and refetch completion (`keepPreviousData: true` on the route holds the old data during that refetch).
+4. Drop the override after the refetch lands (`await run()` resolves only once it has), not before — otherwise the loader's stale data flashes between action success and refetch completion (`keepPreviousData: true` on the route holds the old data during that refetch).
 
 Gotchas:
 

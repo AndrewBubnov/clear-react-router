@@ -1,6 +1,6 @@
 {
   "name": "clear-react-router",
-  "version": "3.0.6",
+  "version": "3.0.7",
   "description": "A lightweight routing library for React applications",
   "author": "Andrew Bubnov",
   "bin": {

@@ -61,7 +61,7 @@ const TaskRow = ({ task }: { task: Task }) => {
 3. **Roll back before you give up.** Clear the override in the `onError` branch; the user
    sees the checkbox snap back. Surface `error` (toast/banner) — silent rollbacks read as
    flaky UI.
-4. **Drop the override after the refetch lands**, not before — otherwise the loader's
+4. **Drop the override after the refetch lands** (`await run()` resolves only once it has), not before — otherwise the loader's
    stale data may flash between action success and refetch completion. With
    `keepPreviousData: true` on the route the old data stays on screen during that refetch,
    which is usually what you want.
