@@ -12,6 +12,10 @@ history lives in the git log and the GitHub release notes.
   by entity, per-key functional updates only, per-row pending tracked alongside,
   safe unmount mid-flight), adapted from the same pattern documented in Clear Safe
   Router; the README points at it in one line.
+- **Concurrent `invalidate()` coalescing documented.** Overlapping calls for the same
+  path share one loader flight instead of refetching in parallel (a call issued after
+  the flight settles refetches as usual) — now stated in the README's invalidation
+  semantics and the skill's navigation reference.
 
 ## 3.0.7
 

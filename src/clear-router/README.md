@@ -759,6 +759,7 @@ Semantics:
 - **Status transitions:** when the revalidated path matches the currently active `pathname + search`, a successful revalidation resets status to `active`, a failed one sets `error` — recovering from an error page is just `await invalidate()`. Revalidating any other route or search variant never touches the current page status.
 - **Returns** an array of `{ path: string; data: unknown; error: unknown }` — one per revalidated route (`data` is the loader result, `error` the loader error if any).
 - Cached data is cleared before the new loader starts.
+- Overlapping `invalidate()` calls for the same path share one loader flight instead of refetching in parallel — a call issued after that flight settles refetches as usual.
 - When used as an event handler, wrap the call in an arrow function (`onClick={() => invalidate()}`) — passing `invalidate` directly is not supported because React passes a `MouseEvent` object to event handlers.
 
 #### Why there is no `setQueryData`

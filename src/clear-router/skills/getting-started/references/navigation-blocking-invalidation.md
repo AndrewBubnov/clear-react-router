@@ -72,7 +72,9 @@ await invalidate(breadcrumbs.map(c => c.path), { force: false });
 ```
 
 Invalidation deletes the cache entry and re-runs the loader; only the result matching
-the currently active `pathname + search` updates the on-screen loader state. Use for
+the currently active `pathname + search` updates the on-screen loader state. Overlapping
+`invalidate()` calls for the same path share one loader flight instead of refetching in
+parallel (a call issued after that flight settles refetches as usual). Use for
 post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,
 `useRouteActionState`) invalidates the route it ran on (plus its cached children) automatically — never add that route
 to a manual `invalidate([...])` (double refetch; it can swallow a one-shot failure and
