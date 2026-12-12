@@ -3,6 +3,16 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.8
+
+### Documentation
+
+- **Keyed override-map variant of the optimistic recipe.** The skill's optimistic
+  reference now documents the one-hook-for-the-whole-list shape (override map keyed
+  by entity, per-key functional updates only, per-row pending tracked alongside,
+  safe unmount mid-flight), adapted from the same pattern documented in Clear Safe
+  Router; the README points at it in one line.
+
 ## 3.0.7
 
 ### Documentation
@@ -13,11 +23,6 @@ history lives in the git log and the GitHub release notes.
   invalidation refetch completes — so dropping the override right after a successful
   `await run()` is the literal, safe order, with no data comparison needed to guess
   when the refetch landed.
-- **Keyed override-map variant of the optimistic recipe.** The skill's optimistic
-  reference now documents the one-hook-for-the-whole-list shape (override map keyed
-  by entity, per-key functional updates only, per-row pending tracked alongside,
-  safe unmount mid-flight), adapted from the same pattern documented in Clear Safe
-  Router; the README points at it in one line.
 
 ## 3.0.6
 
