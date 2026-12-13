@@ -25,7 +25,13 @@ setSearchParams(prev => { prev.set('page', '2'); return prev; }); // functional 
 - **Same-tick updates compose.** Several `setSearchParams` calls in one tick chain: each builds
   on the previous call's committed search, the last user intent wins, and no intermediate URL
   freezes. Every call is still its own navigation — pair rapid filters with
-  `keepPreviousData: true`.
+  `keepPreviousData: true`. Settling is sequential: N queued writes take ≈N×loader latency to
+  land, and intermediate commits are not final — tests assert the final URL only after
+  quiescence (loader calls drained, or a timeout ≥ N×latency), never at the first matching
+  intermediate state.
+- **Teardown cancels the queue.** Unmounting the component or `resetRouterState()` drops chain
+  runs that have not committed yet. In tests, drain the chain first (wait for quiescence),
+  then reset/cleanup — resetting mid-burst silently discards the remaining writes.
 - **The functional updater runs async.** It executes on the chain's turn — after the previous
   navigation commits — not at call time. Capture event values (`e.target.value`) into plain
   variables *before* calling `setSearchParams`; reading them inside the updater sees later

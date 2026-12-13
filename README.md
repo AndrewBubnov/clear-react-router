@@ -269,7 +269,7 @@ A leading `/` is tolerated (`settings` and `/settings` produce the same pattern)
 
 ### Catch-all / 404
 
-Add one route with `path: '*'` as the **last** entry — it matches any depth, so unknown URLs render your 404 UI. A top-level `*` is the catch-all for all unknown URLs (`/:notFound` matches exactly one segment instead). A `*` as the last segment of a longer pattern scopes the catch-all to a subtree — `/playground/*` covers `/playground` and everything under it, never outside that section. A specific route always wins over a catch-all at the same level, whether top-level or nested.
+Add one route with `path: '*'` as the **last** entry — it matches any depth, so unknown URLs render your 404 UI. A top-level `*` is the catch-all for all unknown URLs (`/:notFound` matches exactly one segment instead). A `*` as the last segment of a longer pattern scopes the catch-all to a subtree — `/playground/*` covers `/playground` and everything under it, never outside that section. A specific route always wins over a catch-all at the same level, whether top-level or nested. A top-level `'*'` renders without any layout — to keep the 404 inside your shell, nest it as a child of the root layout route (`{ path: '/', layout: Shell, children: [{ path: '*', element: <NotFound /> }] }`), declared last among its siblings.
 
 ### Layouts
 
@@ -825,7 +825,7 @@ await invalidate(
 
 ### `resetRouterState()`
 
-Returns the singleton router to its pristine state: loader cache and in-flight promises cleared, context emptied, blocker disarmed, scroll positions dropped, route back to `idle` — and in-flight work cancelled (polling stops; loader flights and the pending navigation are aborted, so nothing started before the reset can commit into or refill the cleared state). The URL is untouched — set up `window.history` yourself after the call.
+Returns the singleton router to its pristine state: loader cache and in-flight promises cleared, context emptied, blocker disarmed, scroll positions dropped, route back to `idle` — and in-flight work cancelled (polling stops; loader flights and the pending navigation are aborted, queued `setSearchParams` runs are dropped, so nothing started before the reset can commit into or refill the cleared state). The URL is untouched — set up `window.history` yourself after the call.
 
 ```tsx
 import { resetRouterState } from 'clear-react-router';
@@ -961,7 +961,7 @@ Key features:
 - **Array support** — `getSearchParams` returns `string[]` when multiple values exist for the same key.
 - **Functional updates** — update parameters based on previous values without losing other params.
 - **Stable reference** — `setSearchParams` is safe to use in `useEffect` dependency arrays.
-- **Same-tick updates compose** — multiple calls in one tick (a rapid filter change, a select + a text field) do not race as parallel navigations: each builds on the previous call's committed search, so the last user intent wins and intermediate values never freeze the URL. Each call is still its own navigation — batching into a single request is not part of the model; pair rapid filters with `keepPreviousData: true`. The guarantee covers updates composed through the chain (functional updaters receive the latest committed params) — a value precomputed from a render snapshot is an absolute write and overwrites, by design.
+- **Same-tick updates compose** — multiple calls in one tick (a rapid filter change, a select + a text field) do not race as parallel navigations: each builds on the previous call's committed search, so the last user intent wins and intermediate values never freeze the URL. Each call is still its own navigation — batching into a single request is not part of the model; pair rapid filters with `keepPreviousData: true`. The guarantee covers updates composed through the chain (functional updaters receive the latest committed params) — a value precomputed from a render snapshot is an absolute write and overwrites, by design. Settling is sequential — N queued writes take ≈N×loader latency to land, and intermediate commits are not final: tests should wait for quiescence (fixed wait ≥ N×latency, or loader calls drained) before asserting the final URL.
 
 > **Note:** To revalidate the current parameters without adding a history entry, use `useInvalidate()` (`await invalidate()` reruns the loader, keeps the history entry). Table-filter patterns, per-combination caching and common mistakes: the skill's [search params reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/search-params-state.md).
 
