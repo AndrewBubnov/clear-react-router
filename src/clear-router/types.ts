@@ -253,6 +253,7 @@ export type InvalidateOptions = {
 	withChildren?: boolean;
 	/** Applies to explicitly requested concrete paths only; uncached children and '*' are never fetched. */
 	force?: boolean;
+	/** Revalidate only already-stale entries; fresh entries are left untouched — this does not mark them stale. */
 	staleOnly?: boolean;
 };
 export type RevalidateCache = (args: RevalidateCacheArgs) => LoadingPromise;

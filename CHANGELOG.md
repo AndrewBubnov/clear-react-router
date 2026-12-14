@@ -3,6 +3,15 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.11
+
+### Documentation
+
+- **`staleOnly` wording corrected in the skill reference.** The navigation reference
+  described `staleOnly: true` as "mark stale, refetch lazily" — it actually revalidates
+  only already-stale entries and leaves fresh ones untouched (it marks nothing stale);
+  the comment and the `InvalidateOptions` JSDoc shipped in `.d.ts` now say so.
+
 ## 3.0.10
 
 ### Documentation
