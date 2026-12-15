@@ -3,6 +3,17 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.0.12
+
+### Documentation
+
+- **Clarifications from the latest multi-router comparison.** Fixed the duplicated
+  `ReactElement` in the `errorElement` option type; stated that section chrome must
+  live in `layout:` to survive a leaf error (an `errorElement` replaces only the
+  element); clarified that sequential `invalidate()` calls are separate loader
+  passes, not idempotent no-ops; and spelled out that the functional
+  `setSearchParams` updater is the read-modify-write path.
+
 ## 3.0.11
 
 ### Documentation

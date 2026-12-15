@@ -197,7 +197,7 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 | `retry`                     | `number \| { count: number; delay: number }`                                                                                                  | Overrides the global cache revalidation retry policy for this route                                                                                                                                                                                                 |
 | `optimistic`                | `boolean \| undefined`                                                                                                                        | Instant navigation using stale cached data while fresh data loads in the background                                                                                                                                                                               |
 | `keepPreviousData`          | `boolean \| undefined`                                                                                                                        | During `pending`, keep previous loader data on screen instead of `loaderFallback` (same-element navigations: filters/sort/pagination). Failure replaces it with `errorElement`; `optimistic` takes precedence |
-| `errorElement` | `({ error }: { error: Error }) => ReactElement \| ReactElement \| LazyComponent` | Error fallback (loader or beforeLoad error, passed as `{ error }` prop — `errorElement: ({ error }) => <div>{error.message}</div>` typechecks without annotation). Overrides `defaultErrorElement` |
+| `errorElement` | `ReactElement \| (({ error }: { error: Error }) => ReactElement) \| LazyComponent` | Error fallback (loader or beforeLoad error, passed as `{ error }` prop — `errorElement: ({ error }) => <div>{error.message}</div>` typechecks without annotation). Overrides `defaultErrorElement` |
 | `staleTime`                 | `number \| undefined`                                                                                                                         | Ms before cached loader data is stale. Overrides `defaultStaleTime`; neither set = stale immediately. `Infinity` = never stale by time                                                                                                                            |
 | `externalCache`             | `boolean \| undefined`                                                                                                                        | Freshness owned by the loader's source (e.g. TanStack Query): router cache stores values but never claims freshness — every navigation re-runs the loader. Inherited by children; a child can opt out with `false`                                                    |
 | `gcTime`                    | `number \| undefined`                                                                                                                         | Ms an unused cache entry is kept after you navigate away before garbage collection                                                                                                                                                                                  |
@@ -616,6 +616,8 @@ const App = () => <Router routes={routes} errorBoundary={ErrorBoundary} />;
 
 **Note:** The `errorBoundary` prop only catches render-time errors in route components. It does not catch errors in `loader` or `beforeLoad` — those are handled by the router's `errorElement` mechanism.
 
+Note also that `errorElement` replaces only the route's element (rendered inside its layouts) — section chrome that must survive a leaf error belongs in a `layout:`, not inside the section's `element`, or the child's error replaces the whole section including its chrome.
+
 ## Hooks
 
 ### `useNavigate()`
@@ -759,7 +761,7 @@ Semantics:
 - **Status transitions:** when the revalidated path matches the currently active `pathname + search`, a successful revalidation resets status to `active`, a failed one sets `error` — recovering from an error page is just `await invalidate()`. Revalidating any other route or search variant never touches the current page status.
 - **Returns** an array of `{ path: string; data: unknown; error: unknown }` — one per revalidated route (`data` is the loader result, `error` the loader error if any).
 - Cached data is cleared before the new loader starts.
-- Overlapping `invalidate()` calls for the same path share one loader flight instead of refetching in parallel — a call issued after that flight settles refetches as usual.
+- Overlapping `invalidate()` calls for the same path share one loader flight instead of refetching in parallel — a call issued after that flight settles refetches as usual: sequential calls are separate loader passes, not an idempotent no-op.
 - When used as an event handler, wrap the call in an arrow function (`onClick={() => invalidate()}`) — passing `invalidate` directly is not supported because React passes a `MouseEvent` object to event handlers.
 
 #### Why there is no `setQueryData`
@@ -959,7 +961,7 @@ function ProductFilter() {
 Key features:
 
 - **Array support** — `getSearchParams` returns `string[]` when multiple values exist for the same key.
-- **Functional updates** — update parameters based on previous values without losing other params.
+- **Functional updates** — update parameters based on previous values without losing other params; this is the read-modify-write path (the updater receives the latest committed `URLSearchParams`) — there is no patch-object form.
 - **Stable reference** — `setSearchParams` is safe to use in `useEffect` dependency arrays.
 - **Same-tick updates compose** — multiple calls in one tick (a rapid filter change, a select + a text field) do not race as parallel navigations: each builds on the previous call's committed search, so the last user intent wins and intermediate values never freeze the URL. Each call is still its own navigation — batching into a single request is not part of the model; pair rapid filters with `keepPreviousData: true`. The guarantee covers updates composed through the chain (functional updaters receive the latest committed params) — a value precomputed from a render snapshot is an absolute write and overwrites, by design. Settling is sequential — N queued writes take ≈N×loader latency to land, and intermediate commits are not final: tests should wait for quiescence (fixed wait ≥ N×latency, or loader calls drained) before asserting the final URL.
 
