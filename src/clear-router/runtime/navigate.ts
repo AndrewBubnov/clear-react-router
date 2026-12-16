@@ -329,7 +329,8 @@ export const createNavigate = (
 		});
 		if (seq !== navigationSeq) return;
 		clearCurrentGcTimeout(nextItem, nextLocation);
-		void afterLoad(nextItem, nextLocation, params);
+		if (!loaderStateValue.loaderError && !loaderStateValue.beforeLoadError)
+			void afterLoad(nextItem, nextLocation, params);
 	};
 
 	// Reset path: supersede any in-flight navigation (the seq guards drop its

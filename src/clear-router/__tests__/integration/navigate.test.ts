@@ -528,6 +528,52 @@ describe('navigate', () => {
 		expect(defaultAfterLoad).toHaveBeenCalled();
 	});
 
+	it('skips afterLoad when the loader fails', async () => {
+		const loadError = new Error('load failed');
+		const afterLoad = vi.fn();
+		const defaultAfterLoad = vi.fn();
+		const loader = vi.fn().mockRejectedValue(loadError);
+		const routeItem = createMockRouteItem({ loader, afterLoad });
+		routerConfig.configure({ routes: [routeItem], defaultAfterLoad });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/test' });
+
+		expect(state.routeDataState.getState().status).toBe('error');
+		expect(afterLoad).not.toHaveBeenCalled();
+		expect(defaultAfterLoad).not.toHaveBeenCalled();
+	});
+
+	it('skips afterLoad when beforeLoad fails', async () => {
+		const guardError = new Error('guard failed');
+		const afterLoad = vi.fn();
+		const defaultAfterLoad = vi.fn();
+		const beforeLoad = vi.fn().mockRejectedValue(guardError);
+		const routeItem = createMockRouteItem({ beforeLoad, afterLoad });
+		routerConfig.configure({ routes: [routeItem], defaultAfterLoad });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/test' });
+
+		expect(state.routeDataState.getState().status).toBe('error');
+		expect(afterLoad).not.toHaveBeenCalled();
+		expect(defaultAfterLoad).not.toHaveBeenCalled();
+	});
+
 	it('redirect in beforeLoad triggers new navigation', async () => {
 		const targetLoader = vi.fn().mockResolvedValue('redirect target data');
 		const targetRoute = createMockRouteItem({
