@@ -96,6 +96,29 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().status).toBe('active');
 	});
 
+	it('derives prevLocation from the committed location when omitted', async () => {
+		const routeA = createMockRouteItem({ path: '/a', pattern: '/a' });
+		const routeB = createMockRouteItem({ path: '/b', pattern: '/b' });
+		routerConfig.configure({ routes: [routeA, routeB] });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+		state.routeDataState.setState({ ...state.routeDataState.getState(), location: {} as Location });
+
+		await navigate({ pathname: '/a', search: '?tab=1' });
+		expect(state.routeDataState.getState().location.prevLocation).toBeUndefined();
+
+		await navigate({ pathname: '/b' });
+		expect(state.routeDataState.getState().location.prevLocation).toEqual({
+			pathname: '/a',
+			search: '?tab=1',
+		});
+	});
+
 	it('commits the retry attempt result when the first loader attempt fails', async () => {
 		const loader = vi.fn((args: { attempt: number }) =>
 			args.attempt === 1 ? Promise.reject(new Error('flaky')) : Promise.resolve('retry data')

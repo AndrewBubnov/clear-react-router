@@ -69,7 +69,12 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 				// duplicate history entry. The previous chained call has committed by
 				// now, so the live store location is the right comparison basis.
 				if (targetSearch === (live.search ?? '')) return;
-				await navigate({ ...live, search: targetSearch });
+				await navigate({
+					pathname: live.pathname,
+					search: targetSearch,
+					state: live.state,
+					prevLocation: { pathname: live.pathname, search: live.search },
+				});
 			};
 			// A throwing updater must not poison the chain: on a rejected
 			// chainRef every later call would skip its runner and silently stop

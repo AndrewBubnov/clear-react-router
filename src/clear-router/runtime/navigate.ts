@@ -270,8 +270,18 @@ export const createNavigate = (
 
 	const navigate = async (rawLocation: Location & { replace?: boolean }) => {
 		// `replace` is a navigation option, not part of the stored location.
-		const { replace: replaceEntry, ...locationFields } = rawLocation;
-		const nextLocation = { ...locationFields, search: rawLocation.search ?? '' };
+		const { replace: replaceEntry, prevLocation: rawPrevLocation, ...locationFields } = rawLocation;
+		const currentLocation = routeDataState.getState().location;
+		const prevLocation =
+			rawPrevLocation ??
+			(currentLocation.pathname !== undefined
+				? { pathname: currentLocation.pathname, search: currentLocation.search }
+				: undefined);
+		const nextLocation: Location = {
+			...locationFields,
+			search: rawLocation.search ?? '',
+			...(prevLocation !== undefined && { prevLocation }),
+		};
 		if (checkBlocked(nextLocation)) return;
 		stopPolling();
 		navigationSeq = navigationSeq + 1;
