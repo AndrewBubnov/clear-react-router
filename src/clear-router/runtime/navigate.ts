@@ -83,8 +83,7 @@ export const createNavigate = (
 		return error;
 	};
 
-	const createGcTimeout = () => {
-		const { routeItem, location } = routeDataState.getState();
+	const createGcTimeout = (routeItem: RouteItem | undefined, location: Location) => {
 		if (!routeItem?.gcTime) return;
 		const path = toCacheKey(`${location.pathname}${location.search}`);
 		const currentLoaderEntry = loaderMap.get(path);
@@ -158,7 +157,6 @@ export const createNavigate = (
 		shouldCommit: () => boolean
 	) => {
 		updateScrollMap(routeDataState, scrollMapState);
-		createGcTimeout();
 		if (hasError) return;
 		const path = getPath(location);
 		if (isOptimisticHit(routeItem, path)) return commitOptimisticState(routeItem, location, path, shouldCommit);
@@ -305,6 +303,7 @@ export const createNavigate = (
 		const { nextItem, params } = routeResolve(nextLocation);
 		const beforeLoadError = await beforeLoad(nextItem, nextLocation);
 		if (seq !== navigationSeq) return;
+		const previousRouteData = routeDataState.getState();
 		let finalCommitScheduled = false;
 		const shouldCommitPending = () => seq === navigationSeq && !finalCommitScheduled;
 		prepareNavigation(nextItem, nextLocation, !!beforeLoadError, shouldCommitPending);
@@ -328,6 +327,10 @@ export const createNavigate = (
 			});
 		});
 		if (seq !== navigationSeq) return;
+		// Arm the outgoing route's GC only after the commit actually happened: a
+		// superseded/cancelled navigation never leaves its still-displayed route
+		// collecting in the cache.
+		createGcTimeout(previousRouteData.routeItem, previousRouteData.location);
 		clearCurrentGcTimeout(nextItem, nextLocation);
 		if (!loaderStateValue.loaderError && !loaderStateValue.beforeLoadError)
 			void afterLoad(nextItem, nextLocation, params);

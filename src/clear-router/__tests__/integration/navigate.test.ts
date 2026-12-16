@@ -629,6 +629,73 @@ describe('navigate', () => {
 		expect(state.loaderMap.has('/gc')).toBe(false);
 	});
 
+	it('arms the previous route GC only after the navigation commits', async () => {
+		let resolveSlow!: (value: string) => void;
+		const slowLoader = vi.fn(
+			() =>
+				new Promise<string>(resolve => {
+					resolveSlow = resolve;
+				})
+		);
+		const gcRoute = createMockRouteItem({ path: '/gc', pattern: '/gc', loader: vi.fn(), gcTime: 5000 });
+		const slowRoute = createMockRouteItem({ path: '/slow', pattern: '/slow', loader: slowLoader });
+		routerConfig.configure({ routes: [gcRoute, slowRoute] });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/gc' });
+		expect(state.loaderMap.get('/gc')?.gcTimeout).toBeUndefined();
+
+		const pending = navigate({ pathname: '/slow' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(slowLoader).toHaveBeenCalledTimes(1);
+		// Still displayed while the target loader is in flight: its cache entry
+		// must not be collecting yet.
+		expect(state.loaderMap.get('/gc')?.gcTimeout).toBeUndefined();
+
+		resolveSlow('slow data');
+		await pending;
+
+		expect(state.loaderMap.get('/gc')?.gcTimeout).toBeDefined();
+	});
+
+	it('does not arm GC when a navigation is cancelled before committing', async () => {
+		let resolveSlow!: (value: string) => void;
+		const slowLoader = vi.fn(
+			() =>
+				new Promise<string>(resolve => {
+					resolveSlow = resolve;
+				})
+		);
+		const gcRoute = createMockRouteItem({ path: '/gc', pattern: '/gc', loader: vi.fn(), gcTime: 5000 });
+		const slowRoute = createMockRouteItem({ path: '/slow', pattern: '/slow', loader: slowLoader });
+		routerConfig.configure({ routes: [gcRoute, slowRoute] });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/gc' });
+		const pending = navigate({ pathname: '/slow' });
+		await vi.advanceTimersByTimeAsync(0);
+		navigate.cancelInFlight();
+		resolveSlow('late data');
+		await pending;
+
+		expect(state.loaderMap.get('/gc')?.gcTimeout).toBeUndefined();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
 	it('a stale GC timer does not delete a re-created entry', async () => {
 		const loaderA = vi.fn().mockResolvedValue('a');
 		const loaderB = vi.fn().mockResolvedValue('b');
