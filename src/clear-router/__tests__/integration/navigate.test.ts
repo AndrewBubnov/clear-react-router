@@ -786,6 +786,86 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().loaderState.data).toBe('fresh');
 	}, 10000);
 
+	it('waits for the animated commit before resolving and running afterLoad', async () => {
+		const transitionCallbacks: (() => void)[] = [];
+		setStartViewTransition((cb: () => void) => {
+			transitionCallbacks.push(cb);
+			return { ready: Promise.resolve(), finished: Promise.resolve() } as unknown as ViewTransition;
+		});
+		const afterLoad = vi.fn();
+		const loader = vi.fn().mockResolvedValue('animated data');
+		const routeItem = createMockRouteItem({ loader, afterLoad });
+		routerConfig.configure({ routes: [routeItem], isAnimated: true });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		let resolved = false;
+		const navigation = navigate({ pathname: '/test' }).then(() => {
+			resolved = true;
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(transitionCallbacks.length).toBeGreaterThan(0);
+		expect(resolved).toBe(false);
+		expect(afterLoad).not.toHaveBeenCalled();
+		expect(state.routeDataState.getState().location.pathname).toBe('/');
+
+		transitionCallbacks.at(-1)?.();
+		await navigation;
+		expect(resolved).toBe(true);
+		expect(state.routeDataState.getState().location.pathname).toBe('/test');
+		expect(afterLoad).toHaveBeenCalledOnce();
+	});
+
+	it('ignores a superseded animated commit when transitions flush out of order', async () => {
+		const transitionCallbacks: (() => void)[] = [];
+		setStartViewTransition((cb: () => void) => {
+			transitionCallbacks.push(cb);
+			return { ready: Promise.resolve(), finished: Promise.resolve() } as unknown as ViewTransition;
+		});
+		const afterA = vi.fn();
+		const afterB = vi.fn();
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/a', pattern: '/a', afterLoad: afterA }),
+				createMockRouteItem({ path: '/b', pattern: '/b', afterLoad: afterB }),
+			],
+			isAnimated: true,
+		});
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		const first = navigate({ pathname: '/a' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(transitionCallbacks).toHaveLength(1);
+		const second = navigate({ pathname: '/b' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(transitionCallbacks).toHaveLength(2);
+
+		transitionCallbacks[1]();
+		await second;
+		expect(state.routeDataState.getState().location.pathname).toBe('/b');
+		expect(afterB).toHaveBeenCalledOnce();
+
+		transitionCallbacks[0]();
+		await first;
+		expect(state.routeDataState.getState().location.pathname).toBe('/b');
+		expect(afterA).not.toHaveBeenCalled();
+		expect(afterB).toHaveBeenCalledOnce();
+	});
+
 	it('pairs optimistic route and loader commits inside a single view transition', async () => {
 		// Regression: commitOptimisticState used to set loaderState synchronously while the route
 		// change went through a deferred view transition. With animation enabled the new loader
@@ -830,10 +910,14 @@ describe('navigate', () => {
 			createPublishRefresh(state.routeDataState)
 		);
 
-		await navigate({ pathname: '/fast' });
+		const fast = navigate({ pathname: '/fast' });
+		await vi.advanceTimersByTimeAsync(0);
 		flushTransition();
-		await navigate({ pathname: '/slow' });
+		await fast;
+		const slow = navigate({ pathname: '/slow' });
+		await vi.advanceTimersByTimeAsync(0);
 		flushTransition();
+		await slow;
 		expect(state.routeDataState.getState().location.pathname).toBe('/slow');
 		expect(state.routeDataState.getState().loaderState.data).toBe('slow payload');
 
@@ -849,8 +933,9 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().loaderState.data).toEqual({ value: 1 });
 
 		resolveRevalidation({ value: 2 });
-		await revisit;
+		await vi.advanceTimersByTimeAsync(0);
 		flushTransition();
+		await revisit;
 		expect(state.routeDataState.getState().status).toBe('active');
 		expect(state.routeDataState.getState().loaderState.data).toEqual({ value: 2 });
 	});

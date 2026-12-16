@@ -103,9 +103,15 @@ export const createNavigate = (
 		syncCacheSnapshot();
 	};
 
-	const commitOptimisticState = (routeItem: RouteItem | undefined, location: Location, path: string) => {
+	const commitOptimisticState = (
+		routeItem: RouteItem | undefined,
+		location: Location,
+		path: string,
+		shouldCommit: () => boolean
+	) => {
 		const currentLoaderState = loaderMap.get(path)?.state;
-		commitNavigation(() => {
+		void commitNavigation(() => {
+			if (!shouldCommit()) return;
 			routeDataState.setState(prevState => ({
 				...prevState,
 				routeItem,
@@ -117,8 +123,13 @@ export const createNavigate = (
 		});
 	};
 
-	const commitPendingState = (routeItem: RouteItem | undefined, location: Location) =>
-		commitNavigation(() =>
+	const commitPendingState = (
+		routeItem: RouteItem | undefined,
+		location: Location,
+		shouldCommit: () => boolean
+	) =>
+		void commitNavigation(() => {
+			if (!shouldCommit()) return;
 			routeDataState.setState(prevState => ({
 				...prevState,
 				routeItem,
@@ -131,8 +142,8 @@ export const createNavigate = (
 					prevState.routeItem === routeItem &&
 					prevState.loaderState.data !== undefined &&
 					prevState.status !== 'error',
-			}))
-		);
+			}));
+		});
 
 	const isOptimisticHit = (routeItem: RouteItem | undefined, path: string) =>
 		!!routeItem?.optimistic && loaderMap.has(path);
@@ -140,13 +151,18 @@ export const createNavigate = (
 	const needsLoading = (routeItem: RouteItem | undefined, path: string) =>
 		!!routeItem?.loader && !isCacheItemFresh(path);
 
-	const prepareNavigation = (routeItem: RouteItem | undefined, location: Location, hasError: boolean) => {
+	const prepareNavigation = (
+		routeItem: RouteItem | undefined,
+		location: Location,
+		hasError: boolean,
+		shouldCommit: () => boolean
+	) => {
 		updateScrollMap(routeDataState, scrollMapState);
 		createGcTimeout();
 		if (hasError) return;
 		const path = getPath(location);
-		if (isOptimisticHit(routeItem, path)) return commitOptimisticState(routeItem, location, path);
-		if (needsLoading(routeItem, path)) return commitPendingState(routeItem, location);
+		if (isOptimisticHit(routeItem, path)) return commitOptimisticState(routeItem, location, path, shouldCommit);
+		if (needsLoading(routeItem, path)) return commitPendingState(routeItem, location, shouldCommit);
 	};
 
 	const polling = (routeItem: RouteItem | undefined, nextLocation: Location) => {
@@ -289,24 +305,29 @@ export const createNavigate = (
 		const { nextItem, params } = routeResolve(nextLocation);
 		const beforeLoadError = await beforeLoad(nextItem, nextLocation);
 		if (seq !== navigationSeq) return;
-		prepareNavigation(nextItem, nextLocation, !!beforeLoadError);
+		let finalCommitScheduled = false;
+		const shouldCommitPending = () => seq === navigationSeq && !finalCommitScheduled;
+		prepareNavigation(nextItem, nextLocation, !!beforeLoadError, shouldCommitPending);
 		const result = beforeLoadError
 			? { data: null, error: null, beforeLoadError }
 			: await loader(nextItem, nextLocation, seq);
 		if (seq !== navigationSeq || result === null) return;
+		finalCommitScheduled = true;
 		const loaderStateValue: LoaderState = {
 			data: result?.data,
 			loaderError: (result?.error as Error | null) ?? null,
 			beforeLoadError,
 		};
-		commitNavigation(() =>
+		await commitNavigation(() => {
+			if (seq !== navigationSeq) return;
 			commitState({
 				location: nextLocation,
 				routeItem: nextItem,
 				loaderStateValue,
 				replace: replaceEntry === true,
-			})
-		);
+			});
+		});
+		if (seq !== navigationSeq) return;
 		clearCurrentGcTimeout(nextItem, nextLocation);
 		void afterLoad(nextItem, nextLocation, params);
 	};
