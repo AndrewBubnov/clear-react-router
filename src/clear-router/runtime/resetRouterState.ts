@@ -10,6 +10,9 @@ import { resetMissedInvalidationWarnings } from './invalidate';
 // history setup.
 export const createResetRouterState =
 	(state: RouterState, syncCacheSnapshot: () => void, cancelWork: () => void) => () => {
+	for (const { gcTimeout } of state.loaderMap.values()) {
+		if (gcTimeout) window.clearTimeout(gcTimeout);
+	}
 	state.loaderMap.clear();
 	state.loadingPromises.clear();
 	state.routeDataState.setState({

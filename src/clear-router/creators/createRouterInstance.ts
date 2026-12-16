@@ -102,7 +102,14 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	};
 
 	return {
-		runtime: { navigate, invalidate, prefetch, syncCacheSnapshot, resetRouterState },
+		runtime: {
+			navigate,
+			cancelInFlight: navigate.cancelInFlight,
+			invalidate,
+			prefetch,
+			syncCacheSnapshot,
+			resetRouterState,
+		},
 		hooks: {
 			useBlockerState: () => useGlobalState<BlockerState>(routerState.blockerState, synchronizer),
 			useScrollMap: () => useGlobalState<ScrollMap>(routerState.scrollMapState, synchronizer),

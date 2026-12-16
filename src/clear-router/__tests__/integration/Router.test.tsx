@@ -813,6 +813,27 @@ describe('polling renders', () => {
 		},
 		TEST_TIMEOUT
 	);
+
+	it('stops polling when the router unmounts', async () => {
+		const loader = vi.fn().mockResolvedValue('live data');
+		const routes = createRouter([
+			{
+				path: '/',
+				element: <div>Live</div>,
+				loader,
+				pollingInterval: 20,
+			},
+		]);
+		const { unmount } = render(<Router routes={routes} />);
+
+		await waitFor(() => expect(loader.mock.calls.length).toBeGreaterThanOrEqual(2));
+		unmount();
+		const callsAtUnmount = loader.mock.calls.length;
+
+		await new Promise(resolve => setTimeout(resolve, 100));
+
+		expect(loader.mock.calls.length).toBe(callsAtUnmount);
+	});
 });
 
 describe('layout rendering', () => {

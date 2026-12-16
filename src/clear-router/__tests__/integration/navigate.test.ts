@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
 import { createNavigate } from '../../runtime/navigate';
 import { createPublishRefresh } from '../../runtime/publish';
+import { createResetRouterState } from '../../runtime/resetRouterState';
 import { createRouterInstance } from '../../creators/createRouterInstance';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
@@ -658,6 +659,31 @@ describe('navigate', () => {
 		vi.advanceTimersByTime(5000);
 		// The old timer must not delete the fresh entry stored under the same path.
 		expect(state.loaderMap.has('/a')).toBe(true);
+	});
+
+	it('clears pending gc timeouts on reset', async () => {
+		const loader = vi.fn().mockResolvedValue('data');
+		const gcRoute = createMockRouteItem({ path: '/gc', pattern: '/gc', loader, gcTime: 5000 });
+		const otherRoute = createMockRouteItem({ path: '/other', pattern: '/other', loader });
+		routerConfig.configure({ routes: [gcRoute, otherRoute] });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/gc' });
+		await navigate({ pathname: '/other' });
+		expect(state.loaderMap.get('/gc')?.gcTimeout).toBeDefined();
+		expect(vi.getTimerCount()).toBe(1);
+
+		const reset = createResetRouterState(state, syncCacheSnapshot, navigate.cancelInFlight);
+		reset();
+
+		expect(state.loaderMap.size).toBe(0);
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it('a navigation does not inherit an abortable prefetch flight', async () => {

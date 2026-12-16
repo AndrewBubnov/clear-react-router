@@ -219,6 +219,8 @@ export type RouterType = {
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;
 		syncCacheSnapshot(): void;
+		/** Aborts the pending navigation and polling without clearing router state. */
+		cancelInFlight(): void;
 		/** Clears every store: loader cache, context, blocker, scroll positions; route goes back to idle at the pristine location. */
 		resetRouterState(): void;
 	};

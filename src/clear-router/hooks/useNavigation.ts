@@ -3,7 +3,7 @@ import { router } from '../instance';
 import { parseWindowLocation } from '../utils/utils';
 
 export const useNavigation = () => {
-	const { navigate } = router.runtime;
+	const { navigate, cancelInFlight } = router.runtime;
 	const { useRouteDataSelector, useBlockerState } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
 	const skipForwardPop = useRef(false);
@@ -39,5 +39,6 @@ export const useNavigation = () => {
 
 	useEffect(() => {
 		navigate(parseWindowLocation(window.location));
-	}, [navigate]);
+		return cancelInFlight;
+	}, [navigate, cancelInFlight]);
 };
