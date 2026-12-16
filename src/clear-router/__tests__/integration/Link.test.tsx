@@ -1167,6 +1167,61 @@ describe('hooks', () => {
 		);
 
 		it(
+			'setSearchParams composes same-tick calls from different hook instances',
+			async () => {
+				const FirstFilter = () => {
+					const { setSearchParams } = useSearchParams();
+					return <button data-testid="set-first" onClick={() => setSearchParams('brand', 'nike')} />;
+				};
+				const SecondFilter = () => {
+					const { setSearchParams } = useSearchParams();
+					return (
+						<button
+							data-testid="set-second"
+							onClick={() =>
+								setSearchParams(prev => {
+									prev.set('page', '2');
+									return prev;
+								})
+							}
+						/>
+					);
+				};
+				const Filters = () => (
+					<div>
+						<FirstFilter />
+						<SecondFilter />
+					</div>
+				);
+
+				const routes = createRouter([{ path: '/test', element: <Filters /> }]);
+				window.history.pushState({}, '', '/test');
+				render(<Router routes={routes} />);
+
+				await waitFor(
+					() => {
+						expect(screen.getByTestId('set-first')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+
+				await act(async () => {
+					screen.getByTestId('set-first').click();
+					screen.getByTestId('set-second').click();
+				});
+
+				await waitFor(
+					() => {
+						expect(window.location.search).toContain('brand=nike');
+						expect(window.location.search).toContain('page=2');
+					},
+					{ timeout: 5000 }
+				);
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
 			'setSearchParams keeps working after an updater throws',
 			async () => {
 				const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

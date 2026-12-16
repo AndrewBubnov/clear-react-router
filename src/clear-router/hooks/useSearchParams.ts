@@ -13,6 +13,15 @@ type UseSearchParamsReturn = {
 	};
 };
 
+// Same-tick calls must not stack parallel navigations built from the same
+// render-stale search: each launch would race its own flight, the last commit
+// would win, and an intermediate value would freeze the URL (earlier intents
+// lost). The chain is module-wide because sibling components each own a hook
+// instance but share the one router store; chaining through the committed
+// search lets every call compose with the previous one.
+let searchParamsChain: Promise<void> = Promise.resolve();
+let searchParamsChainGeneration = routerConfig.resetGeneration;
+
 export const useSearchParams = (): UseSearchParamsReturn => {
 	const { useRouteDataSelector, useNavigate } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
@@ -29,12 +38,6 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 		[searchParams]
 	);
 
-	// Same-tick calls must not stack parallel navigations built from the same
-	// render-stale search: each launch would race its own flight, the last commit
-	// would win, and an intermediate value would freeze the URL (earlier intents
-	// lost). Chained through the store promise, every call reads the committed
-	// search of the previous call, so intents compose and the last one wins.
-	const chainRef = useRef<Promise<void>>(Promise.resolve());
 	// Queued chain runs must not outlive this hook instance (unmount) or the
 	// router reset: otherwise they navigate against whatever mount/live
 	// location exists by the time they finally execute.
@@ -76,11 +79,15 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 					prevLocation: { pathname: live.pathname, search: live.search },
 				});
 			};
-			// A throwing updater must not poison the chain: on a rejected
-			// chainRef every later call would skip its runner and silently stop
-			// working. The API returns void, so there is no caller to throw to —
-			// log and keep the chain resolved for the next call.
-			chainRef.current = chainRef.current.then(run).catch((error: unknown) => {
+			if (resetGeneration !== searchParamsChainGeneration) {
+				searchParamsChain = Promise.resolve();
+				searchParamsChainGeneration = resetGeneration;
+			}
+			// A throwing updater must not poison the chain: on a rejected chain
+			// every later call would skip its runner and silently stop working.
+			// The API returns void, so there is no caller to throw to �?" log and
+			// keep the chain resolved for the next call.
+			searchParamsChain = searchParamsChain.then(run).catch((error: unknown) => {
 				console.error('[clear-router] setSearchParams failed:', error);
 			});
 		},
