@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
 import { routerConfig } from '../config/routerConfig';
+import { toCacheKey } from '../utils/utils';
+
+type SetSearchParamsOptions = {
+	/** Rewrite the current history entry instead of pushing a new one. */
+	replace?: boolean;
+};
 
 type UseSearchParamsReturn = {
 	searchParams: URLSearchParams;
 	getSearchParams(arg: string): string | string[];
 	setSearchParams: {
 		/** Absolute form: sets `param` to `value` (an array appends repeated keys). In a same-tick burst the last call wins. */
-		(param: string, value: string | string[]): void;
-		/** Functional form: receives the latest committed params. Use for read-modify-write intents (toggles, multi-select) — a value precomputed from a render snapshot overwrites sibling intents in a burst. */
-		(param: (prevState: URLSearchParams) => URLSearchParams): void;
+		(param: string, value: string | string[], options?: SetSearchParamsOptions): void;
+		/** Functional form: receives the latest committed params. Use for read-modify-write intents (toggles, multi-select) �?" a value precomputed from a render snapshot overwrites sibling intents in a burst. */
+		(
+			param: (prevState: URLSearchParams) => URLSearchParams,
+			options?: SetSearchParamsOptions
+		): void;
 	};
 };
 
@@ -49,7 +58,13 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 		};
 	}, []);
 	const setSearchParams = useCallback(
-		(param: string | ((prevState: URLSearchParams) => URLSearchParams), value?: string | string[]) => {
+		(
+			param: string | ((prevState: URLSearchParams) => URLSearchParams),
+			valueOrOptions?: string | string[] | SetSearchParamsOptions,
+			maybeOptions?: SetSearchParamsOptions
+		) => {
+			const value = typeof param === 'string' ? (valueOrOptions as string | string[] | undefined) : undefined;
+			const options = typeof param === 'string' ? maybeOptions : (valueOrOptions as SetSearchParamsOptions | undefined);
 			const resetGeneration = routerConfig.resetGeneration;
 			const run = async () => {
 				if (cancelledRef.current || resetGeneration !== routerConfig.resetGeneration) return;
@@ -61,22 +76,29 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 					values.forEach(v => currentParams.append(param, v));
 				} else if (typeof param === 'function') {
 					// The updater may return a fresh URLSearchParams or mutate and
-					// return prev — either way its result is the next search state.
+					// return prev �?" either way its result is the next search state.
 					currentParams = param(currentParams);
 				} else {
 					throw new Error('useSearchParams first argument must be either function or string');
 				}
 				const newSearch = currentParams.toString();
 				const targetSearch = newSearch ? `?${newSearch}` : '';
-				// Identical parameters are a no-op: the navigation would only push a
-				// duplicate history entry. The previous chained call has committed by
-				// now, so the live store location is the right comparison basis.
-				if (targetSearch === (live.search ?? '')) return;
+				// Identical params are a no-op: the navigation would only push a
+				// duplicate history entry. Compare canonical keys, not raw strings,
+				// so `%20` vs `+` and reordered params do not count as a change.
+				// The previous chained call has committed by now, so the live store
+				// location is the right comparison basis.
+				if (
+					toCacheKey(`${live.pathname}${live.search ?? ''}`) ===
+					toCacheKey(`${live.pathname}${targetSearch}`)
+				)
+					return;
 				await navigate({
 					pathname: live.pathname,
 					search: targetSearch,
 					state: live.state,
 					prevLocation: { pathname: live.pathname, search: live.search },
+					replace: options?.replace,
 				});
 			};
 			if (resetGeneration !== searchParamsChainGeneration) {

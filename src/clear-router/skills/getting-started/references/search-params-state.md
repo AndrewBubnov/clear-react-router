@@ -11,13 +11,15 @@ getSearchParams('brand');                   // 'nike' | ['nike', 'reebok'] | ''
 setSearchParams('page', '2');               // single value
 setSearchParams('brand', ['nike', 'reebok']); // multi-value (appends)
 setSearchParams(prev => { prev.set('page', '2'); return prev; }); // functional update
+setSearchParams('page', '1', { replace: true }); // rewrite the current history entry
 ```
 
 ## Semantics — read this before writing UI code
 
 - **`setSearchParams` is a full navigation.** It pushes a history entry and re-runs the
   route `loader` with the new `pathname + search`. This is the router's whole model:
-  every query combination is a first-class, independently cached navigation.
+  every query combination is a first-class, independently cached navigation. Pass
+  `{ replace: true }` as the last argument to rewrite the current history entry instead.
 - **Cache is per `pathname + search`.** Toggling sort A→B→A reuses the cache for A on the
   second visit (within `staleTime`) — instant, no loader call. Pair this with
   `keepPreviousData: true` so unseen combinations keep the current rows on screen.

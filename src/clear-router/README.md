@@ -111,7 +111,7 @@ references linked from them:
 - **Loading pipeline:** `optimistic` (cached snapshot of the new key) → `keepPreviousData` (previous data, same element) → `loaderFallback`; any error replaces content with `errorElement`. With no `errorElement`/`defaultErrorElement` anywhere, a failed load renders an empty page (dev warning once per route).
 - **Background failures keep the screen:** a failed invalidate/focus/reconnect/polling revalidation of a displayed page keeps its data, sets `loaderError` and fires `onBackgroundError`; `errorElement` is only for failures with nothing displayed (e.g. initial load — polling keeps retrying and a successful tick revives the screen).
 - **`beforeLoad` is not inherited:** it runs for the matched leaf plus `defaultBeforeLoad` only — put guards on the leaf or the global default. Redirects always rewrite the current history entry, so Back never loops into them.
-- **`setSearchParams` is a navigation per call** (history entry + loader re-run; each query combination is its own cache entry). Same-tick calls compose through the chain — each builds on the previous *committed* search, last intent wins; identical params are a no-op. Compose toggles with the functional updater, not a render-time snapshot.
+- **`setSearchParams` is a navigation per call** (history entry + loader re-run; each query combination is its own cache entry). Same-tick calls compose through the chain — each builds on the previous *committed* search, last intent wins; identical params are a no-op. Pass `{ replace: true }` as the last argument to rewrite the current history entry. Compose toggles with the functional updater, not a render-time snapshot.
 - **Actions invalidate their own route only** (plus cached children): related screens are invalidated manually, and the current route is never added to a manual list (double refetch).
 - **`invalidate()` blast radius:** concrete paths force-fetch by default (works on an empty-cache error page); patterns, `'*'` and children are cache-only — invalidation never starts loads for unvisited routes.
 - **Blocking is one armed blocker per screen** (shared singleton state); show the dialog on `blocked`, settle with `process()`/`reset()`; unmounting the armed blocker releases the block.
@@ -932,7 +932,7 @@ const loginHandler = () => setContext({ ...context, user: { name: 'John' } });
 
 ### `useSearchParams()`
 
-Returns an object for working with URL query parameters. Supports reading and setting both single values and arrays. `setSearchParams` performs a full navigation (history entry + loader re-run for the new `pathname + search`); the query string is the single source of truth, so components read it and never mirror it in state.
+Returns an object for working with URL query parameters. Supports reading and setting both single values and arrays. `setSearchParams` performs a full navigation (history entry + loader re-run for the new `pathname + search`); pass `{ replace: true }` to rewrite the current history entry instead. The query string is the single source of truth, so components read it and never mirror it in state.
 
 ```tsx
 import { useSearchParams } from 'clear-react-router';
@@ -947,6 +947,7 @@ function ProductFilter() {
 		prev.set('page', '2');
 		return prev;
 	}); // functional update (may also return a fresh URLSearchParams)
+	setSearchParams('page', '1', { replace: true }); // rewrite the current history entry
 
 	const allParams = searchParams.toString(); // "brand=nike&brand=reebok&page=2"
 }
@@ -956,7 +957,7 @@ function ProductFilter() {
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `searchParams`    | `URLSearchParams`                                                                                                         | Raw `URLSearchParams` object for low-level access                              |
 | `getSearchParams` | `(key: string) => string \| string[]`                                                                                     | Single value, array if multiple values exist, `''` if not found                |
-| `setSearchParams` | `(param: string, value: string \| string[]) => void` `or` `(updater: (prev: URLSearchParams) => URLSearchParams) => void` | Update query parameters: single values, arrays, or functional updates          |
+| `setSearchParams` | `(param: string, value: string \| string[], options?: { replace?: boolean }) => void` `or` `(updater: (prev: URLSearchParams) => URLSearchParams, options?: { replace?: boolean }) => void` | Update query parameters: single values, arrays, or functional updates; `replace` rewrites the current history entry |
 
 Key features:
 

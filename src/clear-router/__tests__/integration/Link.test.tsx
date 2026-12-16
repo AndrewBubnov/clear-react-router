@@ -1222,6 +1222,71 @@ describe('hooks', () => {
 		);
 
 		it(
+			'setSearchParams treats differently encoded but equal params as a no-op',
+			async () => {
+				const SetParamsComponent = () => {
+					const { setSearchParams } = useSearchParams();
+					return <button data-testid="set-encoded" onClick={() => setSearchParams('q', 'a b')} />;
+				};
+
+				const routes = createRouter([{ path: '/test', element: <SetParamsComponent /> }]);
+				window.history.pushState({}, '', '/test?q=a%20b');
+				render(<Router routes={routes} />);
+
+				await waitFor(
+					() => {
+						expect(screen.getByTestId('set-encoded')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+				const lengthBefore = window.history.length;
+
+				await act(async () => {
+					screen.getByTestId('set-encoded').click();
+				});
+
+				expect(window.location.search).toBe('?q=a%20b');
+				expect(window.history.length).toBe(lengthBefore);
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
+			'setSearchParams supports replace',
+			async () => {
+				const SetParamsComponent = () => {
+					const { setSearchParams } = useSearchParams();
+					return (
+						<button
+							data-testid="set-replace"
+							onClick={() => setSearchParams('page', '2', { replace: true })}
+						/>
+					);
+				};
+
+				const routes = createRouter([{ path: '/test', element: <SetParamsComponent /> }]);
+				window.history.pushState({}, '', '/test?page=1');
+				render(<Router routes={routes} />);
+
+				await waitFor(
+					() => {
+						expect(screen.getByTestId('set-replace')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+				const lengthBefore = window.history.length;
+
+				await act(async () => {
+					screen.getByTestId('set-replace').click();
+				});
+
+				expect(window.location.search).toBe('?page=2');
+				expect(window.history.length).toBe(lengthBefore);
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
 			'setSearchParams keeps working after an updater throws',
 			async () => {
 				const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
