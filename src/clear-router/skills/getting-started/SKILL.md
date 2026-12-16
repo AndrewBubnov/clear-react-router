@@ -189,6 +189,9 @@ below):
   write their slice of the host page's search params — they never get a second router.
 - One `<Router>` per page. This is a client-side SPA router by design; there is
   no SSR support.
+- Need compile-time route safety (typed route trees, generated paths) and can accept a
+  build step? That is a different tradeoff, not a missing feature here — the same runtime
+  is available as [Clear Safe Router](https://github.com/AndrewBubnov/clear-safe-router).
 
 ## Load by task
 

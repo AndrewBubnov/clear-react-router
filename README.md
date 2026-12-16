@@ -1002,7 +1002,7 @@ For older browsers, the router gracefully falls back to regular navigation witho
 
 ## Requirements
 
-- React 16.8+ (for React.lazy and Suspense)
+- React 18+ (state syncing relies on `useSyncExternalStore`, introduced in 18)
 - Use `default` export for your lazy-loaded components
 
 ## Playground
