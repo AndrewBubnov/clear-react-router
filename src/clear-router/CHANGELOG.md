@@ -3,6 +3,70 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.1.0
+
+### Breaking
+
+- **React 18 is now the declared peer floor.** State syncing relies on
+  `useSyncExternalStore` (React 18+), so the old `>=16.8` range never actually
+  worked; the peer range now says `>=18.0.0` for both `react` and `react-dom`.
+
+### Added
+
+- **`replace` option for `setSearchParams`.** `{ replace: true }` rewrites the
+  current history entry instead of pushing a new one, matching the option
+  `useNavigate`/`Link` already had — filter and tab state no longer fills the
+  history stack.
+- **Stable `useNavigate` identity.** The returned function is created once per
+  router instance, so it is safe in effect dependency arrays and internal
+  effects no longer re-subscribe on every render.
+
+### Fixed
+
+- **Infinite recursion when invalidating index children.** Joining child paths
+  onto the parent pathname resolves an index child (`''` or `'/'`) back to the
+  parent route, and invalidation recursed into it forever. Visited paths are now
+  tracked per invalidation tree, so overlapping or cyclic children are skipped.
+- **Animated navigation commits in order.** View Transition update callbacks run
+  asynchronously, so `navigate()` used to resolve and run `afterLoad` before the
+  store and history committed, and a superseded navigation's deferred commit
+  could land after the new one. The final commit is now awaited and guarded
+  against superseded or already-finalized navigations; a skipped transition
+  (callback never runs) settles the navigation without committing or running
+  post-commit work instead of hanging it forever.
+- **`afterLoad` no longer runs on failed navigations.** It is gated on the
+  loader and `beforeLoad` errors, as documented ("after a successful
+  navigation"); analytics and other side effects no longer fire for error
+  screens.
+- **Route garbage collection is armed only after a commit.** The outgoing
+  route's GC timer used to start before loading, so a cancelled or superseded
+  navigation left the still-displayed route collecting in the cache. Arming now
+  happens after the commit actually lands.
+- **Polling stops on unmount, and reset clears GC timers.** Unmounting the
+  `<Router>` cancels in-flight work including the polling interval, which
+  previously kept firing loaders after teardown; `resetRouterState()` also
+  clears pending cache GC timers instead of letting them fire into the cleared
+  cache.
+- **`setSearchParams` composes across hook instances.** The call chain lived
+  per hook instance, so same-tick writes from sibling components built on the
+  same stale search and overwrote each other. The chain is now shared across
+  hook instances (scoped to the reset generation), so every call builds on the
+  latest committed params regardless of which component issued it.
+- **Equivalent searches are a no-op in `setSearchParams`.** Reordered or
+  differently encoded params (`?b=2&a=1` vs `?a=1&b=2`, `%20` vs `+`) now compare
+  equal under the canonical cache key instead of pushing a duplicate history
+  entry for a search the cache already treats as identical.
+- **`prevLocation` is derived inside `navigate`.** Callers that omit it (runtime
+  navigations, `setSearchParams`) now get the currently displayed location as
+  the previous one instead of `undefined`; `setSearchParams` also stops
+  forwarding a stale `prevLocation` captured at render time.
+
+### Documentation
+
+- **Typed route trees point at Clear Safe Router.** The agent skill now names
+  the sibling package for compile-time route safety (typed route trees,
+  generated paths) as a different tradeoff, not a missing feature here.
+
 ## 3.0.12
 
 ### Documentation
