@@ -6,6 +6,7 @@ import { createNavigate } from '../../runtime/navigate';
 import { createPublishRefresh } from '../../runtime/publish';
 import { createResetRouterState } from '../../runtime/resetRouterState';
 import { createRouterInstance } from '../../creators/createRouterInstance';
+import { useSubmitAction } from '../../index';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common';
@@ -1264,6 +1265,17 @@ describe('useAction', () => {
 		vi.restoreAllMocks();
 	});
 
+	it('returns a stable action identity across renders', () => {
+		const instance = createRouterInstance(useSyncExternalStore);
+		const onSuccess = vi.fn();
+		const { result, rerender } = renderHook(() => instance.hooks.useAction('save', { onSuccess }));
+		const first = result.current;
+
+		rerender();
+
+		expect(result.current).toBe(first);
+	});
+
 	it('calls the current route action after navigation', async () => {
 		const actionA = vi.fn(async () => 'saved-a');
 		const actionB = vi.fn(async () => 'saved-b');
@@ -1399,6 +1411,28 @@ describe('useNavigate path params', () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks();
+	});
+
+	it('returns a stable navigate identity across renders', () => {
+		const instance = createRouterInstance(useSyncExternalStore);
+		const { result, rerender } = renderHook(() => instance.hooks.useNavigate());
+		const first = result.current;
+
+		rerender();
+
+		expect(result.current).toBe(first);
+	});
+
+	it('keeps submit handlers stable across renders', () => {
+		const onSuccess = vi.fn();
+		const { result, rerender } = renderHook(() => useSubmitAction('save', { onSuccess }));
+		const firstSubmit = result.current.submit;
+		const firstOnSubmit = result.current.onSubmit;
+
+		rerender();
+
+		expect(result.current.submit).toBe(firstSubmit);
+		expect(result.current.onSubmit).toBe(firstOnSubmit);
 	});
 
 	it('navigates by path template and params', async () => {
