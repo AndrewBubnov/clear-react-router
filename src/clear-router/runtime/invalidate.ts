@@ -88,10 +88,16 @@ export const createInvalidate = (
 	const invalidateItem = async (
 		rawPathname: string,
 		options?: InvalidateOptions,
-		fromParentRecursion?: boolean
+		fromParentRecursion?: boolean,
+		visited: Set<string> = new Set()
 	): Promise<InvalidateResult[]> => {
 		const pathname = toCacheKey(rawPathname);
-		const routeItem = findRoute(separatePathname(pathname));
+		const visitKey = separatePathname(pathname);
+		// Child paths are joined onto the parent pathname, so an index child
+		// ('') or a '/' child resolves back to the parent that recursed into it.
+		if (visited.has(visitKey)) return [];
+		visited.add(visitKey);
+		const routeItem = findRoute(visitKey);
 
 		if (!routeItem) {
 			if (import.meta.env.DEV && !missedInvalidationWarnings.has(pathname)) {
@@ -134,7 +140,7 @@ export const createInvalidate = (
 		// slash — join and collapse so both forms resolve to '/users/details'.
 		const childResults = await Promise.all(
 			routeItem.children.map(child =>
-				invalidateItem(`${parentPath}/${child.path}`.replace(/\/{2,}/g, '/'), options, true)
+				invalidateItem(`${parentPath}/${child.path}`.replace(/\/{2,}/g, '/'), options, true, visited)
 			)
 		);
 

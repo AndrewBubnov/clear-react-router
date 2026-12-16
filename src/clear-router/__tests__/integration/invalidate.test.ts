@@ -6,7 +6,7 @@ import { createNavigate } from '../../runtime/navigate';
 import { createRouter } from '../../creators/createRouter';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
-import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common';
+import { createMockRouteItem, EMPTY_LOADER_STATE, TestElement } from '../common';
 import {
 	LoaderStateItem,
 	LoadingPromise,
@@ -811,6 +811,62 @@ describe('invalidate', () => {
 		expect(parentLoader).toHaveBeenCalledTimes(1);
 		expect(childLoader).toHaveBeenCalledTimes(1);
 		expect(result.map(entry => entry.path).sort()).toEqual(['/users', '/users/details']);
+	});
+
+	it('invalidates an index child under a parent with its own element without looping', async () => {
+		const parentLoader = vi.fn().mockResolvedValue('parent data');
+		const indexLoader = vi.fn().mockResolvedValue('index data');
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/users',
+					element: TestElement,
+					loader: parentLoader,
+					children: [{ path: '', element: TestElement, loader: indexLoader }],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+		seedCache('/users');
+
+		const result = await invalidate('/users', { withChildren: true });
+
+		expect(parentLoader).toHaveBeenCalledTimes(1);
+		expect(indexLoader).not.toHaveBeenCalled();
+		expect(result.map(entry => entry.path)).toEqual(['/users']);
+	});
+
+	it('invalidates an index child under an element-less parent', async () => {
+		const indexLoader = vi.fn().mockResolvedValue('index data');
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/users',
+					children: [{ path: '', element: TestElement, loader: indexLoader }],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+		seedCache('/users');
+
+		const result = await invalidate('/users', { withChildren: true });
+
+		expect(indexLoader).toHaveBeenCalledTimes(1);
+		expect(result.map(entry => entry.path)).toEqual(['/users']);
 	});
 
 	it('withChildren: false keeps the invalidation peer-only', async () => {
