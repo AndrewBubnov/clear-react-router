@@ -14,7 +14,7 @@ type UseSearchParamsReturn = {
 	setSearchParams: {
 		/** Absolute form: sets `param` to `value` (an array appends repeated keys). In a same-tick burst the last call wins. */
 		(param: string, value: string | string[], options?: SetSearchParamsOptions): void;
-		/** Functional form: receives the latest committed params. Use for read-modify-write intents (toggles, multi-select) �?" a value precomputed from a render snapshot overwrites sibling intents in a burst. */
+		/** Functional form: receives the latest committed params. Use for read-modify-write intents (toggles, multi-select) — a value precomputed from a render snapshot overwrites sibling intents in a burst. */
 		(
 			param: (prevState: URLSearchParams) => URLSearchParams,
 			options?: SetSearchParamsOptions
@@ -76,7 +76,7 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 					values.forEach(v => currentParams.append(param, v));
 				} else if (typeof param === 'function') {
 					// The updater may return a fresh URLSearchParams or mutate and
-					// return prev �?" either way its result is the next search state.
+					// return prev — either way its result is the next search state.
 					currentParams = param(currentParams);
 				} else {
 					throw new Error('useSearchParams first argument must be either function or string');
@@ -107,7 +107,7 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 			}
 			// A throwing updater must not poison the chain: on a rejected chain
 			// every later call would skip its runner and silently stop working.
-			// The API returns void, so there is no caller to throw to �?" log and
+			// The API returns void, so there is no caller to throw to — log and
 			// keep the chain resolved for the next call.
 			searchParamsChain = searchParamsChain.then(run).catch((error: unknown) => {
 				console.error('[clear-router] setSearchParams failed:', error);

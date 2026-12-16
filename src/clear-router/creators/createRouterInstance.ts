@@ -128,58 +128,6 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		}
 	};
 
-	type ActionHookOptions = NonNullable<Options>;
-	type ActionHookResult = { data: unknown; error: Error | null };
-	type ActionHookFunction = (input: unknown) => Promise<ActionHookResult>;
-	type ActionHookEntry = { fn: ActionHookFunction; options: ActionHookOptions };
-
-	// Cache by callback identity, not by the options object literal: a component
-	// can pass `{ onSuccess }` inline on every render and still keep the action
-	// stable. The same action with different callbacks gets its own function.
-	const missingActionCallback = {};
-	const actionHookCache = new WeakMap<object, WeakMap<object, Map<string, ActionHookEntry>>>();
-	const getActionHook = (action: string, options?: Options): ActionHookFunction => {
-		const normalized = options ?? {};
-		const onSuccessKey = normalized.onSuccess ?? missingActionCallback;
-		const onErrorKey = normalized.onError ?? missingActionCallback;
-		let byError = actionHookCache.get(onSuccessKey);
-		if (!byError) {
-			byError = new WeakMap();
-			actionHookCache.set(onSuccessKey, byError);
-		}
-		let byAction = byError.get(onErrorKey);
-		if (!byAction) {
-			byAction = new Map();
-			byError.set(onErrorKey, byAction);
-		}
-		const existing = byAction.get(action);
-		if (existing) {
-			existing.options = normalized;
-			return existing.fn;
-		}
-		const entry: ActionHookEntry = {
-			options: normalized,
-			fn: async (input: unknown) => {
-				try {
-					const currentAction = getCurrentAction(action);
-					const { location } = routerState.routeDataState.getState();
-					const path = toCacheKey(`${location.pathname}${location.search ?? ''}`);
-					// The runtime receives the payload through the stringly-typed hook seam;
-					// the ActionHandler slot itself is never callable (`never` parameter).
-					const data = await (currentAction as (arg: unknown) => unknown)(input);
-					await invalidate(path);
-					entry.options.onSuccess?.(data);
-					return { data, error: null };
-				} catch (error) {
-					entry.options.onError?.(error);
-					return { data: null, error: error as Error };
-				}
-			},
-		};
-		byAction.set(action, entry);
-		return entry.fn;
-	};
-
 	return {
 		runtime: {
 			navigate,
@@ -207,11 +155,24 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			// Same input grammar as useNavigate (string or Location); no list/policy
 			// conveniences — scheduling a warmup belongs to the calling component.
 			usePrefetch: () => prefetchTarget,
-			useAction: <Payload = Record<string, unknown>>(action: string, options?: Options) =>
-				getActionHook(action, options) as (arg: Payload) => Promise<{
-					data: unknown;
-					error: Error | null;
-				}>,
+			useAction: <Payload = Record<string, unknown>>(action: string, options: Options = {}) => {
+				return async (input: Payload) => {
+					try {
+						const currentAction = getCurrentAction(action);
+						const { location } = routerState.routeDataState.getState();
+						const path = toCacheKey(`${location.pathname}${location.search ?? ''}`);
+						// The runtime receives the payload through the stringly-typed hook seam;
+						// the ActionHandler slot itself is never callable (`never` parameter).
+						const data = await (currentAction as (arg: unknown) => unknown)(input);
+						await invalidate(path);
+						options.onSuccess?.(data);
+						return { data, error: null };
+					} catch (error) {
+						options.onError?.(error);
+						return { data: null, error: error as Error };
+					}
+				};
+			},
 			useScrollRestoration: (restorationBehavior: ScrollRestorationBehavior) => () => {
 				const {
 					routeItem,

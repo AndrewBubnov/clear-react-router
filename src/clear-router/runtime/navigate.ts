@@ -317,8 +317,10 @@ export const createNavigate = (
 			loaderError: (result?.error as Error | null) ?? null,
 			beforeLoadError,
 		};
+		let finalCommitRan = false;
 		await commitNavigation(() => {
 			if (seq !== navigationSeq) return;
+			finalCommitRan = true;
 			commitState({
 				location: nextLocation,
 				routeItem: nextItem,
@@ -326,7 +328,9 @@ export const createNavigate = (
 				replace: replaceEntry === true,
 			});
 		});
-		if (seq !== navigationSeq) return;
+		// A skipped view transition settles the await without ever running the
+		// callback: nothing committed, so no GC arming or afterLoad either.
+		if (seq !== navigationSeq || !finalCommitRan) return;
 		// Arm the outgoing route's GC only after the commit actually happened: a
 		// superseded/cancelled navigation never leaves its still-displayed route
 		// collecting in the cache.

@@ -532,7 +532,7 @@ const handleClick = async () => await save({ data: 'Hello world!' });
 
 `useAction` automatically invalidates the route where the action was triggered (plus its cached children) after a successful action, causing `loader` to run again in the background. This remains the same route even if the user navigates away while the action is in flight.
 
-This hook is useful when the mutation is triggered programmatically, such as from dialogs, context menus, drag-and-drop interactions, keyboard shortcuts, or custom UI components. The returned function keeps a stable identity while `action` and the option callbacks keep theirs, so it is safe in effect dependency arrays.
+This hook is useful when the mutation is triggered programmatically, such as from dialogs, context menus, drag-and-drop interactions, keyboard shortcuts, or custom UI components.
 
 ### `useRouteActionState()`
 

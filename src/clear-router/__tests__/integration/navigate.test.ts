@@ -6,7 +6,6 @@ import { createNavigate } from '../../runtime/navigate';
 import { createPublishRefresh } from '../../runtime/publish';
 import { createResetRouterState } from '../../runtime/resetRouterState';
 import { createRouterInstance } from '../../creators/createRouterInstance';
-import { useSubmitAction } from '../../index';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common';
@@ -1006,6 +1005,36 @@ describe('navigate', () => {
 		expect(afterB).toHaveBeenCalledOnce();
 	});
 
+	it('resolves without committing when the view transition is skipped', async () => {
+		// A skipped transition never invokes the update callback; its ready/finished
+		// promises reject instead. navigate must settle rather than hang, and must
+		// not run post-commit work for a commit that never happened.
+		setStartViewTransition(
+			() =>
+				({
+					ready: Promise.reject(new Error('AbortError')),
+					finished: Promise.reject(new Error('AbortError')),
+				}) as unknown as ViewTransition
+		);
+		const afterLoad = vi.fn();
+		const loader = vi.fn().mockResolvedValue('animated data');
+		const routeItem = createMockRouteItem({ loader, afterLoad });
+		routerConfig.configure({ routes: [routeItem], isAnimated: true });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/test' });
+
+		expect(state.routeDataState.getState().location.pathname).toBe('/');
+		expect(afterLoad).not.toHaveBeenCalled();
+	});
+
 	it('pairs optimistic route and loader commits inside a single view transition', async () => {
 		// Regression: commitOptimisticState used to set loaderState synchronously while the route
 		// change went through a deferred view transition. With animation enabled the new loader
@@ -1265,17 +1294,6 @@ describe('useAction', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('returns a stable action identity across renders', () => {
-		const instance = createRouterInstance(useSyncExternalStore);
-		const onSuccess = vi.fn();
-		const { result, rerender } = renderHook(() => instance.hooks.useAction('save', { onSuccess }));
-		const first = result.current;
-
-		rerender();
-
-		expect(result.current).toBe(first);
-	});
-
 	it('calls the current route action after navigation', async () => {
 		const actionA = vi.fn(async () => 'saved-a');
 		const actionB = vi.fn(async () => 'saved-b');
@@ -1421,18 +1439,6 @@ describe('useNavigate path params', () => {
 		rerender();
 
 		expect(result.current).toBe(first);
-	});
-
-	it('keeps submit handlers stable across renders', () => {
-		const onSuccess = vi.fn();
-		const { result, rerender } = renderHook(() => useSubmitAction('save', { onSuccess }));
-		const firstSubmit = result.current.submit;
-		const firstOnSubmit = result.current.onSubmit;
-
-		rerender();
-
-		expect(result.current.submit).toBe(firstSubmit);
-		expect(result.current.onSubmit).toBe(firstOnSubmit);
 	});
 
 	it('navigates by path template and params', async () => {
