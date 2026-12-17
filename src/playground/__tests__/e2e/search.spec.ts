@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const loads = (page: Page) => page.getByTestId('table-loads');
 const loadsValue = async (page: Page) => Number((await loads(page).textContent())?.split('#')[1]);
@@ -22,7 +22,12 @@ test('brand checkboxes use multi-value params and narrow rows on the server', as
 	expect(brandCells.every(brand => brand === 'nike' || brand === 'reebok')).toBe(true);
 
 	// Unchecking both returns the exact initial URL — cached, no loader call.
+	// The checkboxes are controlled by the URL search: the store flips to the
+	// pending target at navigation start, so a second click before the first
+	// navigation settles gets reverted by React. Wait for the history entry
+	// (written by the final commit, after the loader) between the two clicks.
 	await page.getByTestId('brand-nike').uncheck();
+	await expect(page).toHaveURL(url => url.searchParams.getAll('brand').join(',') === 'reebok');
 	await page.getByTestId('brand-reebok').uncheck();
 	await expect(page).toHaveURL(url => url.search === '');
 	await expect(page.getByTestId('table-rows')).toContainText('1001');
