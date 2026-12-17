@@ -3,6 +3,40 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.1.1
+
+### Fixed
+
+- **`invalidate(path)` with children now reaches cached descendants through a
+  layout-only parent.** Route matching prefers the renderable match, so for the
+  canonical `{ path: '/invoices', children: [{ path: '' }, { path: ':id' }] }`
+  structure `findRoute('/invoices')` returned the index child — which has no
+  children of its own, and the recursion stopped there. Cached detail pages
+  silently stayed stale forever. The child subtree is now collected from every
+  matching route node (the element-less parent included).
+- **Navigation to a target whose prefetch is still in flight rides the prefetch
+  instead of aborting and restarting it** (duplicate wire, double loader call,
+  double `afterLoad`). If the ridden prefetch is aborted by its owner, the
+  navigation falls back to its own flight; a landed entry is demoted to the
+  route's own stale policy, so a visited page does not keep the prefetch grace.
+- A rejected `document.startViewTransition` update callback is caught instead
+  of surfacing as an unhandled rejection; animated navigations still settle.
+
+### Documentation
+
+- Scroll restoration fires on Back/Forward and is keyed by pathname — a fresh
+  push does not scroll to top, and a push to a path visited earlier restores
+  the position saved for that pathname.
+- A lazy route whose chunk fails to download fails at render time: without
+  `errorBoundary` on `<Router>` the error surfaces at the React root.
+- A queued same-tick `setSearchParams` call from a component that unmounts
+  during the pending navigation is dropped by the chain guard — keep
+  search-driven lists on `keepPreviousData` or compose values in one updater.
+- Two deduplication contracts spelled out: same-target re-navigation restarts
+  the loader flight (last intent wins), and an `invalidate` that catches an
+  in-flight load refetches after it lands — the second wire is the price of the
+  freshness guarantee, not a leak.
+
 ## 3.1.0
 
 ### Breaking

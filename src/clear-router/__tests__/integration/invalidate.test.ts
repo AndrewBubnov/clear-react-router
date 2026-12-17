@@ -869,6 +869,39 @@ describe('invalidate', () => {
 		expect(result.map(entry => entry.path)).toEqual(['/users']);
 	});
 
+	it('withChildren reaches cached details through a layout-only parent matched by its index child', async () => {
+		const indexLoader = vi.fn().mockResolvedValue('index data');
+		const detailLoader = vi.fn(async ({ params }: { params: Record<string, string> }) => `detail:${params.id}`);
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/users',
+					children: [
+						{ path: '', element: TestElement, loader: indexLoader },
+						{ path: ':id', element: TestElement, loader: detailLoader },
+					],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+		seedCache('/users');
+		seedCache('/users/1');
+
+		const result = await invalidate('/users');
+
+		expect(indexLoader).toHaveBeenCalledTimes(1);
+		expect(detailLoader).toHaveBeenCalledTimes(1);
+		expect(detailLoader.mock.calls[0]?.[0]).toMatchObject({ params: { id: '1' } });
+		expect(result.map(entry => entry.path).sort()).toEqual(['/users', '/users/1']);
+	});
+
 	it('withChildren: false keeps the invalidation peer-only', async () => {
 		const parentLoader = vi.fn().mockResolvedValue('parent data');
 		const childLoader = vi.fn().mockResolvedValue('child data');

@@ -463,6 +463,65 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledOnce();
 	});
 
+	it('a navigation rides an in-flight prefetch instead of restarting it', async () => {
+		const resolvers: ((value: string) => void)[] = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+			signal: new AbortController().signal,
+		});
+		const navigation = revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
+
+		// resolvers[1] only exists when the navigation restarted the flight (red).
+		resolvers[0]('v1');
+		resolvers[1]?.('duplicate flight');
+		const [, navigationResult] = await Promise.all([prefetch, navigation]);
+
+		expect(navigationResult).toEqual({ data: 'v1', error: null });
+		expect(loader).toHaveBeenCalledTimes(1);
+		// The visit demotes the prefetch entry to the route's own policy.
+		const entry = state.loaderMap.get('/test');
+		expect(entry?.reason).toBe('navigation');
+		expect(entry?.staleTime).toBe(10_000);
+	});
+
+	// The fallback is the ride's edge path, not a regression probe: without the
+	// ride the navigation always owns its flight, so this scenario cannot occur.
+	it('a navigation falls back to its own flight when the ridden prefetch is aborted', async () => {
+		const resolvers: ((value: string) => void)[] = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+
+		const controller = new AbortController();
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+			signal: controller.signal,
+		});
+		const navigation = revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
+
+		// A third party (e.g. an unmounted Link) kills the prefetch mid-ride; the
+		// rider observes the null on the next microtasks and starts its own flight.
+		controller.abort();
+		resolvers[0]('ignored');
+		await Promise.resolve();
+		await Promise.resolve();
+		resolvers[1]('fresh own flight');
+
+		expect(await prefetch).toBeNull();
+		expect(await navigation).toEqual({ data: 'fresh own flight', error: null });
+		expect(loader).toHaveBeenCalledTimes(2);
+	});
+
 	it('a prefetch does not supersede an in-flight invalidation', async () => {
 		let resolveLoader!: (value: string) => void;
 		const loader = vi.fn(() => new Promise<string>(resolve => (resolveLoader = resolve)));

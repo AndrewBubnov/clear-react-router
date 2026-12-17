@@ -21,6 +21,9 @@ export const commitNavigation = (callback: () => void): Promise<void> => {
 			// ready/finished promises reject — settle instead of leaving the
 			// awaiting navigation hanging forever. Resolving is idempotent:
 			// a callback that did run has already settled the promise.
+			// updateCallbackDone must be caught too: a rejected update promise that
+			// nobody awaits is an unhandled rejection in the console.
+			transition.updateCallbackDone?.catch(() => {});
 			transition.ready.catch(() => resolve());
 			transition.finished.catch(() => resolve());
 		} catch {

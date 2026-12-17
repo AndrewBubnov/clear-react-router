@@ -108,7 +108,10 @@ Router prop `defaultPrefetch: 'hover' | 'render' | 'viewport' | 'none'` (device-
 `<Link>` options: `prefetch` (per-link override), `hoverPrefetchDelay` (ms),
 `preloadElement` runs the lazy import early. Concurrency: 4 desktop / 2 mobile.
 A prefetch is never a superseder: it rides an already running flight for the same key
-and never aborts it — safe to hover aggressively.
+and never aborts it — safe to hover aggressively. The reverse holds too: a navigation
+to a key whose prefetch is still in flight rides that flight instead of restarting it
+(if the prefetch is aborted mid-ride, the navigation falls back to its own flight), and
+visiting a landed prefetch demotes the entry to the route's own stale policy.
 
 `usePrefetch()` extends `<Link prefetch>` machinery to triggers a link cannot express. The main
 case is navigation that never goes through `<Link>` — a table row, kanban card or dropdown item

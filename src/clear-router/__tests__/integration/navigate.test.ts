@@ -97,6 +97,32 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().status).toBe('active');
 	});
 
+	it('catches updateCallbackDone rejections instead of leaking them unhandled', async () => {
+		// The runner channel is the proof: without the catch inside commitNavigation
+		// vitest reports an Unhandled Rejection for the promise below and the run fails.
+		routerConfig.configure({ routes: [], isAnimated: true });
+		setStartViewTransition((cb: () => void) => {
+			cb();
+			return {
+				updateCallbackDone: Promise.reject(new Error('update callback rejected')),
+				ready: Promise.resolve(),
+				finished: Promise.resolve(),
+			} as unknown as ViewTransition;
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/x' });
+		await Promise.resolve();
+
+		expect(state.routeDataState.getState().location.pathname).toBe('/x');
+	});
+
 	it('derives prevLocation from the committed location when omitted', async () => {
 		const routeA = createMockRouteItem({ path: '/a', pattern: '/a' });
 		const routeB = createMockRouteItem({ path: '/b', pattern: '/b' });
@@ -753,23 +779,33 @@ describe('navigate', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it('a navigation does not inherit an abortable prefetch flight', async () => {
-		let resolveLoader!: (value: string) => void;
-		const loader = vi.fn(() => new Promise<string>(resolve => (resolveLoader = resolve)));
+	it('a navigation rides an abortable prefetch flight and falls back when it is aborted', async () => {
+		const resolvers: ((value: string) => void)[] = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
 		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
 		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
 
 		const controller = new AbortController();
-		revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'prefetch', signal: controller.signal });
-
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+			signal: controller.signal,
+		});
 		const navigation = revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
 
+		// A third party kills the prefetch mid-ride; the navigation observes the
+		// discarded flight and commits from its own fallback flight instead.
 		controller.abort();
-		resolveLoader('late');
-		await navigation;
+		resolvers[0]('late');
+		await Promise.resolve();
+		await Promise.resolve();
+		resolvers[1]('own');
 
-		expect(state.loaderMap.get('/test')?.state.data).toBe('late');
+		expect(await prefetch).toBeNull();
+		await navigation;
+		expect(state.loaderMap.get('/test')?.state.data).toBe('own');
 	});
 
 	it('reuses one cache entry across same-name parameter orderings', async () => {

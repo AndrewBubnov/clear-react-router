@@ -1,6 +1,6 @@
 import { handleBackgroundFailure } from './backgroundError';
 import type { PublishRefresh } from './publish';
-import { findRoute } from '../utils/findRoute';
+import { findAllRoutes, findRoute } from '../utils/findRoute';
 import { isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
 import { type InvalidateOptions, InvalidateResult, RevalidateCache, RouteItem, RouterState } from '../types';
 
@@ -133,13 +133,17 @@ export const createInvalidate = (
 		);
 
 		const withChildren = options?.withChildren ?? true;
-		if (!withChildren || !routeItem.children?.length) return currentResults;
+		// findRoute prefers the renderable match, so for a layout-only parent with an
+		// index child it returns the child — which has no children of its own. The
+		// subtree must come from every matching node (the element-less parent included).
+		const children = withChildren ? findAllRoutes(visitKey).flatMap(route => route.children ?? []) : [];
+		if (!children.length) return currentResults;
 
 		const [parentPath] = pathname.split('?');
 		// Child paths are authored relative ('details'), but may carry a leading
 		// slash — join and collapse so both forms resolve to '/users/details'.
 		const childResults = await Promise.all(
-			routeItem.children.map(child =>
+			children.map(child =>
 				invalidateItem(`${parentPath}/${child.path}`.replace(/\/{2,}/g, '/'), options, true, visited)
 			)
 		);

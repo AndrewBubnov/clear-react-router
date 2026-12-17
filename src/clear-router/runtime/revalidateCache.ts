@@ -102,7 +102,24 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 			// A prefetch is never a superseder: it rides or, when nothing live is
 			// running, starts its own flight.
 			const canTakeOver = reason !== 'prefetch' && !!signal && owner instanceof AbortController;
-			if (canTakeOver || ownerWasAborted || !canRide) {
+			// Exception to the take-over rule: a navigation to the same target rides a
+			// live prefetch flight — the click usually lands on data already being
+			// fetched. A null ride (the prefetch was aborted by its owner after all)
+			// falls through to a fresh flight with the navigation's own signal.
+			if (reason === 'navigation' && flightReasons.get(path) === 'prefetch' && !ownerWasAborted) {
+				moveItemToLastPosition(path);
+				const ridden = await loadingPromises.get(path);
+				if (ridden) {
+					// Same demotion as visiting a settled prefetch entry: the route's
+					// own policy takes over once the user actually sees the page.
+					const item = loaderMap.get(path);
+					if (item?.reason === 'prefetch') {
+						item.reason = 'navigation';
+						item.staleTime = externalCache ? 0 : routeItem.staleTime;
+					}
+					return ridden;
+				}
+			} else if (canTakeOver || ownerWasAborted || !canRide) {
 				if (owner instanceof AbortController) owner.abort();
 				loadingPromises.delete(path);
 				flightOwners.delete(path);

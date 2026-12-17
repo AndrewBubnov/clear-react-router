@@ -111,9 +111,9 @@ references linked from them:
 - **Loading pipeline:** `optimistic` (cached snapshot of the new key) → `keepPreviousData` (previous data, same element) → `loaderFallback`; any error replaces content with `errorElement`. With no `errorElement`/`defaultErrorElement` anywhere, a failed load renders an empty page (dev warning once per route).
 - **Background failures keep the screen:** a failed invalidate/focus/reconnect/polling revalidation of a displayed page keeps its data, sets `loaderError` and fires `onBackgroundError`; `errorElement` is only for failures with nothing displayed (e.g. initial load — polling keeps retrying and a successful tick revives the screen).
 - **`beforeLoad` is not inherited:** it runs for the matched leaf plus `defaultBeforeLoad` only — put guards on the leaf or the global default. Redirects always rewrite the current history entry, so Back never loops into them.
-- **`setSearchParams` is a navigation per call** (history entry + loader re-run; each query combination is its own cache entry). Same-tick calls compose through the chain — each builds on the previous *committed* search, last intent wins; identical params are a no-op. Pass `{ replace: true }` as the last argument to rewrite the current history entry. Compose toggles with the functional updater, not a render-time snapshot.
+- **`setSearchParams` is a navigation per call** (history entry + loader re-run; each query combination is its own cache entry). Same-tick calls compose through the chain — each builds on the previous *committed* search, last intent wins; identical params are a no-op. Pass `{ replace: true }` as the last argument to rewrite the current history entry. Compose toggles with the functional updater, not a render-time snapshot. A queued same-tick call from a component that unmounts during the pending navigation is dropped by the chain guard — keep search-driven lists on `keepPreviousData` or compose all keys in one functional updater.
 - **Actions invalidate their own route only** (plus cached children): related screens are invalidated manually, and the current route is never added to a manual list (double refetch).
-- **`invalidate()` blast radius:** concrete paths force-fetch by default (works on an empty-cache error page); patterns, `'*'` and children are cache-only — invalidation never starts loads for unvisited routes.
+- **`invalidate()` blast radius:** concrete paths force-fetch by default (works on an empty-cache error page); patterns, `'*'` and children are cache-only — invalidation never starts loads for unvisited routes. Same-target re-navigation restarts the loader flight (last intent wins), and an `invalidate` that catches an in-flight load refetches after it lands — the second wire is the freshness guarantee, not a leak.
 - **Blocking is one armed blocker per screen** (shared singleton state); show the dialog on `blocked`, settle with `process()`/`reset()`; unmounting the armed blocker releases the block.
 - **`resetRouterState()` cancels in-flight work:** polling stops, loader flights and the pending navigation are aborted, and queued `setSearchParams` runs are dropped — nothing started before the reset commits afterwards.
 - **Typed `path` checks params, not existence:** without your own paths union, a typo'd pattern compiles silently.
@@ -614,7 +614,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 const App = () => <Router routes={routes} errorBoundary={ErrorBoundary} />;
 ```
 
-**Note:** The `errorBoundary` prop only catches render-time errors in route components. It does not catch errors in `loader` or `beforeLoad` — those are handled by the router's `errorElement` mechanism.
+**Note:** The `errorBoundary` prop only catches render-time errors in route components. It does not catch errors in `loader` or `beforeLoad` — those are handled by the router's `errorElement` mechanism. A lazy route whose chunk fails to download (stale deploy, network loss) fails at render time, so it hits `errorBoundary` too — without one on `<Router>` the error surfaces at the React root and takes the whole tree down.
 
 Note also that `errorElement` replaces only the route's element (rendered inside its layouts) — section chrome that must survive a leaf error belongs in a `layout:`, not inside the section's `element`, or the child's error replaces the whole section including its chrome.
 
@@ -888,6 +888,8 @@ If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocke
 Returns a callback that restores the saved scroll position for the current route — the same restoration the router performs automatically after every navigation, but triggered manually whenever you need it.
 
 The automatic restore covers content that is ready when navigation finishes (including route `loader` data). Call the callback yourself for content that arrives later: deferred data streamed via React 19 `use()`, lazily loaded route chunks, or any container that mounts after the initial render. Data fetched outside the route `loader` (e.g. a `useEffect` fetch inside the component) is invisible to the router, so the automatic restore can't account for it either. The rule of thumb is simple: whenever _your_ data arrives and the scrollable content is in place, call the callback — waiting a frame (`requestAnimationFrame(() => restoreScroll())`) if you set state in the same tick.
+
+Restoration fires on Back/Forward and is keyed by pathname: a fresh push does not scroll to top — the browser keeps the current position, and a push to a path visited earlier restores the position saved for that pathname.
 
 ```tsx
 import { useRestoreScroll, useLoaderState } from 'clear-react-router';
