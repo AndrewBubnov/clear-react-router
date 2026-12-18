@@ -110,12 +110,16 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				moveItemToLastPosition(path);
 				const ridden = await loadingPromises.get(path);
 				if (ridden) {
-					// Same demotion as visiting a settled prefetch entry: the route's
-					// own policy takes over once the user actually sees the page.
-					const item = loaderMap.get(path);
-					if (item?.reason === 'prefetch') {
-						item.reason = 'navigation';
-						item.staleTime = externalCache ? 0 : routeItem.staleTime;
+					// Same demotion as visiting a settled prefetch entry — but only for
+					// a rider that actually lands: a superseded rider (signal aborted
+					// mid-ride, or a reset) never showed the page, so the entry keeps
+					// its full prefetch grace.
+					if (!signal?.aborted && gen === generation) {
+						const item = loaderMap.get(path);
+						if (item?.reason === 'prefetch') {
+							item.reason = 'navigation';
+							item.staleTime = externalCache ? 0 : routeItem.staleTime;
+						}
 					}
 					return ridden;
 				}

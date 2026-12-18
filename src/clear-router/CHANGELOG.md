@@ -3,6 +3,17 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.1.2
+
+### Fixed
+
+- **A navigation cancelled mid-ride no longer consumes the prefetch grace.**
+  The 3.1.1 ride fix demoted the shared flight's cache entry as soon as the
+  flight settled — even when the riding navigation had been superseded before
+  landing and the page was never shown. The demotion now only applies to a
+  rider that actually lands (signal not aborted, no reset); a cancelled rider
+  leaves the entry with its full prefetch grace.
+
 ## 3.1.1
 
 ### Fixed

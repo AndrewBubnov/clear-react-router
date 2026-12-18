@@ -1,9 +1,11 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
 import { createRouter } from '../../creators/createRouter';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
 import {
+	BlockerState,
+	CacheSnapshot,
 	ClientRouteItem,
 	LoaderStateItem,
 	LoadingPromise,
@@ -11,12 +13,10 @@ import {
 	RouteData,
 	RouterState,
 	ScrollMap,
-	BlockerState,
-	CacheSnapshot,
 } from '../../types';
+import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common.tsx';
 
 const syncCacheSnapshot = () => {};
-import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common.tsx';
 
 const createMockRouterState = (): RouterState => ({
 	routeDataState: create<RouteData>({
@@ -489,6 +489,38 @@ describe('revalidateCache', () => {
 		const entry = state.loaderMap.get('/test');
 		expect(entry?.reason).toBe('navigation');
 		expect(entry?.staleTime).toBe(10_000);
+	});
+
+	it('a cancelled riding navigation keeps the prefetch grace (demotion requires a landing visit)', async () => {
+		const resolvers: ((value: string) => void)[] = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 0 });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+
+		const prefetch = revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'prefetch' });
+		const navController = new AbortController();
+		const navigation = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'navigation',
+			signal: navController.signal,
+		});
+
+		// The navigation is superseded before the shared flight settles: the page
+		// is never visited, so the entry must keep its full prefetch grace.
+		navController.abort();
+		resolvers[0]('v1');
+		await Promise.all([prefetch, navigation]);
+
+		const entry = state.loaderMap.get('/test');
+		expect(entry?.reason).toBe('prefetch');
+		expect(entry?.staleTime).toBe(30_000);
+
+		// A later visit inside the grace is a cache hit — one wire total.
+		const visit = await revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
+		expect(visit).toEqual({ data: 'v1', error: null });
+		expect(loader).toHaveBeenCalledTimes(1);
 	});
 
 	// The fallback is the ride's edge path, not a regression probe: without the
