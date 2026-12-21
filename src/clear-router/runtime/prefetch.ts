@@ -6,7 +6,8 @@ import { BeforeLoad, RevalidateCache, RouterState, Location } from '../types';
 const MOBILE_PREFETCH_CONCURRENCY = 2;
 const DESKTOP_PREFETCH_CONCURRENCY = 4;
 
-export const createPrefetch = ({ routeDataState, contextState }: RouterState, revalidateCache: RevalidateCache) => {
+export const createPrefetch = (routerState: RouterState, revalidateCache: RevalidateCache) => {
+	const { routeDataState, contextState } = routerState;
 	const queue: (() => Promise<void>)[] = [];
 	let active = 0;
 
@@ -15,6 +16,14 @@ export const createPrefetch = ({ routeDataState, contextState }: RouterState, re
 		if (!item) return;
 		const currentLocation = routeDataState.getState().location;
 		if (location.pathname === currentLocation.pathname && location.search === currentLocation.search) return;
+		// Mirror navigate's prevLocation fallback so guards see the same location
+		// shape whether the route is prefetched or actually visited.
+		const prevLocation =
+			location.prevLocation ?? (routerState.lastCommittedLocation && { ...routerState.lastCommittedLocation });
+		const guardLocation: Location = {
+			...location,
+			...(prevLocation !== undefined && { prevLocation }),
+		};
 		// Guards decide whether protected data may be fetched. Prefetch never commits
 		// a redirect: a redirect or thrown denial just drops this warmup quietly.
 		let redirected = false;
@@ -23,7 +32,11 @@ export const createPrefetch = ({ routeDataState, contextState }: RouterState, re
 		};
 		const guardSignal = signal ?? new AbortController().signal;
 		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
-			await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, location, item), signal: guardSignal });
+			await loaderFn({
+				redirect,
+				...getPartialLoaderArgs(contextState, guardLocation, item),
+				signal: guardSignal,
+			});
 		};
 		try {
 			const { defaultBeforeLoad } = routerConfig;
@@ -35,7 +48,7 @@ export const createPrefetch = ({ routeDataState, contextState }: RouterState, re
 		if (redirected || signal?.aborted) return;
 		await item.preloadElement?.();
 		if (signal?.aborted) return;
-		await revalidateCache({ routeItem: item, location, reason: 'prefetch', signal });
+		await revalidateCache({ routeItem: item, location: guardLocation, reason: 'prefetch', signal });
 	};
 
 	const drain = () => {
@@ -51,7 +64,6 @@ export const createPrefetch = ({ routeDataState, contextState }: RouterState, re
 			queue.push(async () => {
 				try {
 					if (!signal?.aborted) await run(location, signal);
-
 				} catch {
 					// prefetch — best effort
 				} finally {

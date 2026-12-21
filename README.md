@@ -800,7 +800,7 @@ Semantics:
 - Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a `Location` object — same grammar as `useNavigate` minus back/typed-path.
 - The returned function never changes identity between renders, so it can live in effect dependency arrays.
 - An optional second argument accepts an `AbortSignal` (e.g. a controller aborted on unmount).
-- Guards run before warming: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. A redirect or thrown denial skips the prefetch quietly (no navigation, lazy preload, loader or cache entry).
+- Guards run before warming: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. Their `location` includes the same `prevLocation` fallback as a real navigation (the target's explicit value or the last committed location). A redirect or thrown denial skips the prefetch quietly (no navigation, lazy preload, loader or cache entry).
 - Best-effort, not navigation: an invalid target resolves quietly, loader errors are swallowed — do not build UI state on the result.
 
 Use `usePrefetch` for warming; `invalidate()` with a concrete uncached path also fetches, but writes the entry with the route's own `staleTime` (default `0`, stale instantly) — that warmup bought nothing. Full contract: the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#prefetch).

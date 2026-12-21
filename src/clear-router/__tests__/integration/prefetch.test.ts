@@ -77,6 +77,38 @@ describe('prefetch', () => {
 		expect(state.loaderMap.has('/test')).toBe(true);
 	});
 
+	it('passes the last committed location as prevLocation to prefetch guards', async () => {
+		state.lastCommittedLocation = { pathname: '/tasks', search: '?filter=open' };
+		let guardLocation: Location | undefined;
+		const routeItem = createMockRouteItem({
+			loader: vi.fn().mockResolvedValue('prefetched'),
+			beforeLoad: ({ location }) => {
+				guardLocation = location;
+			},
+		});
+		routerConfig.configure({ routes: [routeItem] });
+
+		await prefetch({ pathname: '/test' });
+
+		expect(guardLocation?.prevLocation).toEqual({ pathname: '/tasks', search: '?filter=open' });
+	});
+
+	it('keeps an explicit prevLocation on a prefetch target', async () => {
+		state.lastCommittedLocation = { pathname: '/tasks', search: '' };
+		let guardLocation: Location | undefined;
+		const routeItem = createMockRouteItem({
+			loader: vi.fn().mockResolvedValue('prefetched'),
+			beforeLoad: ({ location }) => {
+				guardLocation = location;
+			},
+		});
+		routerConfig.configure({ routes: [routeItem] });
+
+		await prefetch({ pathname: '/test', prevLocation: { pathname: '/custom', search: '?x=1' } });
+
+		expect(guardLocation?.prevLocation).toEqual({ pathname: '/custom', search: '?x=1' });
+	});
+
 	it('skips the loader, preload and cache when beforeLoad redirects', async () => {
 		const loader = vi.fn().mockResolvedValue('secret');
 		const preloadElement = vi.fn().mockResolvedValue({ default: () => null });

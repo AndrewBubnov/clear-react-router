@@ -79,7 +79,8 @@ Single maintainer project — keep changes small, consistent and verified.
   parent that has its own element; the shadowing check skips element-less routes (they cannot shadow).
 - **Prefetch runs guards**: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`, before
   `preloadElement`/loader. A redirect or thrown denial silently drops the prefetch (no navigation,
-  preload, loader or cache entry).
+  preload, loader or cache entry). Guard/loader `location` carries the same `prevLocation` fallback
+  as navigation (explicit target value, else `lastCommittedLocation`) — read it at run time.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
