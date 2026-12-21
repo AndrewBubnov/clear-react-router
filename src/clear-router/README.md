@@ -643,7 +643,7 @@ navigate({ pathname: '/dashboard', replace: true }); // e.g. after login, so /lo
 navigate(-1); // go back
 ```
 
-Redirects declared in `beforeLoad` (`redirect(...)`) inherit the navigation mode: during a push navigation the target is pushed (the user never saw the intermediate URL, so Back skips it); initial load, Back/Forward and `replace: true` navigations rewrite the current entry, so the Back button never returns into a redirect loop. Navigation `state` is readable via [`useLocation()`](#uselocation).
+Redirects declared in `beforeLoad` (`redirect(...)`) inherit the navigation mode: during a push navigation the target is pushed (the user never saw the intermediate URL, so Back skips it); initial load, Back/Forward and `replace: true` navigations rewrite the current entry, so the Back button never returns into a redirect loop. Navigation `state` is readable via [`useLocation()`](#uselocation). Navigating to the current `pathname + search` with a new `state` replaces the current history entry's state instead of pushing a duplicate entry, so `history.state` survives reload and Back/Forward.
 
 ### `useParams<T>()`
 

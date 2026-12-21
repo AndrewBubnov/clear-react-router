@@ -21,10 +21,12 @@ export const createCommitState =
 		state.lastCommittedLocation = { pathname: location.pathname, search: location.search ?? '' };
 		if (blockerState.getState() === 'blocked') blockerState.setState('unblocked');
 		const fullPath = location.search ? `${location.pathname}${location.search}` : location.pathname;
-		if (fullPath === window.location.pathname + window.location.search) return;
-		if (replace) {
-			history.replaceState(location.state ?? null, '', `${location.pathname}${location.search}`);
+		const isSameUrl = fullPath === window.location.pathname + window.location.search;
+		// A same-URL navigation keeps its history entry, but its state must still
+		// match routeDataState or reload/Back-Forward would restore stale state.
+		if (replace || isSameUrl) {
+			history.replaceState(location.state ?? null, '', fullPath);
 		} else {
-			history.pushState(location.state ?? null, '', `${location.pathname}${location.search}`);
+			history.pushState(location.state ?? null, '', fullPath);
 		}
 	};

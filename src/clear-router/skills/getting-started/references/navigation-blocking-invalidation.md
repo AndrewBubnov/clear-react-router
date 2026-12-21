@@ -23,8 +23,10 @@ navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed
 navigate(-1);                                // browser back
 ```
 
-`search` carries its leading `?` everywhere downstream (Location, cache keys). Same
-`path + search` navigations are skipped: nothing is pushed and no loader runs.
+`search` carries its leading `?` everywhere downstream (Location, cache keys). A string
+navigation to the same `path + search` is skipped: nothing is pushed and no loader runs.
+Object navigations (e.g. the same URL with a new `state`) still commit; when `pathname + search`
+is unchanged they replace the current history entry's state instead of pushing a duplicate entry.
 
 ## Blocking (useBlocker)
 

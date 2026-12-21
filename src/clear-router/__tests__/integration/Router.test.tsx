@@ -618,6 +618,40 @@ describe('Router integration', () => {
 		},
 		TEST_TIMEOUT
 	);
+
+	it(
+		'writes history.state when navigating to the same URL with a new state',
+		async () => {
+			let observedState: unknown;
+			function Tasks() {
+				const navigate = useNavigate();
+				const location = useLocation();
+				observedState = location.state;
+				return (
+					<button
+						data-testid="set-task-state"
+						onClick={() => navigate({ pathname: '/tasks', state: { v: 2 } })}
+					>
+						Set state
+					</button>
+				);
+			}
+			window.history.pushState(null, '', '/tasks');
+			const taskRoutes = createRouter([{ path: '/tasks', element: <Tasks /> }]);
+			render(<Router routes={taskRoutes} />);
+			const button = await screen.findByTestId('set-task-state');
+			const historyLength = window.history.length;
+			expect(window.history.state).toBeNull();
+
+			fireEvent.click(button);
+
+			await waitFor(() => expect(window.history.state).toEqual({ v: 2 }));
+			expect(observedState).toEqual({ v: 2 });
+			expect(window.history.length).toBe(historyLength);
+			expect(window.location.pathname).toBe('/tasks');
+		},
+		TEST_TIMEOUT
+	);
 });
 
 describe('Link component', () => {
