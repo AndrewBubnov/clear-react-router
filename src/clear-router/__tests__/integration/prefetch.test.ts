@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
 import { createPrefetch } from '../../runtime/prefetch';
 import { create } from '../../create';
@@ -48,6 +48,86 @@ describe('prefetch', () => {
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
 		prefetch = createPrefetch(state, revalidateCache);
+	});
+
+	afterEach(() => {
+		routerConfig.defaultBeforeLoad = undefined;
+	});
+
+	it('runs defaultBeforeLoad before the leaf beforeLoad and loads when allowed', async () => {
+		const calls: string[] = [];
+		const loader = vi.fn().mockResolvedValue('prefetched');
+		const routeItem = createMockRouteItem({
+			loader,
+			beforeLoad: () => {
+				calls.push('leaf');
+			},
+		});
+		routerConfig.configure({
+			routes: [routeItem],
+			defaultBeforeLoad: () => {
+				calls.push('default');
+			},
+		});
+
+		await prefetch({ pathname: '/test' });
+
+		expect(calls).toEqual(['default', 'leaf']);
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(state.loaderMap.has('/test')).toBe(true);
+	});
+
+	it('skips the loader, preload and cache when beforeLoad redirects', async () => {
+		const loader = vi.fn().mockResolvedValue('secret');
+		const preloadElement = vi.fn().mockResolvedValue({ default: () => null });
+		const beforeLoad = vi.fn(({ redirect }) => redirect('/login'));
+		const routeItem = createMockRouteItem({ loader, preloadElement, beforeLoad });
+		const loginRoute = createMockRouteItem({ path: '/login', pattern: '/login' });
+		routerConfig.configure({ routes: [routeItem, loginRoute] });
+
+		await expect(prefetch({ pathname: '/test' })).resolves.toBeUndefined();
+
+		expect(beforeLoad).toHaveBeenCalledTimes(1);
+		expect(preloadElement).not.toHaveBeenCalled();
+		expect(loader).not.toHaveBeenCalled();
+		expect(state.loaderMap.size).toBe(0);
+		expect(state.routeDataState.getState().location.pathname).toBe('/');
+	});
+
+	it('resolves quietly and caches nothing when beforeLoad throws', async () => {
+		const loader = vi.fn().mockResolvedValue('secret');
+		const routeItem = createMockRouteItem({
+			loader,
+			beforeLoad: async () => {
+				throw new Error('denied');
+			},
+		});
+		routerConfig.configure({ routes: [routeItem] });
+
+		await expect(prefetch({ pathname: '/test' })).resolves.toBeUndefined();
+
+		expect(loader).not.toHaveBeenCalled();
+		expect(state.loaderMap.size).toBe(0);
+	});
+
+	it('skips the loader when the prefetch is aborted during beforeLoad', async () => {
+		let resolveGuard!: () => void;
+		const loader = vi.fn().mockResolvedValue('secret');
+		const routeItem = createMockRouteItem({
+			loader,
+			beforeLoad: () => new Promise<void>(resolve => (resolveGuard = resolve)),
+		});
+		routerConfig.configure({ routes: [routeItem] });
+		const controller = new AbortController();
+
+		const pending = prefetch({ pathname: '/test' }, controller.signal);
+		await vi.waitFor(() => expect(resolveGuard).toBeDefined());
+		controller.abort();
+		resolveGuard();
+		await pending;
+
+		expect(loader).not.toHaveBeenCalled();
+		expect(state.loaderMap.size).toBe(0);
 	});
 
 	it('fetches data for valid route', async () => {

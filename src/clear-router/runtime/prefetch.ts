@@ -1,11 +1,12 @@
+import { routerConfig } from '../config/routerConfig';
 import { findRoute } from '../utils/findRoute';
-import { isMobile } from '../utils/utils';
-import { RevalidateCache, RouterState, Location } from '../types';
+import { getPartialLoaderArgs, isMobile } from '../utils/utils';
+import { BeforeLoad, RevalidateCache, RouterState, Location } from '../types';
 
 const MOBILE_PREFETCH_CONCURRENCY = 2;
 const DESKTOP_PREFETCH_CONCURRENCY = 4;
 
-export const createPrefetch = ({ routeDataState }: RouterState, revalidateCache: RevalidateCache) => {
+export const createPrefetch = ({ routeDataState, contextState }: RouterState, revalidateCache: RevalidateCache) => {
 	const queue: (() => Promise<void>)[] = [];
 	let active = 0;
 
@@ -14,7 +15,26 @@ export const createPrefetch = ({ routeDataState }: RouterState, revalidateCache:
 		if (!item) return;
 		const currentLocation = routeDataState.getState().location;
 		if (location.pathname === currentLocation.pathname && location.search === currentLocation.search) return;
+		// Guards decide whether protected data may be fetched. Prefetch never commits
+		// a redirect: a redirect or thrown denial just drops this warmup quietly.
+		let redirected = false;
+		const redirect = async () => {
+			redirected = true;
+		};
+		const guardSignal = signal ?? new AbortController().signal;
+		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
+			await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, location, item), signal: guardSignal });
+		};
+		try {
+			const { defaultBeforeLoad } = routerConfig;
+			if (defaultBeforeLoad) await runBeforeLoad(defaultBeforeLoad);
+			if (!redirected && item.beforeLoad) await runBeforeLoad(item.beforeLoad);
+		} catch {
+			return;
+		}
+		if (redirected || signal?.aborted) return;
 		await item.preloadElement?.();
+		if (signal?.aborted) return;
 		await revalidateCache({ routeItem: item, location, reason: 'prefetch', signal });
 	};
 

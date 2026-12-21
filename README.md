@@ -384,6 +384,8 @@ Extra `data-*` and `aria-*` props passed to `<Link>` (e.g. `aria-label="About se
 
 > A prefetched entry is considered fresh for the built-in grace window (30 seconds; never shortened by the route's `staleTime`) unless the route is flagged `externalCache`, in which case every navigation re-runs the loader — see [External data cache](#external-data-cache-tanstack-query). The first navigation within the window reuses the entry without running the loader; after that, the route's normal `staleTime` applies (by default `0`, so the next revisit revalidates). A longer route `staleTime` is never shortened by prefetching.
 >
+> Prefetch runs guards first: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. A redirect or thrown denial silently drops the prefetch — no navigation, no lazy preload, no loader and no cache entry.
+>
 > These strategies belong to `<Link>` — they warm routes the user is already looking at. Interactive elements that navigate without a `<Link>` (table rows, cards, dropdown items) and idle warmup are covered by [`usePrefetch()`](#useprefetch).
 
 > **Important**: `prefetch="render"` should be used sparingly, as it preloads data immediately when the link is rendered, which may cause unnecessary network requests.
@@ -793,6 +795,7 @@ Semantics:
 - Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a `Location` object — same grammar as `useNavigate` minus back/typed-path.
 - The returned function never changes identity between renders, so it can live in effect dependency arrays.
 - An optional second argument accepts an `AbortSignal` (e.g. a controller aborted on unmount).
+- Guards run before warming: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. A redirect or thrown denial skips the prefetch quietly (no navigation, lazy preload, loader or cache entry).
 - Best-effort, not navigation: an invalid target resolves quietly, loader errors are swallowed — do not build UI state on the result.
 
 Use `usePrefetch` for warming; `invalidate()` with a concrete uncached path also fetches, but writes the entry with the route's own `staleTime` (default `0`, stale instantly) — that warmup bought nothing. Full contract: the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#prefetch).

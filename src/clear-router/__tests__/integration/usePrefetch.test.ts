@@ -66,6 +66,23 @@ describe('usePrefetch', () => {
 		);
 	});
 
+	it('runs guards before the loader and skips a denied route', async () => {
+		const beforeLoad = vi.fn(({ redirect }) => redirect('/login'));
+		const loader = vi.fn().mockResolvedValue('secret');
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/admin', pattern: '/admin', beforeLoad, loader }),
+				createMockRouteItem({ path: '/login', pattern: '/login' }),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+
+		await instance.hooks.usePrefetch()('/admin');
+
+		expect(beforeLoad).toHaveBeenCalledTimes(1);
+		expect(loader).not.toHaveBeenCalled();
+	});
+
 	it('does not prefetch the current location', async () => {
 		const loader = vi.fn().mockResolvedValue('heavy data');
 		routerConfig.configure({ routes: [createMockRouteItem({ path: '/heavy', pattern: '/heavy', loader })] });

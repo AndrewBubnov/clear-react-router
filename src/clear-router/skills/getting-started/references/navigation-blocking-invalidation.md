@@ -113,6 +113,11 @@ to a key whose prefetch is still in flight rides that flight instead of restarti
 (if the prefetch is aborted mid-ride, the navigation falls back to its own flight), and
 visiting a landed prefetch demotes the entry to the route's own stale policy.
 
+Prefetch runs guards before warming: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`.
+A guard redirect or throw silently drops the prefetch — no navigation is committed, and no lazy
+preload, loader or cache entry happens. Guard side effects (`setContext`, fetch) do run, so keep
+them idempotent and cheap on hover.
+
 `usePrefetch()` extends `<Link prefetch>` machinery to triggers a link cannot express. The main
 case is navigation that never goes through `<Link>` — a table row, kanban card or dropdown item
 that navigates with `onClick` has no hover prefetch today; restore it at the element:

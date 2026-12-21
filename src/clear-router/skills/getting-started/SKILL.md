@@ -131,6 +131,8 @@ below):
   a prefetch never supersedes a running flight. `usePrefetch()` extends the same machinery to
   triggers a link cannot express — a table row, card or dropdown item that navigates with
   `onClick` gets hover prefetch via `onMouseEnter` — plus idle warmup (`requestIdleCallback`).
+  Prefetch runs `defaultBeforeLoad` then the matched leaf's `beforeLoad`; a redirect or thrown
+  denial silently skips the warmup (no navigation, preload, loader or cache entry).
   Code (lazy chunks) is always worth warming; loader data only near the visit (30s grace) or
   with a long route `staleTime`. Do not use `invalidate()` as a warmer — its entry gets the
   route's own `staleTime`, which is `0` by default, so the warmed data is stale before the visit.

@@ -72,6 +72,9 @@ Single maintainer project — keep changes small, consistent and verified.
   layout/redirect node: it renders nothing, its index child (`path: ''`) serves the section URL, and
   its `beforeLoad` still runs when it is the sole match. Dev warning fires for an index child under a
   parent that has its own element; the shadowing check skips element-less routes (they cannot shadow).
+- **Prefetch runs guards**: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`, before
+  `preloadElement`/loader. A redirect or thrown denial silently drops the prefetch (no navigation,
+  preload, loader or cache entry).
 - **Invalidation blast radius**: `invalidate(path)` includes cached children by default
   (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
   never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
