@@ -105,6 +105,10 @@ Single maintainer project — keep changes small, consistent and verified.
   `subscribeCacheSnapshotTracking` listeners when `enableCacheSnapshot` changes; `syncCacheSnapshot`
   clears `cacheSnapshotState` to `[]` while disabled and rebuilds it from the current cache when
   re-enabled. Never leave a frozen pre-disable snapshot readable.
+- **Blockers form an owner stack**: the last-mounted `useBlocker` owns the shared blocker state.
+  Unmounting or changing `shouldBlock` on a lower blocker must not release the owner's block; when
+  the owner unmounts, fall back to the last remaining mounted blocker (or `unblocked`), clear the
+  pending target, and expose that remaining owner's state. Keep the one-blocker-per-screen recommendation.
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.

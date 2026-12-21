@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
 import { useLocation } from './useLocation';
-import { BlockerState, Location } from '../types';
+import { BlockerState, Location, SetStateFn } from '../types';
 
 type UseBlockerReturnValue = {
 	state: BlockerState;
@@ -15,6 +15,20 @@ type BlockerCallback = {
 	context: Record<string, unknown>;
 };
 
+type BlockerOwner = { shouldBlock: boolean };
+
+// The last-mounted blocker owns the shared state ("last mounted wins"). Keep the
+// mounted instances in order so removing or updating a lower one cannot release
+// the block held by the topmost remaining owner.
+const blockerOwners: BlockerOwner[] = [];
+
+const applyTopBlocker = (setBlockerState: SetStateFn<BlockerState>, setNextLocation: SetStateFn<Location | null>) => {
+	const shouldBlock = blockerOwners[blockerOwners.length - 1]?.shouldBlock ?? false;
+	setBlockerState(shouldBlock ? 'charged' : 'unblocked');
+	// Any pending target belonged to the previous effective blocker.
+	setNextLocation(null);
+};
+
 export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBlockerReturnValue => {
 	const {
 		hooks: { useBlockerState, useContextState, useBlockedTargetState },
@@ -25,30 +39,32 @@ export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBl
 	const [nextLocation, setNextLocation] = useBlockedTargetState();
 	const [context] = useContextState();
 	const location = useLocation();
-	const wasArmedRef = useRef(false);
 
 	const args = useMemo(() => ({ location, nextLocation, context }), [context, location, nextLocation]);
 
 	const shouldBlock = blockerFn(args);
+	// The owner object is stable for the component's lifetime; effects update its
+	// latest decision after commit so an aborted render never mutates the stack.
+	const ownerRef = useRef<BlockerOwner>({ shouldBlock });
 
-	// The blocker state is a shared singleton: with several blockers mounted
-	// the last effect wins, so one armed blocker per screen is the contract.
 	useEffect(() => {
-		wasArmedRef.current = shouldBlock;
-		setBlockerState(shouldBlock ? 'charged' : 'unblocked');
-	}, [setBlockerState, shouldBlock]);
+		const owner = ownerRef.current;
+		blockerOwners.push(owner);
+		applyTopBlocker(setBlockerState, setNextLocation);
+		return () => {
+			const index = blockerOwners.lastIndexOf(owner);
+			if (index === -1) return;
+			const wasTop = index === blockerOwners.length - 1;
+			blockerOwners.splice(index, 1);
+			if (wasTop) applyTopBlocker(setBlockerState, setNextLocation);
+		};
+	}, [setBlockerState, setNextLocation]);
 
-	// An armed blocker that unmounts must release the shared state: otherwise
-	// it stays 'charged' (or 'blocked' with a pending target) with no dialog
-	// owner left to process/reset, cancelling every later navigation forever.
-	useEffect(
-		() => () => {
-			if (!wasArmedRef.current) return;
-			setBlockerState('unblocked');
-			setNextLocation(null);
-		},
-		[setBlockerState, setNextLocation]
-	);
+	useEffect(() => {
+		const owner = ownerRef.current;
+		owner.shouldBlock = shouldBlock;
+		if (blockerOwners[blockerOwners.length - 1] === owner) applyTopBlocker(setBlockerState, setNextLocation);
+	}, [setBlockerState, setNextLocation, shouldBlock]);
 
 	const processHandler = useCallback(async () => {
 		if (!nextLocation) return;

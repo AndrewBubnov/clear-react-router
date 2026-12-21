@@ -41,6 +41,51 @@ const unmountRoutes = () =>
 		{ path: '/other', element: <div>Other page</div> },
 	]);
 
+const BlockerA = ({ dirty }: { dirty: boolean }) => {
+	const { state } = useBlocker(() => dirty);
+	return <span data-testid="a-state">{state}</span>;
+};
+
+const BlockerB = ({ dirty }: { dirty: boolean }) => {
+	const { state } = useBlocker(() => dirty);
+	return <span data-testid="b-state">{state}</span>;
+};
+
+const MultiBlockerPage = () => {
+	const [showA, setShowA] = useState(true);
+	const [showB, setShowB] = useState(true);
+	const [aDirty, setADirty] = useState(true);
+	const [bDirty, setBDirty] = useState(true);
+
+	return (
+		<div>
+			{showA && <BlockerA dirty={aDirty} />}
+			{showB && <BlockerB dirty={bDirty} />}
+			<button data-testid="unmount-a" onClick={() => setShowA(false)}>
+				Unmount A
+			</button>
+			<button data-testid="unmount-b" onClick={() => setShowB(false)}>
+				Unmount B
+			</button>
+			<button data-testid="make-a-clean" onClick={() => setADirty(false)}>
+				Clean A
+			</button>
+			<button data-testid="make-b-clean" onClick={() => setBDirty(false)}>
+				Clean B
+			</button>
+			<Link to="/other" data-testid="multi-to-other">
+				Other
+			</Link>
+		</div>
+	);
+};
+
+const multiBlockerRoutes = () =>
+	createRouter([
+		{ path: '/', element: <MultiBlockerPage /> },
+		{ path: '/other', element: <div>Other page</div> },
+	]);
+
 describe('useBlocker', () => {
 	beforeEach(() => {
 		resetRouterState();
@@ -90,6 +135,56 @@ describe('useBlocker', () => {
 
 			fireEvent.click(screen.getByTestId('to-other'));
 			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps a later armed blocker charged when an earlier blocker unmounts',
+		async () => {
+			render(<Router routes={multiBlockerRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('unmount-a'));
+			await waitFor(() => expect(screen.queryByTestId('a-state')).not.toBeInTheDocument());
+			expect(screen.getByTestId('b-state')).toHaveTextContent('charged');
+
+			fireEvent.click(screen.getByTestId('multi-to-other'));
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'ignores a lower blocker becoming clean while the last-mounted blocker stays armed',
+		async () => {
+			render(<Router routes={multiBlockerRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('make-a-clean'));
+			expect(screen.getByTestId('b-state')).toHaveTextContent('charged');
+
+			fireEvent.click(screen.getByTestId('multi-to-other'));
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'falls back to an earlier armed blocker when the last-mounted blocker unmounts',
+		async () => {
+			render(<Router routes={multiBlockerRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('unmount-b'));
+			await waitFor(() => expect(screen.queryByTestId('b-state')).not.toBeInTheDocument());
+			await waitFor(() => expect(screen.getByTestId('a-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('multi-to-other'));
+			await waitFor(() => expect(screen.getByTestId('a-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
 		},
 		TEST_TIMEOUT
 	);

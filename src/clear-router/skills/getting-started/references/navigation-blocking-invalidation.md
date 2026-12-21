@@ -39,8 +39,10 @@ The callback receives `{ location, nextLocation, context }` and returns whether 
 should be blocked — re-evaluated on every render, so plain booleans work. When armed,
 the next navigation (links, programmatic, browser Back) suspends; show a dialog on
 `state === 'blocked'`, then `process()` to continue to the target or `reset()` to stay
-armed. Use for dirty forms. One armed blocker per screen is the contract (shared
-singleton state); unmounting the armed blocker releases the block and any pending target.
+armed. Use for dirty forms. Prefer one armed blocker per screen (shared singleton state).
+If several are mounted, the last-mounted one owns the shared state; unmounting it clears
+its pending target and falls back to the last remaining mounted blocker. Unmounting a
+lower blocker or changing its callback never releases the owner's block.
 
 A render-prop wrapper avoids managing the effect yourself:
 

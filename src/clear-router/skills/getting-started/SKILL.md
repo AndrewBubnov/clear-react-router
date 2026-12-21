@@ -123,7 +123,8 @@ below):
   `defaultBeforeLoad`, `defaultAfterLoad`, shared context via `useRouterContext`.
 - **Blocking** — `useBlocker` for dirty forms: `unblocked` → `charged` → `blocked`,
   then `process()` / `reset()`. One armed blocker per screen (shared singleton
-  state); unmounting the armed blocker releases the block.
+  state); with several mounted, the last-mounted one owns the state, and unmounting
+  it falls back to the last remaining mounted blocker.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
   `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`).
   A successful action invalidates **only the route it ran on (plus its cached children)** — related screens
