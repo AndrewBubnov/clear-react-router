@@ -160,4 +160,55 @@ describe('cache snapshot', () => {
 
 		expect(result.current).toContainEqual(expect.objectContaining({ path: '/test', data: 'data' }));
 	});
+
+	it('clears the GC deadline in the snapshot when returning before the timer fires', async () => {
+		vi.useFakeTimers();
+		try {
+			const gcRoute = createMockRouteItem({
+				path: '/gc',
+				pattern: '/gc',
+				loader: vi.fn().mockResolvedValue('gc data'),
+				staleTime: Infinity,
+				gcTime: 5000,
+			});
+			const otherRoute = createMockRouteItem({
+				path: '/other',
+				pattern: '/other',
+				loader: vi.fn().mockResolvedValue('other data'),
+			});
+			routerConfig.configure({ routes: [gcRoute, otherRoute], enableCacheSnapshot: true });
+			const instance = createRouterInstance(useSyncExternalStore);
+			const { result } = renderHook(() => instance.hooks.useCacheSnapshot());
+
+			await act(async () => {
+				await instance.runtime.navigate({ pathname: '/gc' });
+			});
+			await act(async () => {
+				await instance.runtime.navigate({ pathname: '/other' });
+			});
+			expect(result.current).toContainEqual(
+				expect.objectContaining({
+					path: '/gc',
+					gcExpiresAt: Date.now() + 5000,
+					gcDuration: 5000,
+				})
+			);
+
+			await act(async () => {
+				await instance.runtime.navigate({ pathname: '/gc' });
+			});
+
+			expect(result.current).toContainEqual(
+				expect.objectContaining({
+					path: '/gc',
+					data: 'gc data',
+					gcExpiresAt: undefined,
+					gcDuration: undefined,
+				})
+			);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

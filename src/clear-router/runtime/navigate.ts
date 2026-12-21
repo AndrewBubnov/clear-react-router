@@ -289,6 +289,7 @@ export const createNavigate = (
 			gcExpiresAt: undefined,
 			gcDuration: undefined,
 		});
+		syncCacheSnapshot();
 	};
 
 	const navigate = async (rawLocation: Location & { replace?: boolean }) => {

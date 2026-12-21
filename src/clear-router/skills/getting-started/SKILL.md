@@ -145,7 +145,8 @@ below):
 - **View transitions** — `isAnimated` / `animationDuration` wrap navigations in
   `startViewTransition`.
 - **Cache observability** — `useCacheSnapshot()` + `enableCacheSnapshot` expose live
-  cache entries (path, freshness, reason) for devtools UIs.
+  cache entries (path, freshness, reason) for devtools UIs. `gcExpiresAt`/`gcDuration`
+  exist only while a GC timer is armed; returning before `gcTime` expires clears them.
 
 ## Essential constraints
 
