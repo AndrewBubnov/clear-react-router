@@ -67,6 +67,7 @@ export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBl
 	}, [setBlockerState, setNextLocation, shouldBlock]);
 
 	const processHandler = useCallback(async () => {
+		if (blockerOwners[blockerOwners.length - 1] !== ownerRef.current) return;
 		if (!nextLocation) return;
 		const target = nextLocation;
 		setBlockerState('unblocked');
@@ -75,6 +76,7 @@ export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBl
 	}, [navigate, nextLocation, setBlockerState, setNextLocation]);
 
 	const resetHandler = useCallback(() => {
+		if (blockerOwners[blockerOwners.length - 1] !== ownerRef.current) return;
 		setBlockerState('charged');
 		setNextLocation(null);
 	}, [setBlockerState, setNextLocation]);

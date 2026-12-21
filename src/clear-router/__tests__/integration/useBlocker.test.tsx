@@ -42,13 +42,33 @@ const unmountRoutes = () =>
 	]);
 
 const BlockerA = ({ dirty }: { dirty: boolean }) => {
-	const { state } = useBlocker(() => dirty);
-	return <span data-testid="a-state">{state}</span>;
+	const { state, process, reset } = useBlocker(() => dirty);
+	return (
+		<>
+			<span data-testid="a-state">{state}</span>
+			<button data-testid="a-process" onClick={process}>
+				Process A
+			</button>
+			<button data-testid="a-reset" onClick={reset}>
+				Reset A
+			</button>
+		</>
+	);
 };
 
 const BlockerB = ({ dirty }: { dirty: boolean }) => {
-	const { state } = useBlocker(() => dirty);
-	return <span data-testid="b-state">{state}</span>;
+	const { state, process, reset } = useBlocker(() => dirty);
+	return (
+		<>
+			<span data-testid="b-state">{state}</span>
+			<button data-testid="b-process" onClick={process}>
+				Process B
+			</button>
+			<button data-testid="b-reset" onClick={reset}>
+				Reset B
+			</button>
+		</>
+	);
 };
 
 const MultiBlockerPage = () => {
@@ -185,6 +205,48 @@ describe('useBlocker', () => {
 			fireEvent.click(screen.getByTestId('multi-to-other'));
 			await waitFor(() => expect(screen.getByTestId('a-state')).toHaveTextContent('blocked'));
 			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps a blocked target when a lower blocker unmounts',
+		async () => {
+			render(<Router routes={multiBlockerRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('multi-to-other'));
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('blocked'));
+
+			fireEvent.click(screen.getByTestId('unmount-a'));
+			await waitFor(() => expect(screen.queryByTestId('a-state')).not.toBeInTheDocument());
+			expect(screen.getByTestId('b-state')).toHaveTextContent('blocked');
+
+			fireEvent.click(screen.getByTestId('b-process'));
+			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'ignores process and reset on a lower blocker',
+		async () => {
+			render(<Router routes={multiBlockerRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('multi-to-other'));
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('blocked'));
+
+			fireEvent.click(screen.getByTestId('a-process'));
+			await waitFor(() => expect(screen.getByTestId('b-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
+
+			fireEvent.click(screen.getByTestId('a-reset'));
+			expect(screen.getByTestId('b-state')).toHaveTextContent('blocked');
+			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
+
+			fireEvent.click(screen.getByTestId('b-process'));
+			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
 		},
 		TEST_TIMEOUT
 	);

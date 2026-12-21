@@ -887,7 +887,7 @@ useEffect(() => {
 
 > Works for programmatic navigation and browser Back/Forward alike — including the case where the URL already changed via Back/Forward, which the library reverts until `process()` or `reset()` is called.
 >
-> **Prefer one blocker per page.** The blocked state is global (a single store, by design): with several mounted `useBlocker` hooks, the last-mounted one owns the state — its callback decides `charged`/`unblocked`. Unmounting the owner clears its pending target and falls back to the last remaining mounted blocker; unmounting or changing a lower blocker never releases the owner's block. For conditional blocking, prefer one blocker callback over mounting several.
+> **Prefer one blocker per page.** The blocked state is global (a single store, by design): with several mounted `useBlocker` hooks, the last-mounted one owns the state — its callback decides `charged`/`unblocked`, and only its `process()`/`reset()` settle the block. Unmounting the owner clears its pending target and falls back to the last remaining mounted blocker; unmounting or changing a lower blocker never releases the owner's block. For conditional blocking, prefer one blocker callback over mounting several.
 
 If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocker` in a small render-prop component — the example lives in the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#blocking-useblocker).
 

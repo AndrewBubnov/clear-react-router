@@ -108,7 +108,8 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Blockers form an owner stack**: the last-mounted `useBlocker` owns the shared blocker state.
   Unmounting or changing `shouldBlock` on a lower blocker must not release the owner's block; when
   the owner unmounts, fall back to the last remaining mounted blocker (or `unblocked`), clear the
-  pending target, and expose that remaining owner's state. Keep the one-blocker-per-screen recommendation.
+  pending target, and expose that remaining owner's state. Only the current owner's `process()`/`reset()`
+  may settle the block. Keep the one-blocker-per-screen recommendation.
 - **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
   ref; only the latest attempt may write `data`/`error`. `isPending` tracks the number of active runs
   so a slow older run keeps the indicator on until it settles (it must not overwrite the latest result).

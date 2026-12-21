@@ -42,7 +42,8 @@ the next navigation (links, programmatic, browser Back) suspends; show a dialog 
 armed. Use for dirty forms. Prefer one armed blocker per screen (shared singleton state).
 If several are mounted, the last-mounted one owns the shared state; unmounting it clears
 its pending target and falls back to the last remaining mounted blocker. Unmounting a
-lower blocker or changing its callback never releases the owner's block.
+lower blocker or changing its callback never releases the owner's block, and only the
+owner's `process()`/`reset()` settle it.
 
 A render-prop wrapper avoids managing the effect yourself:
 
