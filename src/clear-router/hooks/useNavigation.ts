@@ -13,7 +13,8 @@ export const useNavigation = () => {
 	useEffect(() => {
 		const handler = async (event: PopStateEvent) => {
 			const newLocation = parseWindowLocation((event.target as Window).location);
-			const prevLocation = { pathname: location.pathname, search: location.search };
+			const committedLocation = router.runtime.getLastCommittedLocation();
+			const prevLocation = committedLocation && { ...committedLocation };
 
 			if (skipForwardPop.current) {
 				skipForwardPop.current = false;

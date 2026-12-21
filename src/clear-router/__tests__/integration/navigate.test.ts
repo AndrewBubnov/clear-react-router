@@ -33,6 +33,7 @@ const createMockRouterState = (): RouterState => ({
 	contextState: create<Record<string, unknown>>({}),
 	blockerState: create<BlockerState>('unblocked'),
 	blockedTargetState: create<Location | null>(null),
+	lastCommittedLocation: undefined,
 	cacheSnapshotState: create<CacheSnapshot>([]),
 	loaderMap: new Map<string, LoaderStateItem>(),
 	loadingPromises: new Map<string, LoadingPromise>(),
@@ -144,6 +145,73 @@ describe('navigate', () => {
 			pathname: '/a',
 			search: '?tab=1',
 		});
+	});
+
+	it('keeps prevLocation on the last committed page when a pending navigation is superseded', async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		const routes = [
+			createMockRouteItem({ path: '/clients', pattern: '/clients' }),
+			createMockRouteItem({ path: '/slow/1', pattern: '/slow/1', loader }),
+			createMockRouteItem({ path: '/slow/2', pattern: '/slow/2', loader }),
+		];
+		routerConfig.configure({ routes });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/clients' });
+		const first = navigate({ pathname: '/slow/1' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(state.routeDataState.getState().status).toBe('pending');
+		const second = navigate({ pathname: '/slow/2' });
+		await vi.advanceTimersByTimeAsync(0);
+
+		resolvers.forEach(resolve => resolve('data'));
+		await Promise.all([first, second]);
+
+		expect(state.routeDataState.getState().location.pathname).toBe('/slow/2');
+		expect(state.routeDataState.getState().location.prevLocation).toEqual({
+			pathname: '/clients',
+			search: '',
+		});
+	});
+
+	it('useNavigate keeps prevLocation on the last committed page across superseded pending navigations', async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/clients', pattern: '/clients' }),
+				createMockRouteItem({ path: '/slow/1', pattern: '/slow/1', loader }),
+				createMockRouteItem({ path: '/slow/2', pattern: '/slow/2', loader }),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+		const { result } = renderHook(() => instance.hooks.useNavigate());
+
+		await act(async () => {
+			await result.current('/clients');
+		});
+		const first = result.current('/slow/1');
+		await vi.advanceTimersByTimeAsync(0);
+		const second = result.current('/slow/2');
+		await vi.advanceTimersByTimeAsync(0);
+		const third = result.current('/slow/1');
+		await vi.advanceTimersByTimeAsync(0);
+
+		resolvers.forEach(resolve => resolve('data'));
+		await act(async () => {
+			await Promise.all([first, second, third]);
+		});
+
+		const { location } = instance.hooks.useRouteData();
+		expect(location.pathname).toBe('/slow/1');
+		expect(location.prevLocation).toEqual({ pathname: '/clients', search: '' });
 	});
 
 	it('commits the retry attempt result when the first loader attempt fails', async () => {

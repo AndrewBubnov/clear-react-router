@@ -683,7 +683,7 @@ Returns the current location `{ pathname, search, state, prevLocation }` (`prevL
 
 #### Where you came from
 
-Every `location` carries `prevLocation` — the pathname and search of the route you navigated away from. Useful for a contextual "Back" link (`<Link to={location.prevLocation?.pathname ?? '/'}>← Back</Link>`) or redirect logic in `beforeLoad`. `prevLocation` reflects only the immediately preceding route — it doesn't accumulate a full navigation history, and it's `undefined` on the very first render.
+Every `location` carries `prevLocation` — the pathname and search of the last committed route you navigated away from. Pending navigations that were superseded before committing never become `prevLocation`. Useful for a contextual "Back" link (`<Link to={location.prevLocation?.pathname ?? '/'}>← Back</Link>`) or redirect logic in `beforeLoad`. `prevLocation` reflects only the immediately preceding route — it doesn't accumulate a full navigation history, and it's `undefined` on the very first render.
 
 ### `useLoaderState<T>()`
 

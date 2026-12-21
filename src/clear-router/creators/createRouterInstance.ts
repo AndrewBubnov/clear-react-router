@@ -51,6 +51,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		contextState: create<Record<string, unknown>>({}),
 		blockerState: create<BlockerState>('unblocked'),
 		blockedTargetState: create<Location | null>(null),
+		lastCommittedLocation: undefined,
 		cacheSnapshotState,
 		loaderMap,
 		loadingPromises,
@@ -105,7 +106,8 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	// effect dependencies do not churn on every render.
 	const navigateFromHook = async (arg: NavigationLocation | NavigatePathInput | string | -1) => {
 		const { location } = routerState.routeDataState.getState();
-		const prevLocation = { pathname: location.pathname, search: location.search };
+		const committedLocation = routerState.lastCommittedLocation;
+		const prevLocation = committedLocation && { ...committedLocation };
 		if (arg === -1) return history.go(arg);
 		if (typeof arg === 'string') {
 			// The search part keeps its leading '?' - Location.search carries
@@ -136,6 +138,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			prefetch,
 			syncCacheSnapshot,
 			resetRouterState,
+			getLastCommittedLocation: () => routerState.lastCommittedLocation,
 		},
 		hooks: {
 			useBlockerState: () => useGlobalState<BlockerState>(routerState.blockerState, synchronizer),

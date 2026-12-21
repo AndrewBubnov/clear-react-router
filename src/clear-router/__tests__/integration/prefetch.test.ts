@@ -28,6 +28,7 @@ const createMockRouterState = (): RouterState => ({
 	contextState: create<Record<string, unknown>>({}),
 	blockerState: create<BlockerState>('unblocked'),
 	blockedTargetState: create<Location | null>(null),
+	lastCommittedLocation: undefined,
 	cacheSnapshotState: create<CacheSnapshot>([]),
 	loaderMap: new Map<string, LoaderStateItem>(),
 	loadingPromises: new Map<string, LoadingPromise>(),

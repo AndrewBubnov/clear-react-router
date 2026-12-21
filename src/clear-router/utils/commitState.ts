@@ -8,8 +8,9 @@ type CommitState = {
 };
 
 export const createCommitState =
-	({ routeDataState, blockerState }: RouterState) =>
+	(state: RouterState) =>
 	({ routeItem, loaderStateValue, location, replace }: CommitState) => {
+		const { routeDataState, blockerState } = state;
 		const isError = loaderStateValue.loaderError || loaderStateValue.beforeLoadError;
 		routeDataState.setState({
 			routeItem,
@@ -17,6 +18,7 @@ export const createCommitState =
 			status: isError ? 'error' : 'active',
 			loaderState: loaderStateValue,
 		});
+		state.lastCommittedLocation = { pathname: location.pathname, search: location.search ?? '' };
 		if (blockerState.getState() === 'blocked') blockerState.setState('unblocked');
 		const fullPath = location.search ? `${location.pathname}${location.search}` : location.pathname;
 		if (fullPath === window.location.pathname + window.location.search) return;

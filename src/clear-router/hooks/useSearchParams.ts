@@ -97,7 +97,7 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 					pathname: live.pathname,
 					search: targetSearch,
 					state: live.state,
-					prevLocation: { pathname: live.pathname, search: live.search },
+					prevLocation: router.runtime.getLastCommittedLocation(),
 					replace: options?.replace,
 				});
 			};

@@ -54,7 +54,8 @@ Single maintainer project — keep changes small, consistent and verified.
   and `setSearchParams`-style flows must update `routeItemDataState` next to `pushState`/`replaceState`.
   A `beforeLoad` redirect inherits the navigation mode: push during a push navigation
   (Back skips the guarded URL), replace on initial load/Back-Forward/explicit replace.
-  Never add a second source of truth for the URL.
+  `prevLocation` derives from `lastCommittedLocation` (updated only by a final commit),
+  never from a pending/optimistic target. Never add a second source of truth for the URL.
 - **Status semantics**: `routeItemData.status` ∈ idle|pending|active|optimistic|error. Element renders only
   with matching `loaderState` — see `prepareNavigation` branches; keep them paired in the same commit.
   Exception: `keepPreviousData: true` on the route keeps the previous loader data on screen during

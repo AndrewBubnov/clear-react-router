@@ -54,14 +54,17 @@ export const createNavigate = (
 		return { nextItem, params };
 	};
 
-	const beforeLoad = async (routeItem: RouteItem | undefined, nextLocation: Location, replaceOnRedirect: boolean) => {
+	const beforeLoad = async (
+		routeItem: RouteItem | undefined,
+		nextLocation: Location,
+		replaceOnRedirect: boolean,
+		prevLocation: Location['prevLocation']
+	) => {
 		const { defaultBeforeLoad } = routerConfig;
 		// One signal per navigation: the next navigate's createSignal supersedes it.
 		const signal = createSignal();
 		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
 			const redirect = async (redirected: Location | string) => {
-				const { location } = routeDataState.getState();
-				const prevLocation = { pathname: location.pathname, search: location.search };
 				// A redirect inherits the navigation mode: on a push navigation the
 				// target is pushed (the user never saw the intermediate URL, so Back
 				// skips it), while initial load, Back/Forward and replace navigations
@@ -287,12 +290,9 @@ export const createNavigate = (
 	const navigate = async (rawLocation: Location & { replace?: boolean }) => {
 		// `replace` is a navigation option, not part of the stored location.
 		const { replace: replaceEntry, prevLocation: rawPrevLocation, ...locationFields } = rawLocation;
-		const currentLocation = routeDataState.getState().location;
-		const prevLocation =
+		const prevLocation: Location['prevLocation'] =
 			rawPrevLocation ??
-			(currentLocation.pathname !== undefined
-				? { pathname: currentLocation.pathname, search: currentLocation.search }
-				: undefined);
+			(routerState.lastCommittedLocation && { ...routerState.lastCommittedLocation });
 		const nextLocation: Location = {
 			...locationFields,
 			search: rawLocation.search ?? '',
@@ -312,7 +312,8 @@ export const createNavigate = (
 		const beforeLoadError = await beforeLoad(
 			nextItem,
 			nextLocation,
-			replaceEntry === true || alreadyAtNextLocation
+			replaceEntry === true || alreadyAtNextLocation,
+			prevLocation
 		);
 		if (seq !== navigationSeq) return;
 		const previousRouteData = routeDataState.getState();

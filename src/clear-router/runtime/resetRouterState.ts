@@ -25,6 +25,7 @@ export const createResetRouterState =
 	state.contextState.setState({});
 	state.blockerState.setState('unblocked');
 	state.blockedTargetState.setState(null);
+	state.lastCommittedLocation = undefined;
 	state.cacheSnapshotState.setState([]);
 	resetMissedInvalidationWarnings();
 	routerConfig.resetGeneration++;

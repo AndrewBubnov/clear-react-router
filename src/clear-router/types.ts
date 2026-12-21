@@ -101,6 +101,8 @@ export type Location = {
 	prevLocation?: Omit<Location, 'state' | 'prevLocation'>;
 };
 
+export type CommittedLocation = { pathname: string; search: string };
+
 export type BlockerState = 'blocked' | 'unblocked' | 'charged';
 
 export type CacheReason = 'navigation' | 'prefetch' | 'invalidate' | 'polling';
@@ -207,6 +209,7 @@ export type RouterState = {
 	contextState: Store<Record<string, unknown>>;
 	blockerState: Store<BlockerState>;
 	blockedTargetState: Store<Location | null>;
+	lastCommittedLocation: CommittedLocation | undefined;
 	cacheSnapshotState: Store<CacheSnapshot>;
 	loaderMap: Map<string, LoaderStateItem>;
 	loadingPromises: Map<string, LoadingPromise>;
@@ -223,6 +226,8 @@ export type RouterType = {
 		cancelInFlight(): void;
 		/** Clears every store: loader cache, context, blocker, scroll positions; route goes back to idle at the pristine location. */
 		resetRouterState(): void;
+		/** Internal: last committed screen location, unaffected by pending/optimistic navigation targets. */
+		getLastCommittedLocation(): CommittedLocation | undefined;
 	};
 	hooks: {
 		useBlockerState(): ReturnType<typeof useGlobalState<BlockerState>>;
