@@ -147,6 +147,8 @@ below):
 - **Cache observability** — `useCacheSnapshot()` + `enableCacheSnapshot` expose live
   cache entries (path, freshness, reason) for devtools UIs. `gcExpiresAt`/`gcDuration`
   exist only while a GC timer is armed; returning before `gcTime` expires clears them.
+  Turning `enableCacheSnapshot` off clears the snapshot immediately; turning it back on
+  rebuilds it from the current cache.
 
 ## Essential constraints
 

@@ -98,6 +98,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Cache snapshot mirrors every exposed `loaderMap` mutation**: when a navigation cancels an armed
   GC timer in `clearCurrentGcTimeout`, call `syncCacheSnapshot()` after writing the entry so
   devtools never keep a stale `gcExpiresAt`/`gcDuration` deadline (see `cacheSnapshot.test.ts`).
+- **Cache snapshot flag transitions are live**: `routerConfig.configure` notifies
+  `subscribeCacheSnapshotTracking` listeners when `enableCacheSnapshot` changes; `syncCacheSnapshot`
+  clears `cacheSnapshotState` to `[]` while disabled and rebuilds it from the current cache when
+  re-enabled. Never leave a frozen pre-disable snapshot readable.
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.

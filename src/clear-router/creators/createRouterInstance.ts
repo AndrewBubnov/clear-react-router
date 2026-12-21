@@ -17,7 +17,7 @@ import {
 	toCacheKey,
 } from '../utils/utils';
 import { EMPTY_LOADER_STATE, WINDOW_LEFT, WINDOW_TOP } from '../constants';
-import { routerConfig } from '../config/routerConfig';
+import { routerConfig, subscribeCacheSnapshotTracking } from '../config/routerConfig';
 import {
 	BlockerState,
 	CacheSnapshot,
@@ -58,9 +58,16 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	};
 
 	const syncCacheSnapshot = () => {
-		if (routerConfig.enableCacheSnapshot)
+		if (routerConfig.enableCacheSnapshot) {
 			cacheSnapshotState.setState(createCacheSnapshot(loaderMap, loadingPromises));
+		} else {
+			cacheSnapshotState.setState(prevState => (prevState.length ? [] : prevState));
+		}
 	};
+	// Router props update routerConfig in a layout effect. React to the flag
+	// transition so disabling clears the public snapshot and enabling rebuilds it
+	// from the current cache without waiting for the next cache mutation.
+	subscribeCacheSnapshotTracking(syncCacheSnapshot);
 	const revalidateCache = createRevalidateCache(routerState, syncCacheSnapshot);
 	// One publication gate for the whole instance: background refreshes may not
 	// create their own copy of the ownership rule.

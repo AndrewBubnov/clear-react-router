@@ -735,6 +735,7 @@ Notes:
 - Entries appear for in-flight first loads too (`data: undefined`, `isCached: false`, `isLoading: true`), so a devtool never misses a request.
 - A cached entry being revalidated has `isCached: true` and `isLoading: true`; read `data` to show the previous result while it refreshes.
 - `gcExpiresAt` and `gcDuration` are present only while a GC timer is armed for an entry; returning to a `gcTime` route before the timer fires cancels it and clears both fields in the snapshot.
+- Turning `enableCacheSnapshot` off clears the snapshot immediately (including entries collected before); turning it back on rebuilds it from the current cache.
 - Mounting the hook refreshes the snapshot, so a panel opened after navigation still sees existing entries.
 - `enableCacheSnapshot` is process-wide (the router is a singleton): if several `<Router>`s render with different values, the last rendered one wins. Enable it only when a consumer is actually mounted.
 

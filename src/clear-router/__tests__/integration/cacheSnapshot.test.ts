@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { useSyncExternalStore } from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { createElement, useSyncExternalStore } from 'react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { createRouterInstance } from '../../creators/createRouterInstance';
 import { routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem } from '../common';
+import { Router, useCacheSnapshot } from '../../index';
 
 describe('cache snapshot', () => {
 	beforeEach(() => {
@@ -144,6 +145,62 @@ describe('cache snapshot', () => {
 		expect(result.current).toEqual([]);
 	});
 
+	it('clears the snapshot when enableCacheSnapshot is turned off and rebuilds it when turned on', async () => {
+		const route = createMockRouteItem({ loader: vi.fn().mockResolvedValue('data') });
+		routerConfig.configure({ routes: [route], enableCacheSnapshot: true });
+		const instance = createRouterInstance(useSyncExternalStore);
+		const { result } = renderHook(() => instance.hooks.useCacheSnapshot());
+
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/test' });
+		});
+		expect(result.current).toContainEqual(expect.objectContaining({ path: '/test', data: 'data' }));
+
+		act(() => {
+			routerConfig.configure({ enableCacheSnapshot: false });
+		});
+		expect(result.current).toEqual([]);
+
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/test' });
+		});
+		expect(result.current).toEqual([]);
+
+		act(() => {
+			routerConfig.configure({ enableCacheSnapshot: true });
+		});
+		expect(result.current).toContainEqual(expect.objectContaining({ path: '/test', data: 'data' }));
+	});
+
+	it('clears the snapshot when the Router enableCacheSnapshot prop is turned off', async () => {
+		const loader = vi.fn().mockResolvedValue('router data');
+		let snapshot: ReturnType<typeof useCacheSnapshot> = [];
+		function Probe() {
+			snapshot = useCacheSnapshot();
+			return null;
+		}
+		const route = createMockRouteItem({
+			path: '/',
+			pattern: '/',
+			loader,
+			element: createElement(Probe),
+		});
+		routerConfig.configure({ routes: [route], enableCacheSnapshot: true });
+		const view = render(createElement(Router, { routes: [route], enableCacheSnapshot: true }));
+
+		await waitFor(() =>
+			expect(snapshot).toContainEqual(expect.objectContaining({ path: '/', data: 'router data' }))
+		);
+
+		view.rerender(createElement(Router, { routes: [route], enableCacheSnapshot: false }));
+		await waitFor(() => expect(snapshot).toEqual([]));
+
+		view.rerender(createElement(Router, { routes: [route], enableCacheSnapshot: true }));
+		await waitFor(() =>
+			expect(snapshot).toContainEqual(expect.objectContaining({ path: '/', data: 'router data' }))
+		);
+	});
+
 	it('syncs existing entries on demand', async () => {
 		const route = createMockRouteItem({ loader: vi.fn().mockResolvedValue('data') });
 		routerConfig.configure({ routes: [route], enableCacheSnapshot: false });
@@ -155,8 +212,10 @@ describe('cache snapshot', () => {
 		});
 		expect(result.current).toEqual([]);
 
-		routerConfig.configure({ enableCacheSnapshot: true });
-		act(() => instance.runtime.syncCacheSnapshot());
+		act(() => {
+			routerConfig.configure({ enableCacheSnapshot: true });
+			instance.runtime.syncCacheSnapshot();
+		});
 
 		expect(result.current).toContainEqual(expect.objectContaining({ path: '/test', data: 'data' }));
 	});

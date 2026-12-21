@@ -1,6 +1,17 @@
 import { STANDARD_PREFETCH_DELAY } from '../constants';
 import { ClientRouteItem, RouterProps } from '../types';
 
+type CacheSnapshotTrackingListener = () => void;
+const cacheSnapshotTrackingListeners = new Set<CacheSnapshotTrackingListener>();
+
+/** @internal Notified after `enableCacheSnapshot` changes through `configure`. */
+export const subscribeCacheSnapshotTracking = (listener: CacheSnapshotTrackingListener) => {
+	cacheSnapshotTrackingListeners.add(listener);
+	return () => {
+		cacheSnapshotTrackingListeners.delete(listener);
+	};
+};
+
 class RouterConfig {
 	routes: RouterProps['routes'] = [];
 	maxCacheSize: number = 0;
@@ -22,7 +33,11 @@ class RouterConfig {
 	resetGeneration = 0;
 
 	configure(config: Partial<RouterConfig>) {
+		const wasEnabled = this.enableCacheSnapshot;
 		Object.assign(this, config);
+		if (wasEnabled !== this.enableCacheSnapshot) {
+			for (const listener of cacheSnapshotTrackingListeners) listener();
+		}
 	}
 }
 
