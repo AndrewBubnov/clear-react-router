@@ -193,7 +193,10 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 						flightOwners.delete(path);
 						flightReasons.delete(path);
 					}
-					if (retry.delay) await sleep(retry.delay);
+					if (retry.delay) {
+						await sleep(retry.delay, effectiveSignal);
+						if (effectiveSignal.aborted) return null;
+					}
 					// A bare `return promise` runs the finally synchronously and wipes this retry
 					// flight's owner entries (both share the owner token) — the retry's result
 					// would then be discarded as 'not owner'. Await keeps the finally after the chain.

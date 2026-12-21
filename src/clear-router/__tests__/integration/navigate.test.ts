@@ -1006,6 +1006,38 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().loaderState.data).toBe('fast data');
 	});
 
+	it('settles a superseded navigation without waiting for minLoaderDuration', async () => {
+		const loader = vi.fn().mockResolvedValue('slow data');
+		const slowRoute = createMockRouteItem({
+			path: '/slow',
+			pattern: '/slow',
+			loader,
+			minLoaderDuration: 5000,
+		});
+		const tasksRoute = createMockRouteItem({ path: '/tasks', pattern: '/tasks' });
+		routerConfig.configure({ routes: [slowRoute, tasksRoute] });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		const firstSettled = vi.fn();
+		const first = navigate({ pathname: '/slow' }).then(firstSettled);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(vi.getTimerCount()).toBe(1);
+
+		await navigate({ pathname: '/tasks' });
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(firstSettled).toHaveBeenCalledTimes(1);
+		expect(vi.getTimerCount()).toBe(0);
+		await first;
+	});
+
 	it('does not apply minLoaderDuration when cache is fresh', async () => {
 		const loader = vi.fn().mockResolvedValue('fresh');
 		const routeItem = createMockRouteItem({ loader, staleTime: 10000 });

@@ -650,6 +650,30 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledTimes(2);
 	});
 
+	it('cancels retry backoff when the signal aborts', async () => {
+		const loader = vi.fn().mockRejectedValue(new Error('fail'));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, retry: { count: 2, delay: 10_000 } });
+		const controller = new AbortController();
+		const settled = vi.fn();
+
+		const resultPromise = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			signal: controller.signal,
+		});
+		resultPromise.then(settled);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(vi.getTimerCount()).toBe(1);
+
+		controller.abort();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(settled).toHaveBeenCalledWith(null);
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
 	it('gives up after max retries', async () => {
 		const error = new Error('persistent fail');
 		const loader = vi.fn().mockRejectedValue(error);

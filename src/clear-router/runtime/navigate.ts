@@ -224,10 +224,14 @@ export const createNavigate = (
 		}, routeItem.pollingInterval);
 	};
 
-	const getLoaderDurationPromise = (routeItem: RouteItem | undefined, nextLocation: Location) => {
+	const getLoaderDurationPromise = (
+		routeItem: RouteItem | undefined,
+		nextLocation: Location,
+		signal: AbortSignal
+	) => {
 		const minLoaderDuration = routeItem?.minLoaderDuration ?? routerConfig.defaultMinLoaderDuration ?? 0;
 		return minLoaderDuration && !isCacheItemFresh(getPath(nextLocation))
-			? sleep(minLoaderDuration)
+			? sleep(minLoaderDuration, signal)
 			: Promise.resolve();
 	};
 
@@ -236,7 +240,7 @@ export const createNavigate = (
 		const signal = createSignal();
 		const [result] = await Promise.all([
 			revalidateCache({ routeItem, location: nextLocation, signal, reason: 'navigation' }),
-			getLoaderDurationPromise(routeItem, nextLocation),
+			getLoaderDurationPromise(routeItem, nextLocation, signal),
 		]);
 		if (seq !== navigationSeq) return;
 		polling(routeItem, nextLocation);

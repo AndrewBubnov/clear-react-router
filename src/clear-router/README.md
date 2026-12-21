@@ -447,7 +447,7 @@ Sometimes a request fails because of a temporary network issue or a short-lived 
 }
 ```
 
-With a delay between attempts: `retry: { count: 3, delay: 500 }`. To apply the same policy to all routes, use `defaultRetry` (`<Router routes={routes} defaultRetry={{ count: 2, delay: 500 }} />`); a route-level `retry` always overrides `defaultRetry`.
+With a delay between attempts: `retry: { count: 3, delay: 500 }`. To apply the same policy to all routes, use `defaultRetry` (`<Router routes={routes} defaultRetry={{ count: 2, delay: 500 }} />`); a route-level `retry` always overrides `defaultRetry`. Aborting or superseding a navigation immediately cancels a pending retry delay and a pending `minLoaderDuration` wait.
 
 Retry is not limited to the initial loader execution: it is applied to the router's **cache revalidation mechanism**, so it automatically works for every operation that reloads route data — initial route loading, cache revalidation, `invalidate()`, `prefetch()`. The router treats the route loader as the single source of truth for route data, so the policy is configured once and applies everywhere without additional code.
 

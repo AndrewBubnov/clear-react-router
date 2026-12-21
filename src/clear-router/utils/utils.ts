@@ -89,7 +89,23 @@ export const isMobile = () => {
 	return hasCoarsePointer && isSmallScreen;
 };
 
-export const sleep = async (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+// Resolves early on abort; callers re-check their signal or sequence before continuing.
+export const sleep = (ms: number, signal?: AbortSignal) =>
+	new Promise<void>(resolve => {
+		if (signal?.aborted) {
+			resolve();
+			return;
+		}
+		const timeout = setTimeout(() => {
+			signal?.removeEventListener('abort', onAbort);
+			resolve();
+		}, ms);
+		const onAbort = () => {
+			clearTimeout(timeout);
+			resolve();
+		};
+		signal?.addEventListener('abort', onAbort, { once: true });
+	});
 
 export const getPartialLoaderArgs = (
 	contextState: RouterState['contextState'],

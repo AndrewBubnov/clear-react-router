@@ -75,6 +75,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Prefetch runs guards**: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`, before
   `preloadElement`/loader. A redirect or thrown denial silently drops the prefetch (no navigation,
   preload, loader or cache entry).
+- **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
+  signal. Abort clears the timeout and resolves early so superseded navigation promises settle
+  immediately with no orphaned timers.
 - **Invalidation blast radius**: `invalidate(path)` includes cached children by default
   (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
   never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
