@@ -29,6 +29,8 @@ class RouterConfig {
 	defaultMinLoaderDuration?: RouterProps['defaultMinLoaderDuration'];
 	defaultScrollRestorationBehavior: RouterProps['defaultScrollRestorationBehavior'];
 	enableCacheSnapshot: boolean = false;
+	/** Latest `<Router context>` prop, used as the baseline restored by resetRouterState(). */
+	initialContext?: RouterProps['context'];
 	/** Bumped by resetRouterState(); queued hook-side work captured against an older generation must not run. */
 	resetGeneration = 0;
 

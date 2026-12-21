@@ -22,7 +22,7 @@ export const createResetRouterState =
 		loaderState: { data: undefined, loaderError: null, beforeLoadError: null },
 	});
 	state.scrollMapState.setState({});
-	state.contextState.setState({});
+	state.contextState.setState(routerConfig.initialContext ? { ...routerConfig.initialContext } : {});
 	state.blockerState.setState('unblocked');
 	state.blockedTargetState.setState(null);
 	state.lastCommittedLocation = undefined;

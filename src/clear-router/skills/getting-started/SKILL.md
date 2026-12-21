@@ -98,11 +98,12 @@ below):
 - **Polling** — `pollingInterval` re-runs the loader while the route is active; stops
   on leave, restarts on return. A route whose first load failed keeps polling;
   a successful tick revives the screen from `error` to `active`.
-- **Test reset** — `resetRouterState()` clears every store (loader cache, context,
-  blocker, scroll positions, snapshot) back to the pristine singleton state **and
-  cancels in-flight work** (polling, loader flights, the pending navigation), so
-  nothing started before the reset can commit into or refill the cleared state;
-  call it in `beforeEach` before history setup, otherwise tests inherit previous cache.
+- **Test reset** — `resetRouterState()` clears every store (loader cache, context to the
+  latest `<Router context>` prop baseline, blocker, scroll positions, snapshot) back to
+  the pristine singleton state **and cancels in-flight work** (polling, loader flights,
+  the pending navigation), so nothing started before the reset can commit into or refill
+  the cleared state; call it in `beforeEach` before history setup, otherwise tests inherit
+  previous cache.
 - **Background errors** — a failed background revalidation (invalidate, focus/reconnect, polling)
   keeps displayed data and reports instead of swapping the page: `loaderError` is set next to the
   data, `onBackgroundError(error, { path, route })` fires on `<Router>`, the cache entry is demoted

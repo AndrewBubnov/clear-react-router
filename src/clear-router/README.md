@@ -833,7 +833,7 @@ await invalidate(
 
 ### `resetRouterState()`
 
-Returns the singleton router to its pristine state: loader cache and in-flight promises cleared, context emptied, blocker disarmed, scroll positions dropped, route back to `idle` — and in-flight work cancelled (polling stops; loader flights and the pending navigation are aborted, queued `setSearchParams` runs are dropped, so nothing started before the reset can commit into or refill the cleared state). The URL is untouched — set up `window.history` yourself after the call.
+Returns the singleton router to its pristine state: loader cache and in-flight promises cleared, context reset to the latest `<Router context>` prop baseline (runtime `setContext` mutations are discarded; `{}` when no prop was given), blocker disarmed, scroll positions dropped, route back to `idle` — and in-flight work cancelled (polling stops; loader flights and the pending navigation are aborted, queued `setSearchParams` runs are dropped, so nothing started before the reset can commit into or refill the cleared state). The URL is untouched — set up `window.history` yourself after the call.
 
 ```tsx
 import { resetRouterState } from 'clear-react-router';
@@ -932,6 +932,8 @@ Combine with `Link`'s pending state (`className={({ isPending }) => ...}`) for p
 ### `useRouterContext()`
 
 Returns the router context object and a function to update it. Useful for accessing or modifying global state (like user authentication, theme, etc.) from anywhere in your app.
+
+The `<Router context={...}>` prop seeds and merges this object. `resetRouterState()` restores the latest prop baseline, so a mounted Router keeps its `queryClient` (or other services) after a reset; runtime `setContext` updates are discarded.
 
 ```tsx
 const { setContext, context } = useRouterContext();

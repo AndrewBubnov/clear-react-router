@@ -88,6 +88,96 @@ describe('resetRouterState', () => {
 		await waitFor(() => expect(screen.getByTestId('context')).toHaveTextContent('{}'));
 	});
 
+	it('restores the Router context prop after reset and drops runtime mutations', async () => {
+		const queryClient = { name: 'query-client' };
+		const seenContexts: Array<Record<string, unknown>> = [];
+		const loader = vi.fn(async ({ context }: { context: Record<string, unknown> }) => {
+			seenContexts.push({ ...context });
+			if (!context.queryClient) throw new Error('router context has no queryClient');
+			return 'context ok';
+		});
+		const ContextView = () => {
+			const { data } = useLoaderState<string>();
+			const { context, setContext } = useRouterContext();
+			return (
+				<div>
+					<span data-testid="data">{data}</span>
+					<span data-testid="context-keys">{Object.keys(context).sort().join(',')}</span>
+					<button
+						data-testid="set-transient"
+						onClick={() => setContext(prev => ({ ...prev, transient: 'x' }))}
+					>
+						Set transient
+					</button>
+				</div>
+			);
+		};
+		const routes = createRouter([
+			{
+				path: '/ctx',
+				element: <ContextView />,
+				errorElement: <div data-testid="context-error">Context error</div>,
+				loader,
+			},
+		]);
+		window.history.pushState({}, '', '/ctx');
+		render(
+			<div>
+				<Link to="/ctx" data-testid="relink">
+					Ctx
+				</Link>
+				<Router routes={routes} context={{ queryClient }} />
+			</div>
+		);
+		await waitFor(() => expect(screen.getByTestId('data')).toHaveTextContent('context ok'));
+		expect(screen.getByTestId('context-keys')).toHaveTextContent('queryClient');
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(seenContexts[0]).toEqual({ queryClient });
+
+		fireEvent.click(screen.getByTestId('set-transient'));
+		await waitFor(() => expect(screen.getByTestId('context-keys')).toHaveTextContent('queryClient,transient'));
+
+		resetRouterState();
+		fireEvent.click(screen.getByTestId('relink'));
+		await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(screen.getByTestId('data')).toHaveTextContent('context ok'));
+
+		expect(seenContexts[1]).toEqual({ queryClient });
+	});
+
+	it('uses the latest context prop as the reset baseline', async () => {
+		const ValueView = () => {
+			const { data } = useLoaderState<string>();
+			return <span data-testid="version">{data}</span>;
+		};
+		const routes = createRouter([
+			{
+				path: '/ctx',
+				element: <ValueView />,
+				loader: async ({ context }: { context: Record<string, unknown> }) => JSON.stringify(context.version),
+			},
+		]);
+		function Harness({ version }: { version: number }) {
+			return (
+				<div>
+					<Link to="/ctx" data-testid="relink">
+						Ctx
+					</Link>
+					<Router routes={routes} context={{ version }} />
+				</div>
+			);
+		}
+		window.history.pushState({}, '', '/ctx');
+		const view = render(<Harness version={1} />);
+		await waitFor(() => expect(screen.getByTestId('version')).toHaveTextContent('1'));
+
+		view.rerender(<Harness version={2} />);
+		resetRouterState();
+		fireEvent.click(screen.getByTestId('relink'));
+
+		await waitFor(() => expect(screen.getByTestId('version')).toHaveTextContent('2'));
+	});
+
 	it('stops polling instead of refilling the cleared cache', async () => {
 		const loader = vi.fn().mockResolvedValue('live data');
 		const LiveView = () => {

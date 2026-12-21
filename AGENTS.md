@@ -112,6 +112,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
   ref; only the latest attempt may write `data`/`error`. `isPending` tracks the number of active runs
   so a slow older run keeps the indicator on until it settles (it must not overwrite the latest result).
+- **Reset restores the Router context baseline**: `useSetInitialContext` records the latest
+  `<Router context>` prop in `routerConfig.initialContext` and clears it on unmount;
+  `resetRouterState` seeds `contextState` from a shallow copy of that baseline (or `{}`), discarding
+  runtime `setContext` mutations. A mounted Router must keep its context services across reset.
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.
