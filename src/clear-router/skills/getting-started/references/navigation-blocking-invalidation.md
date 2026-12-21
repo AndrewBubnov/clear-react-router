@@ -80,6 +80,11 @@ post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,
 to a manual `invalidate([...])` (double refetch; it can swallow a one-shot failure and
 make a rollback look broken). List related routes only.
 
+If the active screen failed in `beforeLoad`, invalidating its path retries the full guard chain
+(`defaultBeforeLoad` → `beforeLoad`) before any loader work. A still-denied guard keeps
+`errorElement`, does not call the loader, and does not publish a lingering cached entry — even
+with `staleOnly`. Once the guard passes, the loader refresh can recover the page.
+
 ## Link rendering: `as`, styling, accessibility
 
 - Active links expose `aria-current="page"`; links whose target is loading expose

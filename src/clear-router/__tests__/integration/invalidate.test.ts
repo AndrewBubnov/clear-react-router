@@ -1,9 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useSyncExternalStore } from 'react';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
 import { createInvalidate, resetMissedInvalidationWarnings } from '../../runtime/invalidate';
 import { createPublishRefresh } from '../../runtime/publish';
 import { createNavigate } from '../../runtime/navigate';
 import { createRouter } from '../../creators/createRouter';
+import { createRouterInstance } from '../../creators/createRouterInstance';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem, EMPTY_LOADER_STATE, TestElement } from '../common';
@@ -461,6 +463,89 @@ describe('invalidate', () => {
 			data: 'fresh data',
 			loaderError: null,
 			beforeLoadError: null,
+		});
+	});
+
+	describe('beforeLoad error retry', () => {
+		beforeEach(() => {
+			window.history.pushState({}, '', '/vault');
+		});
+
+		afterEach(() => {
+			window.history.pushState({}, '', '/');
+		});
+
+		it('reruns the guards through navigation and never loads protected data while the guard denies', async () => {
+			let authorized = false;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			const loader = vi.fn(async () => 'vault 7');
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([{ path: '/vault', element: TestElement, loader, beforeLoad }]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/vault' });
+			let routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(beforeLoad).toHaveBeenCalledTimes(1);
+			expect(loader).not.toHaveBeenCalled();
+
+			await instance.runtime.invalidate();
+
+			routeData = instance.hooks.useRouteData();
+			expect(beforeLoad).toHaveBeenCalledTimes(2);
+			expect(loader).not.toHaveBeenCalled();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.data).toBeNull();
+
+			authorized = true;
+			await instance.runtime.invalidate();
+
+			routeData = instance.hooks.useRouteData();
+			expect(beforeLoad).toHaveBeenCalledTimes(3);
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(routeData.status).toBe('active');
+			expect(routeData.loaderState).toEqual({
+				data: 'vault 7',
+				loaderError: null,
+				beforeLoadError: null,
+			});
+		});
+
+		it('does not revive a beforeLoad error screen from a lingering fresh cache entry', async () => {
+			let authorized = true;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			const loader = vi.fn(async () => 'vault 7');
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([
+					{ path: '/vault', element: TestElement, loader, beforeLoad, staleTime: Infinity },
+				]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 7');
+
+			authorized = false;
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().status).toBe('error');
+
+			await instance.runtime.invalidate('/vault', { staleOnly: true });
+
+			const routeData = instance.hooks.useRouteData();
+			expect(beforeLoad).toHaveBeenCalledTimes(3);
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.data).toBeNull();
 		});
 	});
 

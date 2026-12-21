@@ -2,7 +2,7 @@ import { handleBackgroundFailure } from './backgroundError';
 import type { PublishRefresh } from './publish';
 import { findAllRoutes, findRoute } from '../utils/findRoute';
 import { isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
-import { type InvalidateOptions, InvalidateResult, RevalidateCache, RouteItem, RouterState } from '../types';
+import { type InvalidateOptions, InvalidateResult, Location, RevalidateCache, RouteItem, RouterState } from '../types';
 
 // A miss is legal (unknown/pattern paths), so the dev hint fires once per path.
 const missedInvalidationWarnings = new Set<string>();
@@ -14,13 +14,39 @@ export const createInvalidate = (
 	{ routeDataState, loaderMap, loadingPromises }: RouterState,
 	revalidateCache: RevalidateCache,
 	syncCacheSnapshot: () => void,
-	publish: PublishRefresh
+	publish: PublishRefresh,
+	navigate?: (location: Location & { replace?: boolean }) => Promise<void>
 ) => {
 	const invalidatePath = async (
 		routeItem: RouteItem,
 		pathname: string,
 		options?: InvalidateOptions
 	): Promise<InvalidateResult> => {
+		const currentState = routeDataState.getState();
+		const guardError = currentState.loaderState.beforeLoadError;
+		if (currentState.status === 'error' && guardError && publish.isActiveScreen(pathname)) {
+			// A beforeLoad error means the loader never ran for this screen. A
+			// loader-only refresh would bypass the guard and publish protected data,
+			// so retry through navigation: defaultBeforeLoad -> beforeLoad -> loader.
+			if (!navigate) return { path: pathname, matched: true, data: null, error: guardError };
+			if (!options?.staleOnly) {
+				loaderMap.delete(pathname);
+				syncCacheSnapshot();
+			}
+			await navigate({
+				pathname: currentState.location.pathname,
+				search: currentState.location.search ?? '',
+				replace: true,
+			});
+			const finalState = routeDataState.getState();
+			if (!publish.isActiveScreen(pathname)) return { path: pathname, matched: true, data: null, error: null };
+			return {
+				path: pathname,
+				matched: true,
+				data: finalState.loaderState.data,
+				error: finalState.loaderState.beforeLoadError ?? finalState.loaderState.loaderError,
+			};
+		}
 		if (!options?.staleOnly) {
 			loaderMap.delete(pathname);
 			syncCacheSnapshot();

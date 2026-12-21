@@ -66,7 +66,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	// create their own copy of the ownership rule.
 	const publish = createPublishRefresh(routerState.routeDataState);
 	const navigate = createNavigate(routerState, revalidateCache, syncCacheSnapshot, publish);
-	const invalidate = createInvalidate(routerState, revalidateCache, syncCacheSnapshot, publish);
+	const invalidate = createInvalidate(routerState, revalidateCache, syncCacheSnapshot, publish, navigate);
 	const resetRouterState = createResetRouterState(routerState, syncCacheSnapshot, () => {
 		revalidateCache.cancelFlights();
 		navigate.cancelInFlight();

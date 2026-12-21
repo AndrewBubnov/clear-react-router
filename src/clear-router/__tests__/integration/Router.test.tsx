@@ -560,6 +560,64 @@ describe('Router integration', () => {
 		},
 		TEST_TIMEOUT
 	);
+
+	it(
+		'invalidate on a beforeLoad error retries the guard instead of rendering protected data',
+		async () => {
+			let authorized = false;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('forbidden');
+			});
+			const loader = vi.fn(async () => 'vault 7');
+			function Vault() {
+				const { data } = useLoaderState<string>();
+				return <div>{data}</div>;
+			}
+			function VaultError() {
+				const invalidate = useInvalidate();
+				return (
+					<div>
+						<div>Vault error</div>
+						<button data-testid="retry-vault" onClick={() => invalidate()}>
+							Retry
+						</button>
+					</div>
+				);
+			}
+			window.history.pushState({}, '', '/vault');
+			const guardedRoutes = createRouter([
+				{
+					path: '/vault',
+					element: <Vault />,
+					errorElement: <VaultError />,
+					loader,
+					beforeLoad,
+				},
+			]);
+			render(<Router routes={guardedRoutes} />);
+			await screen.findByText('Vault error');
+			expect(beforeLoad).toHaveBeenCalledTimes(1);
+			expect(loader).not.toHaveBeenCalled();
+
+			const historyLength = window.history.length;
+			fireEvent.click(screen.getByTestId('retry-vault'));
+
+			await waitFor(() => expect(beforeLoad).toHaveBeenCalledTimes(2));
+			expect(screen.getByText('Vault error')).toBeInTheDocument();
+			expect(screen.queryByText('vault 7')).not.toBeInTheDocument();
+			expect(loader).not.toHaveBeenCalled();
+			expect(window.history.length).toBe(historyLength);
+
+			authorized = true;
+			fireEvent.click(screen.getByTestId('retry-vault'));
+
+			await screen.findByText('vault 7');
+			expect(beforeLoad).toHaveBeenCalledTimes(3);
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(screen.queryByText('Vault error')).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
 });
 
 describe('Link component', () => {

@@ -75,6 +75,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Prefetch runs guards**: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`, before
   `preloadElement`/loader. A redirect or thrown denial silently drops the prefetch (no navigation,
   preload, loader or cache entry).
+- **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
+  set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
+  never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.
