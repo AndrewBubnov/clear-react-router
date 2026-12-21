@@ -368,12 +368,41 @@ describe('Router integration', () => {
 	);
 
 	it(
-		'replaces the entry when beforeLoad redirects during a navigation',
+		'pushes the redirect target when beforeLoad redirects during a navigation',
 		async () => {
 			const lengthBefore = window.history.length;
 			function Probe() {
 				const navigate = useNavigate();
 				return <button onClick={() => navigate('/guarded')}>Go guarded</button>;
+			}
+			const redirectRoutes = createRouter([
+				{ path: '/', element: <Probe /> },
+				{
+					path: '/guarded',
+					element: <div>Guarded</div>,
+					beforeLoad: ({ redirect }) => redirect('/login'),
+				},
+				{ path: '/login', element: <div>Login</div> },
+			]);
+			render(<Router routes={redirectRoutes} />);
+			await screen.findByText('Go guarded');
+
+			fireEvent.click(screen.getByText('Go guarded'));
+
+			await screen.findByText('Login');
+			expect(window.history.length).toBe(lengthBefore + 1);
+			expect(window.location.pathname).toBe('/login');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps replace semantics when beforeLoad redirects during a replace navigation',
+		async () => {
+			const lengthBefore = window.history.length;
+			function Probe() {
+				const navigate = useNavigate();
+				return <button onClick={() => navigate({ pathname: '/guarded', replace: true })}>Go guarded</button>;
 			}
 			const redirectRoutes = createRouter([
 				{ path: '/', element: <Probe /> },

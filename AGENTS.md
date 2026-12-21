@@ -52,7 +52,8 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Type-only cross-imports**: `import type` between `create.ts` ↔ `types.ts` (they reference each other).
 - **History writes go through the store.** `commitState` (push, or replaceState when `replace` is set)
   and `setSearchParams`-style flows must update `routeItemDataState` next to `pushState`/`replaceState`.
-  Redirects from `beforeLoad` always use `replace: true` — the user never saw the intermediate URL.
+  A `beforeLoad` redirect inherits the navigation mode: push during a push navigation
+  (Back skips the guarded URL), replace on initial load/Back-Forward/explicit replace.
   Never add a second source of truth for the URL.
 - **Status semantics**: `routeItemData.status` ∈ idle|pending|active|optimistic|error. Element renders only
   with matching `loaderState` — see `prepareNavigation` branches; keep them paired in the same commit.

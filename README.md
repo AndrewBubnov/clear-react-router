@@ -110,7 +110,7 @@ references linked from them:
 - **Loaders are per-leaf:** only the matched route's `loader` runs (a parent loader with children never runs). A route without a `loader` commits with `data === undefined` — its element must not read `data`.
 - **Loading pipeline:** `optimistic` (cached snapshot of the new key) → `keepPreviousData` (previous data, same element) → `loaderFallback`; any error replaces content with `errorElement`. With no `errorElement`/`defaultErrorElement` anywhere, a failed load renders an empty page (dev warning once per route).
 - **Background failures keep the screen:** a failed invalidate/focus/reconnect/polling revalidation of a displayed page keeps its data, sets `loaderError` and fires `onBackgroundError`; `errorElement` is only for failures with nothing displayed (e.g. initial load — polling keeps retrying and a successful tick revives the screen).
-- **`beforeLoad` is not inherited:** it runs for the matched leaf plus `defaultBeforeLoad` only — put guards on the leaf or the global default. Redirects always rewrite the current history entry, so Back never loops into them.
+- **`beforeLoad` is not inherited:** it runs for the matched leaf plus `defaultBeforeLoad` only — put guards on the leaf or the global default. Redirects inherit the navigation mode: a redirect during a push navigation pushes its target (Back skips the guarded URL), while initial load, Back/Forward and replace navigations rewrite the current entry.
 - **`setSearchParams` is a navigation per call** (history entry + loader re-run; each query combination is its own cache entry). Same-tick calls compose through the chain — each builds on the previous *committed* search, last intent wins; identical params are a no-op. Pass `{ replace: true }` as the last argument to rewrite the current history entry. Compose toggles with the functional updater, not a render-time snapshot. A queued same-tick call from a component that unmounts during the pending navigation is dropped by the chain guard — keep search-driven lists on `keepPreviousData` or compose all keys in one functional updater.
 - **Actions invalidate their own route only** (plus cached children): related screens are invalidated manually, and the current route is never added to a manual list (double refetch).
 - **`invalidate()` blast radius:** concrete paths force-fetch by default (works on an empty-cache error page); patterns, `'*'` and children are cache-only — invalidation never starts loads for unvisited routes. Same-target re-navigation restarts the loader flight (last intent wins), and an `invalidate` that catches an in-flight load refetches after it lands — the second wire is the freshness guarantee, not a leak.
@@ -236,7 +236,7 @@ Multi-value search params (`?tag=a&tag=b`) need the standard accessor: `searchPa
 
 ### `redirect`
 
-Function provided to `beforeLoad` for programmatic redirection. **Type:** `(arg: Location | string) => Promise<void>`. Redirects always rewrite the current history entry (`replace: true` semantics) — the user never saw the intermediate URL, so Back must not return into the redirect loop.
+Function provided to `beforeLoad` for programmatic redirection. **Type:** `(arg: Location | string) => Promise<void>`. Redirects inherit the navigation mode. A redirect during a push navigation pushes its target — the user never saw the intermediate URL, so Back skips it instead of returning to the previous page. Initial load, Back/Forward and `replace: true` navigations rewrite the current entry, so Back never returns into a redirect loop.
 
 ```tsx
 const routes = createRouter([{
@@ -317,7 +317,7 @@ const routes = createRouter([{
 }]);
 ```
 
-When several routes match a URL, the router prefers the **renderable** one: an index child beats its element-less parent, a specific match always beats the catch-all, and an element-less route still wins when it is the only candidate — that is what keeps element-less root redirects working (`beforeLoad` runs, the URL is replaced, no page flashes). A layout-only route without an index child renders nothing at its own URL — add an index child when the section URL must show a page. Dev-only warning: an index child under a parent that **has** its own element never matches; the router tells you to move the page to the index child or drop the parent element.
+When several routes match a URL, the router prefers the **renderable** one: an index child beats its element-less parent, a specific match always beats the catch-all, and an element-less route still wins when it is the only candidate — that is what keeps element-less root redirects working (`beforeLoad` runs, the URL is redirected, no page flashes). A layout-only route without an index child renders nothing at its own URL — add an index child when the section URL must show a page. Dev-only warning: an index child under a parent that **has** its own element never matches; the router tells you to move the page to the index child or drop the parent element.
 
 ### External data cache (TanStack Query)
 
@@ -640,7 +640,7 @@ navigate({ pathname: '/dashboard', replace: true }); // e.g. after login, so /lo
 navigate(-1); // go back
 ```
 
-Redirects declared in `beforeLoad` (`redirect(...)`) always rewrite the current history entry — the user never saw the intermediate URL, so the Back button must not return into the redirect loop. Navigation `state` is readable via [`useLocation()`](#uselocation).
+Redirects declared in `beforeLoad` (`redirect(...)`) inherit the navigation mode: during a push navigation the target is pushed (the user never saw the intermediate URL, so Back skips it); initial load, Back/Forward and `replace: true` navigations rewrite the current entry, so the Back button never returns into a redirect loop. Navigation `state` is readable via [`useLocation()`](#uselocation).
 
 ### `useParams<T>()`
 

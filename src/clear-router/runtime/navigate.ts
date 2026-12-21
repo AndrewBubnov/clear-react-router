@@ -54,7 +54,7 @@ export const createNavigate = (
 		return { nextItem, params };
 	};
 
-	const beforeLoad = async (routeItem: RouteItem | undefined, nextLocation: Location) => {
+	const beforeLoad = async (routeItem: RouteItem | undefined, nextLocation: Location, replaceOnRedirect: boolean) => {
 		const { defaultBeforeLoad } = routerConfig;
 		// One signal per navigation: the next navigate's createSignal supersedes it.
 		const signal = createSignal();
@@ -62,13 +62,15 @@ export const createNavigate = (
 			const redirect = async (redirected: Location | string) => {
 				const { location } = routeDataState.getState();
 				const prevLocation = { pathname: location.pathname, search: location.search };
-				// Redirects rewrite the current entry: the user never saw the intermediate
-				// URL, so Back must not return into the redirect loop.
+				// A redirect inherits the navigation mode: on a push navigation the
+				// target is pushed (the user never saw the intermediate URL, so Back
+				// skips it), while initial load, Back/Forward and replace navigations
+				// rewrite the current entry.
 				if (typeof redirected === 'string') {
 					const [pathname, search] = splitPathAndSearch(redirected);
-					return await navigate({ pathname, search, prevLocation, replace: true });
+					return await navigate({ pathname, search, prevLocation, replace: replaceOnRedirect });
 				}
-				return await navigate({ ...redirected, prevLocation, replace: true });
+				return await navigate({ ...redirected, prevLocation, replace: replaceOnRedirect });
 			};
 			try {
 				await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, nextLocation, routeItem), signal });
@@ -301,7 +303,17 @@ export const createNavigate = (
 		navigationSeq = navigationSeq + 1;
 		const seq = navigationSeq;
 		const { nextItem, params } = routeResolve(nextLocation);
-		const beforeLoadError = await beforeLoad(nextItem, nextLocation);
+		// The history entry for this navigation is not written yet. Only a navigation
+		// that already points at the current URL (initial load, Back/Forward) or an
+		// explicit replace may rewrite it; a push navigation must let the redirect
+		// push instead of overwriting the page the user came from.
+		const alreadyAtNextLocation =
+			window.location.pathname === nextLocation.pathname && window.location.search === nextLocation.search;
+		const beforeLoadError = await beforeLoad(
+			nextItem,
+			nextLocation,
+			replaceEntry === true || alreadyAtNextLocation
+		);
 		if (seq !== navigationSeq) return;
 		const previousRouteData = routeDataState.getState();
 		let finalCommitScheduled = false;

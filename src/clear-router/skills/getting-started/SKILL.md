@@ -72,8 +72,9 @@ The whole surface, one line each — details live in the references (load by tas
 below):
 
 - **Routing** — `replace?: boolean` on any navigation rewrites the current history
-  entry (post-login flows); redirects declared in `beforeLoad` always rewrite the
-  current entry, so Back never returns into a redirect loop. Object routes with nested `children` (relative paths), `layout` /
+  entry (post-login flows); a `beforeLoad` redirect inherits the navigation mode —
+  push during a push navigation (Back skips the guarded URL), replace on initial
+  load, Back/Forward or explicit replace. Object routes with nested `children` (relative paths), `layout` /
   `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*` (top-level or
   subtree `/section/*`), bracket params `[name]` (= `:name`),
   layout-only parents with an index child (`element` optional, `path: ''` serves the
