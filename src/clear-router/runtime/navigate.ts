@@ -43,7 +43,7 @@ export const createNavigate = (
 
 	const routeResolve = (location: Location) => {
 		const nextItem = findRoute(location.pathname, true);
-		if (import.meta.env.DEV && !nextItem && !unmatchedRouteWarnings.has(location.pathname)) {
+		if (process.env.NODE_ENV !== 'production' && !nextItem && !unmatchedRouteWarnings.has(location.pathname)) {
 			unmatchedRouteWarnings.add(location.pathname);
 			console.warn(
 				`[clear-router] No route matched "${location.pathname}". ` +

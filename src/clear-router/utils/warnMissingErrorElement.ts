@@ -10,7 +10,8 @@ export const resetMissingErrorElementWarnings = () => {
 };
 
 export const warnIfMissingErrorElement = (pattern: string) => {
-	if (!import.meta.env.DEV) return;
+	const isDev = process.env.NODE_ENV !== 'production';
+	if (!isDev) return;
 	if (warnedPatterns.has(pattern)) return;
 	warnedPatterns.add(pattern);
 	console.warn(

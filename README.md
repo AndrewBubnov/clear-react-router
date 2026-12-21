@@ -117,6 +117,7 @@ references linked from them:
 - **Blocking is one armed blocker per screen** (shared singleton state); show the dialog on `blocked`, settle with `process()`/`reset()`; unmounting the armed blocker releases the block.
 - **`resetRouterState()` cancels in-flight work:** polling stops, loader flights and the pending navigation are aborted, and queued `setSearchParams` runs are dropped — nothing started before the reset commits afterwards.
 - **Typed `path` checks params, not existence:** without your own paths union, a typo'd pattern compiles silently.
+- **Dev warnings ship in the built package:** they are gated by `process.env.NODE_ENV !== 'production'` (not the library's build-time `import.meta.env.DEV`), so the consumer's bundler keeps them in development and eliminates them from production builds.
 
 ## Deployment (static hosting)
 

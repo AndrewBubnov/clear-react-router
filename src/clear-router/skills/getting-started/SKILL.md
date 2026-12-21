@@ -181,6 +181,9 @@ below):
   lack `pattern`, so nothing ever matches — a blank first render, and the first
   navigation throws. The type system rejects them; a dev warning fires once for
   untyped usage.
+- **Dev warnings ship in the built package.** They are gated by the consumer's
+  `process.env.NODE_ENV !== 'production'`, so they work when importing the published
+  package and are eliminated from production builds.
 
 ## Scope boundaries
 

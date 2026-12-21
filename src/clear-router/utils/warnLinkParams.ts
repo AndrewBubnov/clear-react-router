@@ -7,7 +7,8 @@ const linkParamsWarnings = new Set<string>();
 export const resetLinkParamsWarnings = () => linkParamsWarnings.clear();
 
 export const warnIfLinkParamsWithoutPath = (to: string, hasPath: boolean, hasParams: boolean) => {
-	if (!import.meta.env.DEV || hasPath || !hasParams) return;
+	const isDev = process.env.NODE_ENV !== 'production';
+	if (!isDev || hasPath || !hasParams) return;
 	if (linkParamsWarnings.has(to)) return;
 	linkParamsWarnings.add(to);
 	console.warn(

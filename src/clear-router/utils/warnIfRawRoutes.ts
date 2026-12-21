@@ -12,7 +12,8 @@ export const resetRawRoutesWarning = () => {
 };
 
 export const warnIfRawRoutes = (routeList: RouteItem[]) => {
-	if (!import.meta.env.DEV) return;
+	const isDev = process.env.NODE_ENV !== 'production';
+	if (!isDev) return;
 	if (routeList.length === 0 || !routeList.some(route => route.pattern === undefined)) return;
 	if (rawRoutesWarned) return;
 	rawRoutesWarned = true;

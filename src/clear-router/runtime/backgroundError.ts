@@ -23,7 +23,7 @@ export const handleBackgroundFailure = (
 		entry.staleTime = 0;
 		syncCacheSnapshot();
 	}
-	if (import.meta.env.DEV) {
+	if (process.env.NODE_ENV !== 'production') {
 		console.warn(
 			`[clear-react-router] background revalidation failed for ${path}${keptData != null ? '; keeping displayed data' : ''}.`
 		);

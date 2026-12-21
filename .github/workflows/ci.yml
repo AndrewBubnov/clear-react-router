@@ -35,3 +35,9 @@ jobs:
 
       - name: App build
         run: npm run build
+
+      - name: Library build
+        run: npm run build:library
+
+      - name: Library artifact check
+        run: npm run check:library-dist

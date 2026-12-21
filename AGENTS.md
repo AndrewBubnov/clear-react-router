@@ -32,6 +32,8 @@ Single maintainer project — keep changes small, consistent and verified.
 - `npm run test:e2e` — Playwright, Chromium only, own dev server on **:5174**.
 - `npx eslint .` / `npx eslint <paths>` — must be clean.
 - Library dist build: `npm run build` inside `src/clear-router` (own package.json).
+- Library artifact gate: `npm run build:library`, then `npm run check:library-dist` — checks the
+  published bundle keeps dev warnings gated by the consumer's `process.env.NODE_ENV`.
 - Publishing is from master — there is no publish branch. `src/clear-router/` is the npm package
   (`package.json` `files` incl. `llms.txt`); release = bump the root and `src/clear-router/package.json`
   versions together, then `npm publish` inside `src/clear-router/` (`prepublishOnly` rebuilds dist).
@@ -78,6 +80,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
+- **Dev warnings use the consumer's NODE_ENV**: gate library warnings with
+  `process.env.NODE_ENV !== 'production'`, never `import.meta.env.DEV` (the library build replaces
+  it with `false`). Do not define `process.env.NODE_ENV` in the library Vite config — keep the
+  check in `dist/index.js` so the consumer's bundler keeps dev warnings and drops them in production.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

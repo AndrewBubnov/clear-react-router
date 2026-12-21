@@ -126,7 +126,7 @@ export const createInvalidate = (
 		const routeItem = findRoute(visitKey);
 
 		if (!routeItem) {
-			if (import.meta.env.DEV && !missedInvalidationWarnings.has(pathname)) {
+			if (process.env.NODE_ENV !== 'production' && !missedInvalidationWarnings.has(pathname)) {
 				missedInvalidationWarnings.add(pathname);
 				console.warn(
 					`[clear-react-router] invalidate("${rawPathname}") matched no route. Paths are route templates like '/projects/:projectId', not concrete URLs.`

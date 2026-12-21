@@ -13,7 +13,9 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:playground": "playwright test --config playwright.playground.config.ts"
+    "test:e2e:playground": "playwright test --config playwright.playground.config.ts",
+    "build:library": "npm run build --prefix src/clear-router",
+    "check:library-dist": "node scripts/check-library-dist.mjs"
   },
   "dependencies": {
     "@animateicons/react": "^0.13.0",

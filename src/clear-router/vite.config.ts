@@ -29,9 +29,6 @@ export default defineConfig({
 		sourcemap: false,
 	},
 
-	define: {
-		'process.env.NODE_ENV': '"production"',
-	},
 	optimizeDeps: {
 		exclude: ['react', 'react-dom'],
 	},
