@@ -20,6 +20,7 @@ const navigate = useNavigate();
 navigate('/users/42');                       // string ('-1' = history back)
 navigate({ pathname: '/users', search: '?sort=asc' });
 navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed
+navigate({ path: '/users/[userId]', params: { userId: '42' }, replace: true }); // bracket form is equivalent
 navigate(-1);                                // browser back
 ```
 

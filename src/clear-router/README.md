@@ -658,9 +658,10 @@ Returns the route parameters object (`useParams<{ userId: string }>()` on `/user
 ```tsx
 <Link path="/product/:productId" params={{ productId: '7' }} />;
 navigate({ path: '/product/:productId', params: { productId: '7' } });
+navigate({ path: '/product/[productId]', params: { productId: '7' }, replace: true });
 ```
 
-Parameter names and presence are checked from the literal itself: a missing `params` or a wrong param name is a compile error. `params` values accept `string | number`. Declarative and imperative forms are equivalent (a `<Link path=... params=...>` and a button calling `navigate({ path, params })` do the same) — use links for navigation, buttons with `navigate` for actions that end in navigation (submit-then-go, confirm dialogs).
+Parameter names and presence are checked from the literal itself: a missing `params` or a wrong param name is a compile error. `:param` and `[param]` spellings are equivalent in `path` types, matching, `params` and interpolation; `replace` is accepted on typed navigate targets. `params` values accept `string | number`. Declarative and imperative forms are equivalent (a `<Link path=... params=...>` and a button calling `navigate({ path, params })` do the same) — use links for navigation, buttons with `navigate` for actions that end in navigation (submit-then-go, confirm dialogs).
 
 The library's part ends here: generic types (`LinkProps<T, TPath>`, `NavigatePathArg`, `ParamsFor`) that pick up whatever union you give them. Adopt userland patterns ladder-style, each rung optional:
 

@@ -277,15 +277,25 @@ export type NavigationLocation = Omit<Location, 'search'> & {
 
 export type PathParams = Record<string, string | number>;
 
-export type ParamsFor<TPath extends string> = TPath extends `${string}:${infer Param}/${infer Rest}`
-	? { [K in Param | keyof ParamsFor<Rest> as K & string]: string }
-	: TPath extends `${string}:${infer Param}`
-		? { [K in Param]: string }
-		: Record<string, never>;
+type ParamName<TSegment extends string> = TSegment extends `:${infer Name}`
+	? Name
+	: TSegment extends `[${infer Name}]`
+		? Name extends ''
+			? never
+			: Name
+		: never;
+
+type ParamNames<TPath extends string> = TPath extends `${infer Segment}/${infer Rest}`
+	? ParamName<Segment> | ParamNames<Rest>
+	: ParamName<TPath>;
+
+export type ParamsFor<TPath extends string> = [ParamNames<TPath>] extends [never]
+	? Record<string, never>
+	: { [K in ParamNames<TPath> & string]: string };
 
 export type ParamsInput<TPath extends string> = { [K in keyof ParamsFor<TPath>]: string | number };
 
-export type HasPathSegments<TPath extends string> = TPath extends `${string}:${string}` ? true : false;
+export type HasPathSegments<TPath extends string> = [ParamNames<TPath>] extends [never] ? false : true;
 
 type StrictLinkDestination<TPath extends string> = TPath extends unknown
 	? HasPathSegments<TPath> extends true
@@ -299,12 +309,26 @@ export type LinkDestination<TPath extends string> =
 
 type StrictNavigateArg<TPath extends string> = TPath extends unknown
 	? HasPathSegments<TPath> extends true
-		? { path: TPath; params: ParamsInput<TPath>; pathname?: never; search?: string | SearchObject; state?: unknown }
-		: { path: TPath; params?: never; pathname?: never; search?: string | SearchObject; state?: unknown }
+		? {
+				path: TPath;
+				params: ParamsInput<TPath>;
+				pathname?: never;
+				search?: string | SearchObject;
+				state?: unknown;
+				replace?: boolean;
+			}
+		: {
+				path: TPath;
+				params?: never;
+				pathname?: never;
+				search?: string | SearchObject;
+				state?: unknown;
+				replace?: boolean;
+			}
 	: never;
 
 export type NavigatePathArg<TPath extends string> = string extends TPath
-	? { path: string; params?: PathParams; search?: string | SearchObject; state?: unknown }
+	? { path: string; params?: PathParams; search?: string | SearchObject; state?: unknown; replace?: boolean }
 	: StrictNavigateArg<TPath>;
 
 export type NavigatePathInput = {
