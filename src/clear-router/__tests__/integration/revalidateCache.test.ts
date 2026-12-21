@@ -525,6 +525,33 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledTimes(1);
 	});
 
+	it('syncs the snapshot after a navigation demotes a ridden prefetch entry', async () => {
+		const resolvers: ((value: string) => void)[] = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
+		const snapshots: CacheSnapshot[] = [];
+		const sync = vi.fn(() => snapshots.push(createCacheSnapshot(state.loaderMap, state.loadingPromises)));
+		revalidateCache = createRevalidateCache(state, sync);
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+			signal: new AbortController().signal,
+		});
+		const navigation = revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
+
+		resolvers[0]('v1');
+		await Promise.all([prefetch, navigation]);
+
+		const lastSnapshot = snapshots[snapshots.length - 1];
+		expect(lastSnapshot?.find(entry => entry.path === '/test')).toMatchObject({
+			reason: 'navigation',
+			staleTime: 10_000,
+		});
+	});
+
 	// The fallback is the ride's edge path, not a regression probe: without the
 	// ride the navigation always owns its flight, so this scenario cannot occur.
 	it('a navigation falls back to its own flight when the ridden prefetch is aborted', async () => {

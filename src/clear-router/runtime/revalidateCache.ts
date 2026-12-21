@@ -119,6 +119,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 						if (item?.reason === 'prefetch') {
 							item.reason = 'navigation';
 							item.staleTime = externalCache ? 0 : routeItem.staleTime;
+							syncCacheSnapshot();
 						}
 					}
 					return ridden;

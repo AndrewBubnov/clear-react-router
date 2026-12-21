@@ -2,13 +2,16 @@ import { STANDARD_PREFETCH_DELAY } from '../constants';
 import { ClientRouteItem, RouterProps } from '../types';
 
 type CacheSnapshotTrackingListener = () => void;
-const cacheSnapshotTrackingListeners = new Set<CacheSnapshotTrackingListener>();
+// Weak refs keep test-created router instances collectable: a dead instance
+// never needs flag-change notifications, while every live instance still does.
+const cacheSnapshotTrackingListeners = new Set<WeakRef<CacheSnapshotTrackingListener>>();
 
 /** @internal Notified after `enableCacheSnapshot` changes through `configure`. */
 export const subscribeCacheSnapshotTracking = (listener: CacheSnapshotTrackingListener) => {
-	cacheSnapshotTrackingListeners.add(listener);
+	const ref = new WeakRef(listener);
+	cacheSnapshotTrackingListeners.add(ref);
 	return () => {
-		cacheSnapshotTrackingListeners.delete(listener);
+		cacheSnapshotTrackingListeners.delete(ref);
 	};
 };
 
@@ -38,7 +41,11 @@ class RouterConfig {
 		const wasEnabled = this.enableCacheSnapshot;
 		Object.assign(this, config);
 		if (wasEnabled !== this.enableCacheSnapshot) {
-			for (const listener of cacheSnapshotTrackingListeners) listener();
+			for (const ref of cacheSnapshotTrackingListeners) {
+				const listener = ref.deref();
+				if (listener) listener();
+				else cacheSnapshotTrackingListeners.delete(ref);
+			}
 		}
 	}
 }

@@ -102,8 +102,11 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Cache snapshot mirrors every exposed `loaderMap` mutation**: when a navigation cancels an armed
   GC timer in `clearCurrentGcTimeout`, call `syncCacheSnapshot()` after writing the entry so
   devtools never keep a stale `gcExpiresAt`/`gcDuration` deadline (see `cacheSnapshot.test.ts`).
-- **Cache snapshot flag transitions are live**: `routerConfig.configure` notifies
-  `subscribeCacheSnapshotTracking` listeners when `enableCacheSnapshot` changes; `syncCacheSnapshot`
+  The same applies to the in-place prefetch→navigation demotion when a navigation rides another
+  flight (`item.reason`/`staleTime` must sync before returning the ridden result).
+- **Cache snapshot flag transitions are live**: `subscribeCacheSnapshotTracking` weakly tracks every
+  live instance's syncer and returns an unsubscriber (dead refs are pruned on notification);
+  `routerConfig.configure` notifies them when `enableCacheSnapshot` changes. `syncCacheSnapshot`
   clears `cacheSnapshotState` to `[]` while disabled and rebuilds it from the current cache when
   re-enabled. Never leave a frozen pre-disable snapshot readable.
 - **Blockers form an owner stack**: the last-mounted `useBlocker` owns the shared blocker state.
