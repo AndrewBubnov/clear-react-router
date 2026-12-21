@@ -1,3 +1,5 @@
+import { isDev } from './utils';
+
 // A loader/beforeLoad failure with no errorElement on the route and no
 // defaultErrorElement on <Router> renders an empty page div — silently, in dev
 // and in production alike. The warning points at the missing declaration once
@@ -10,8 +12,7 @@ export const resetMissingErrorElementWarnings = () => {
 };
 
 export const warnIfMissingErrorElement = (pattern: string) => {
-	const isDev = process.env.NODE_ENV !== 'production';
-	if (!isDev) return;
+	if (!isDev()) return;
 	if (warnedPatterns.has(pattern)) return;
 	warnedPatterns.add(pattern);
 	console.warn(

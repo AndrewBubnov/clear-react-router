@@ -1,7 +1,7 @@
 import { handleBackgroundFailure } from './backgroundError';
 import type { PublishRefresh } from './publish';
 import { findAllRoutes, findRoute } from '../utils/findRoute';
-import { isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
+import { isDev, isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
 import { type InvalidateOptions, InvalidateResult, Location, RevalidateCache, RouteItem, RouterState } from '../types';
 
 // A miss is legal (unknown/pattern paths), so the dev hint fires once per path.
@@ -127,7 +127,7 @@ export const createInvalidate = (
 		const routeItem = findRoute(visitKey);
 
 		if (!routeItem) {
-			if (process.env.NODE_ENV !== 'production' && !missedInvalidationWarnings.has(pathname)) {
+			if (isDev() && !missedInvalidationWarnings.has(pathname)) {
 				missedInvalidationWarnings.add(pathname);
 				console.warn(
 					`[clear-react-router] invalidate("${rawPathname}") matched no route. Paths are route templates like '/projects/:projectId', not concrete URLs.`

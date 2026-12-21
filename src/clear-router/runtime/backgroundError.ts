@@ -1,5 +1,6 @@
 import { routerConfig } from '../config/routerConfig';
 import { type RouteItem, type RouterState } from '../types';
+import { isDev } from '../utils/utils';
 
 type LoaderMap = RouterState['loaderMap'];
 
@@ -23,7 +24,7 @@ export const handleBackgroundFailure = (
 		entry.staleTime = 0;
 		syncCacheSnapshot();
 	}
-	if (process.env.NODE_ENV !== 'production') {
+	if (isDev()) {
 		console.warn(
 			`[clear-react-router] background revalidation failed for ${path}${keptData != null ? '; keeping displayed data' : ''}.`
 		);

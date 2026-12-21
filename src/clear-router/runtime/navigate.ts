@@ -5,7 +5,15 @@ import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
 import { routerConfig } from '../config/routerConfig';
 import { findRoute } from '../utils/findRoute';
-import { getParams, getPartialLoaderArgs, sleep, splitPathAndSearch, toCacheKey, updateScrollMap } from '../utils/utils';
+import {
+	getParams,
+	getPartialLoaderArgs,
+	isDev,
+	sleep,
+	splitPathAndSearch,
+	toCacheKey,
+	updateScrollMap,
+} from '../utils/utils';
 import { BeforeLoad, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
 
 export const createNavigate = (
@@ -43,11 +51,11 @@ export const createNavigate = (
 
 	const routeResolve = (location: Location) => {
 		const nextItem = findRoute(location.pathname, true);
-		if (process.env.NODE_ENV !== 'production' && !nextItem && !unmatchedRouteWarnings.has(location.pathname)) {
+		if (isDev() && !nextItem && !unmatchedRouteWarnings.has(location.pathname)) {
 			unmatchedRouteWarnings.add(location.pathname);
 			console.warn(
 				`[clear-router] No route matched "${location.pathname}". ` +
-					'Add a catch-all route ({ path: \'*\', element: <NotFound /> }) or check the route path.'
+					"Add a catch-all route ({ path: '*', element: <NotFound /> }) or check the route path."
 			);
 		}
 		const params = getParams(location, nextItem);
@@ -127,11 +135,7 @@ export const createNavigate = (
 		});
 	};
 
-	const commitPendingState = (
-		routeItem: RouteItem | undefined,
-		location: Location,
-		shouldCommit: () => boolean
-	) =>
+	const commitPendingState = (routeItem: RouteItem | undefined, location: Location, shouldCommit: () => boolean) =>
 		void commitNavigation(() => {
 			if (!shouldCommit()) return;
 			routeDataState.setState(prevState => ({
@@ -296,8 +300,7 @@ export const createNavigate = (
 		// `replace` is a navigation option, not part of the stored location.
 		const { replace: replaceEntry, prevLocation: rawPrevLocation, ...locationFields } = rawLocation;
 		const prevLocation: Location['prevLocation'] =
-			rawPrevLocation ??
-			(routerState.lastCommittedLocation && { ...routerState.lastCommittedLocation });
+			rawPrevLocation ?? (routerState.lastCommittedLocation && { ...routerState.lastCommittedLocation });
 		const nextLocation: Location = {
 			...locationFields,
 			search: rawLocation.search ?? '',

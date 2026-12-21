@@ -8,8 +8,8 @@ import { createCacheSnapshot } from '../runtime/syncCacheSnapshot';
 import { createResetRouterState } from '../runtime/resetRouterState';
 import {
 	formatSearchObject,
-	getParams,
 	getBreadcrumbs,
+	getParams,
 	getPartialLoaderArgs,
 	interpolatePath,
 	isVerticalScroll,
@@ -206,7 +206,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 					}
 					const element = document.getElementById(key);
 					if (!element) {
-						if (process.env.NODE_ENV !== 'production')
+						if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'production')
 							console.warn(`Could not find element with ID "${key}" for scroll restoration.`);
 						return;
 					}

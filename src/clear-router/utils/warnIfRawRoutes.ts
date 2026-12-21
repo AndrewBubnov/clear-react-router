@@ -1,4 +1,5 @@
 import type { RouteItem } from '../types';
+import { isDev } from './utils';
 
 // Raw route objects (no `pattern`) never match — a blank first render, and the
 // first navigation crashes on `pattern.split`. The types reject them; the
@@ -12,8 +13,7 @@ export const resetRawRoutesWarning = () => {
 };
 
 export const warnIfRawRoutes = (routeList: RouteItem[]) => {
-	const isDev = process.env.NODE_ENV !== 'production';
-	if (!isDev) return;
+	if (!isDev()) return;
 	if (routeList.length === 0 || !routeList.some(route => route.pattern === undefined)) return;
 	if (rawRoutesWarned) return;
 	rawRoutesWarned = true;

@@ -1,3 +1,5 @@
+import { isDev } from './utils';
+
 // The `params` prop silently does nothing with `to` (there is no pattern to
 // fill); warn once per `to` so a broken dynamic href cannot hide behind a
 // rerender. Lives outside Link.tsx so the file stays component-only
@@ -7,8 +9,7 @@ const linkParamsWarnings = new Set<string>();
 export const resetLinkParamsWarnings = () => linkParamsWarnings.clear();
 
 export const warnIfLinkParamsWithoutPath = (to: string, hasPath: boolean, hasParams: boolean) => {
-	const isDev = process.env.NODE_ENV !== 'production';
-	if (!isDev || hasPath || !hasParams) return;
+	if (!isDev() || hasPath || !hasParams) return;
 	if (linkParamsWarnings.has(to)) return;
 	linkParamsWarnings.add(to);
 	console.warn(

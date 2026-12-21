@@ -1,6 +1,6 @@
 import { Store } from '../create';
 import { WINDOW_LEFT, WINDOW_TOP } from '../constants';
-import { Breadcrumb, Location, RouteItem, RouteData, RouterState, ScrollMap, SearchObject } from '../types';
+import { Breadcrumb, Location, RouteData, RouteItem, RouterState, ScrollMap, SearchObject } from '../types';
 
 const decodeSegment = (value: string) => {
 	try {
@@ -87,6 +87,21 @@ export const isMobile = () => {
 	const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
 	const isSmallScreen = window.matchMedia('(max-width: 768px)').matches;
 	return hasCoarsePointer && isSmallScreen;
+};
+
+/**
+ * Dev-warning gate, reading the consumer bundler's `process.env.NODE_ENV`
+ * replacement. The try/catch keeps unbundled native-ESM/CDN browsers — where
+ * `process` is not declared at all — from throwing ReferenceError; a missing
+ * `process` cannot prove dev, so warnings stay off (the pre-3.1.3 native
+ * behavior). Bundled code never reaches the catch: the replacement decides.
+ */
+export const isDev = () => {
+	try {
+		return process.env.NODE_ENV !== 'production';
+	} catch {
+		return false;
+	}
 };
 
 // Resolves early on abort; callers re-check their signal or sequence before continuing.
