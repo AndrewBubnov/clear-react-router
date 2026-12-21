@@ -111,8 +111,9 @@ Single maintainer project — keep changes small, consistent and verified.
   pending target, and expose that remaining owner's state. Only the current owner's `process()`/`reset()`
   may settle the block. Keep the one-blocker-per-screen recommendation.
 - **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
-  ref; only the latest attempt may write `data`/`error`. `isPending` tracks the number of active runs
-  so a slow older run keeps the indicator on until it settles (it must not overwrite the latest result).
+  ref; only the latest attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks
+  outside `useAction` for this hook so a stale run cannot emit them. `isPending` tracks the number of
+  active runs so a slow older run keeps the indicator on until it settles.
 - **Reset restores the Router context baseline**: `useSetInitialContext` records the latest
   `<Router context>` prop in `routerConfig.initialContext` and clears it on unmount;
   `resetRouterState` seeds `contextState` from a shallow copy of that baseline (or `{}`), discarding

@@ -629,6 +629,111 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'does not fire onSuccess for a stale action run',
+		async () => {
+			const onSuccess = vi.fn();
+			const onError = vi.fn();
+			const resolvers = new Map<number, (value: { v: number }) => void>();
+			const save = vi.fn(
+				(input: { v: number }) =>
+					new Promise<{ v: number }>(resolve => {
+						resolvers.set(input.v, resolve);
+					})
+			);
+			function SaveButton() {
+				const { run, data } = useRouteActionState<{ v: number }>('save', { onSuccess, onError });
+				return (
+					<div>
+						<button data-testid="run-1" onClick={() => void run({ v: 1 })}>
+							Run 1
+						</button>
+						<button data-testid="run-2" onClick={() => void run({ v: 2 })}>
+							Run 2
+						</button>
+						<span data-testid="data">{JSON.stringify(data ?? null)}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-1'));
+			fireEvent.click(screen.getByTestId('run-2'));
+			await act(async () => {
+				resolvers.get(2)!({ v: 2 });
+			});
+			await waitFor(() => expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}'));
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+			expect(onSuccess).toHaveBeenCalledWith({ v: 2 });
+
+			await act(async () => {
+				resolvers.get(1)!({ v: 1 });
+			});
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+			expect(onSuccess).toHaveBeenCalledWith({ v: 2 });
+			expect(onError).not.toHaveBeenCalled();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'does not fire onSuccess for a stale run after the latest run fails',
+		async () => {
+			const onSuccess = vi.fn();
+			const onError = vi.fn();
+			const runs = new Map<number, { resolve: (value: { v: number }) => void; reject: (error: Error) => void }>();
+			const save = vi.fn(
+				(input: { v: number }) =>
+					new Promise<{ v: number }>((resolve, reject) => {
+						runs.set(input.v, { resolve, reject });
+					})
+			);
+			function SaveButton() {
+				const { run, error } = useRouteActionState<{ v: number }>('save', { onSuccess, onError });
+				return (
+					<div>
+						<button data-testid="run-1" onClick={() => void run({ v: 1 })}>
+							Run 1
+						</button>
+						<button data-testid="run-2" onClick={() => void run({ v: 2 })}>
+							Run 2
+						</button>
+						<span data-testid="error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-1'));
+			fireEvent.click(screen.getByTestId('run-2'));
+			await act(async () => {
+				runs.get(2)!.reject(new Error('latest failed'));
+			});
+			await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('latest failed'));
+			expect(onError).toHaveBeenCalledTimes(1);
+			expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
+
+			await act(async () => {
+				runs.get(1)!.resolve({ v: 1 });
+			});
+			expect(onSuccess).not.toHaveBeenCalled();
+			expect(onError).toHaveBeenCalledTimes(1);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'renders the target route errorElement when beforeLoad fails',
 		async () => {
 			const errorRoutes = createRouter([
