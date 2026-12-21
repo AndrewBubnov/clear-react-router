@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { router } from '../instance';
 
 type Options = {
@@ -14,15 +14,28 @@ export const useRouteActionState = <Payload = Record<string, unknown>>(action: s
 	const [data, setData] = useState<unknown>();
 	const [error, setError] = useState<Error | null>(null);
 	const [isPending, setIsPending] = useState(false);
+	const attemptRef = useRef(0);
+	const activeRunsRef = useRef(0);
 
 	const run = useCallback(
 		async (data: Payload) => {
+			const attempt = ++attemptRef.current;
+			activeRunsRef.current += 1;
 			setIsPending(true);
-			const result = await currentAction(data);
-			setIsPending(false);
-			setData(result.data);
-			setError(result.error);
-			return result;
+			try {
+				const result = await currentAction(data);
+				// Older runs may settle after a newer one: only the latest attempt may
+				// publish its result. Pending tracks all active runs, so a slow older
+				// run keeps the indicator on until it actually settles.
+				if (attempt === attemptRef.current) {
+					setData(result.data);
+					setError(result.error);
+				}
+				return result;
+			} finally {
+				activeRunsRef.current -= 1;
+				if (activeRunsRef.current === 0) setIsPending(false);
+			}
 		},
 		[currentAction]
 	);

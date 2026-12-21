@@ -127,6 +127,8 @@ below):
   it falls back to the last remaining mounted blocker.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
   `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`).
+  Overlapping `run()` calls keep only the latest result in `data`/`error`; `isPending`
+  stays true until every active run settles.
   A successful action invalidates **only the route it ran on (plus its cached children)** — related screens
   are invalidated manually. The stateful hook was renamed from
   `useActionState` — that name collided with React 19's built-in (form state, different

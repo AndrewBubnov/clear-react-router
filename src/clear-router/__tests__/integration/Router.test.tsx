@@ -13,6 +13,7 @@ import {
 	useSubmitAction,
 	useRouteActionState,
 	useInvalidate,
+	resetRouterState,
 } from '../../index';
 import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
 import type { RouteItem } from '../../types';
@@ -511,6 +512,118 @@ describe('Router integration', () => {
 
 			resolveSave('saved!');
 			await waitFor(() => expect(screen.getByTestId('save')).toHaveTextContent('saved!'));
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps the last run result when an earlier action run settles later',
+		async () => {
+			const resolvers = new Map<number, (value: { v: number }) => void>();
+			const save = vi.fn(
+				(input: { v: number }) =>
+					new Promise<{ v: number }>(resolve => {
+						resolvers.set(input.v, resolve);
+					})
+			);
+			function SaveButton() {
+				const { run, isPending, data, error } = useRouteActionState<{ v: number }>('save');
+				return (
+					<div>
+						<button data-testid="run-1" onClick={() => void run({ v: 1 })}>
+							Run 1
+						</button>
+						<button data-testid="run-2" onClick={() => void run({ v: 2 })}>
+							Run 2
+						</button>
+						<span data-testid="pending">{String(isPending)}</span>
+						<span data-testid="data">{JSON.stringify(data ?? null)}</span>
+						<span data-testid="error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-1'));
+			fireEvent.click(screen.getByTestId('run-2'));
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+			expect(resolvers.has(1)).toBe(true);
+			expect(resolvers.has(2)).toBe(true);
+
+			await act(async () => {
+				resolvers.get(2)!({ v: 2 });
+			});
+			await waitFor(() => expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}'));
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+
+			await act(async () => {
+				resolvers.get(1)!({ v: 1 });
+			});
+			await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('false'));
+			expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}');
+			expect(screen.getByTestId('error')).toHaveTextContent('none');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps the last run error when an earlier action run resolves later',
+		async () => {
+			const runs = new Map<number, { resolve: (value: { v: number }) => void; reject: (error: Error) => void }>();
+			const save = vi.fn(
+				(input: { v: number }) =>
+					new Promise<{ v: number }>((resolve, reject) => {
+						runs.set(input.v, { resolve, reject });
+					})
+			);
+			function SaveButton() {
+				const { run, isPending, data, error } = useRouteActionState<{ v: number }>('save');
+				return (
+					<div>
+						<button data-testid="run-1" onClick={() => void run({ v: 1 })}>
+							Run 1
+						</button>
+						<button data-testid="run-2" onClick={() => void run({ v: 2 })}>
+							Run 2
+						</button>
+						<span data-testid="pending">{String(isPending)}</span>
+						<span data-testid="data">{JSON.stringify(data ?? null)}</span>
+						<span data-testid="error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-1'));
+			fireEvent.click(screen.getByTestId('run-2'));
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+			expect(save).toHaveBeenCalledTimes(2);
+
+			await act(async () => {
+				runs.get(2)!.reject(new Error('latest failed'));
+			});
+			await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('latest failed'));
+			expect(screen.getByTestId('data')).toHaveTextContent('null');
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+
+			await act(async () => {
+				runs.get(1)!.resolve({ v: 1 });
+			});
+			await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('false'));
+			expect(screen.getByTestId('error')).toHaveTextContent('latest failed');
+			expect(screen.getByTestId('data')).toHaveTextContent('null');
 		},
 		TEST_TIMEOUT
 	);

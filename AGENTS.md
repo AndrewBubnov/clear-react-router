@@ -109,6 +109,9 @@ Single maintainer project — keep changes small, consistent and verified.
   Unmounting or changing `shouldBlock` on a lower blocker must not release the owner's block; when
   the owner unmounts, fall back to the last remaining mounted blocker (or `unblocked`), clear the
   pending target, and expose that remaining owner's state. Keep the one-blocker-per-screen recommendation.
+- **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
+  ref; only the latest attempt may write `data`/`error`. `isPending` tracks the number of active runs
+  so a slow older run keeps the indicator on until it settles (it must not overwrite the latest result).
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.

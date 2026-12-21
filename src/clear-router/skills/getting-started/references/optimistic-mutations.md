@@ -119,6 +119,10 @@ Rules of this variant:
   survives that (it lives in component state, above the loader data), but if the refetch
   returns a *new* server value, your optimistic value is based on the old one. Acceptable
   for toggles; for long mutations prefer disabling the control (`isPending`).
+- **Overlapping `useRouteActionState().run()` calls are last-write-wins by start order.**
+  Only the latest run may update `data`/`error`; an older slow run settling later is ignored.
+  `isPending` stays true while any run is still active, so it turns false only after the last
+  in-flight run settles.
 - **Optimism is per screen.** The override lives in one component. Another screen showing
   the same entity does not update until its own loader refetches (navigate or
   `invalidate()`). If a mutation must update several live screens at once, that is a client
