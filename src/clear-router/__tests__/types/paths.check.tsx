@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams, type LinkProps } from '../../index';
+import { Link, useNavigate, useParams, type LinkProps, type ParamsFor } from '../../index';
 
 type AppPaths =
 	| '/playground/cache'
@@ -112,3 +112,14 @@ export const WrongBracketNavigate = () => {
 	// @ts-expect-error — wrong param name for a bracketed path in navigate
 	return <button onClick={() => navigate({ path: '/playground/user/[userId]', params: { id: '7' } })}>go</button>;
 };
+
+type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
+type Expect<T extends true> = T;
+
+// ParamsFor distributes over a union instead of merging every path's params.
+export type ParamsForUnionCheck = Expect<
+	Equal<ParamsFor<'/playground/product/:productId' | '/playground/user/[userId]'>, { productId: string } | { userId: string }>
+>;
+export type ParamsForSingleCheck = Expect<
+	Equal<ParamsFor<'/playground/team/[teamId]/member/:memberId'>, { teamId: string; memberId: string }>
+>;

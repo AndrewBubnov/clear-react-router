@@ -28,10 +28,12 @@ export const useRouteActionState = <Payload = Record<string, unknown>>(action: s
 				// publish its result. Pending tracks all active runs, so a slow older
 				// run keeps the indicator on until it actually settles.
 				if (attempt === attemptRef.current) {
-					if (result.error) options?.onError?.(result.error);
-					else options?.onSuccess?.(result.data);
+					// Publish before firing callbacks: a throwing onSuccess/onError must
+					// not lose the settled result (its throw still rejects run()).
 					setData(result.data);
 					setError(result.error);
+					if (result.error) options?.onError?.(result.error);
+					else options?.onSuccess?.(result.data);
 				}
 				return result;
 			} finally {

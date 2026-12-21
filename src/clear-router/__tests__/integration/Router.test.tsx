@@ -734,6 +734,51 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'publishes the result even when onSuccess throws',
+		async () => {
+			const save = vi.fn(async () => ({ v: 1 }));
+			const onSuccess = vi.fn(() => {
+				throw new Error('callback boom');
+			});
+			let runRejection: unknown = null;
+			function SaveButton() {
+				const { run, data, error } = useRouteActionState<{ v: number }>('save', { onSuccess });
+				return (
+					<div>
+						<button
+							data-testid="run-throwing"
+							onClick={() => {
+								void run({ v: 1 }).catch(err => {
+									runRejection = err;
+								});
+							}}
+						>
+							Run
+						</button>
+						<span data-testid="throwing-data">{JSON.stringify(data ?? null)}</span>
+						<span data-testid="throwing-error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-throwing'));
+
+			await waitFor(() => expect(screen.getByTestId('throwing-data')).toHaveTextContent('{"v":1}'));
+			expect(screen.getByTestId('throwing-error')).toHaveTextContent('none');
+			await waitFor(() => expect(runRejection).toBeInstanceOf(Error));
+			expect((runRejection as Error).message).toBe('callback boom');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'renders the target route errorElement when beforeLoad fails',
 		async () => {
 			const errorRoutes = createRouter([

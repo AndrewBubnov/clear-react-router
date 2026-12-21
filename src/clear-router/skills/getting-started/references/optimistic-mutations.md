@@ -122,7 +122,8 @@ Rules of this variant:
 - **Overlapping `useRouteActionState().run()` calls are last-write-wins by start order.**
   Only the latest run may update `data`/`error` or fire `onSuccess`/`onError`; an older slow
   run settling later is ignored. `isPending` stays true while any run is still active, so it
-  turns false only after the last in-flight run settles.
+  turns false only after the last in-flight run settles. The result publishes before the callbacks
+  fire, so a throwing `onSuccess`/`onError` does not lose it (its throw rejects `run()`).
 - **Optimism is per screen.** The override lives in one component. Another screen showing
   the same entity does not update until its own loader refetches (navigate or
   `invalidate()`). If a mutation must update several live screens at once, that is a client

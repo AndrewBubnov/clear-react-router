@@ -289,9 +289,13 @@ type ParamNames<TPath extends string> = TPath extends `${infer Segment}/${infer 
 	? ParamName<Segment> | ParamNames<Rest>
 	: ParamName<TPath>;
 
-export type ParamsFor<TPath extends string> = [ParamNames<TPath>] extends [never]
-	? Record<string, never>
-	: { [K in ParamNames<TPath> & string]: string };
+// Distributive over union paths: ParamsFor<'/a/:id' | '/b/:slug'> stays
+// { id: string } | { slug: string } instead of merging every path's params.
+export type ParamsFor<TPath extends string> = TPath extends string
+	? [ParamNames<TPath>] extends [never]
+		? Record<string, never>
+		: { [K in ParamNames<TPath> & string]: string }
+	: never;
 
 export type ParamsInput<TPath extends string> = { [K in keyof ParamsFor<TPath>]: string | number };
 
