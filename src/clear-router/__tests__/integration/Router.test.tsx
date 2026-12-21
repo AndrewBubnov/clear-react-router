@@ -765,6 +765,54 @@ describe('Router integration', () => {
 		},
 		TEST_TIMEOUT
 	);
+
+	it(
+		'recovers after a loader throws synchronously',
+		async () => {
+			let fail = true;
+			const loader = vi.fn(() => {
+				if (fail) throw new Error('missing client');
+				return Promise.resolve('loaded');
+			});
+			function ErrorView() {
+				const invalidate = useInvalidate();
+				return (
+					<button
+						data-testid="retry-sync-loader"
+						onClick={() => {
+							fail = false;
+							void invalidate();
+						}}
+					>
+						Retry
+					</button>
+				);
+			}
+			function DataView() {
+				const { data } = useLoaderState<string>();
+				return <span data-testid="sync-loader-data">{data}</span>;
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/sync-loader');
+			const syncLoaderRoutes = createRouter([
+				{
+					path: '/sync-loader',
+					element: <DataView />,
+					errorElement: <ErrorView />,
+					loader,
+				},
+			]);
+			render(<Router routes={syncLoaderRoutes} />);
+
+			const retry = await screen.findByTestId('retry-sync-loader');
+			expect(loader).toHaveBeenCalledTimes(1);
+			fireEvent.click(retry);
+
+			await waitFor(() => expect(screen.getByTestId('sync-loader-data')).toHaveTextContent('loaded'));
+			expect(loader).toHaveBeenCalledTimes(2);
+		},
+		TEST_TIMEOUT
+	);
 });
 
 describe('Link component', () => {

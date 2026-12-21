@@ -116,6 +116,11 @@ Single maintainer project — keep changes small, consistent and verified.
   `<Router context>` prop in `routerConfig.initialContext` and clears it on unmount;
   `resetRouterState` seeds `contextState` from a shallow copy of that baseline (or `{}`), discarding
   runtime `setContext` mutations. A mounted Router must keep its context services across reset.
+- **Synchronous loader throws stay on the promise path**: `revalidateCache` calls the loader from an
+  inner `try` and converts a synchronous throw into a rejection before awaiting, so the async flight
+  suspends and `loadingPromises.set` runs before catch/finally cleanup. Preserve synchronous loader
+  invocation (existing prefetch-supersede tests depend on it); never leak a settled flight as a
+  permanent `isLoading: true` entry.
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.

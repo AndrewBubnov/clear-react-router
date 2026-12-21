@@ -207,6 +207,8 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 | `scrollRestoration`         | `boolean \| string[] \| undefined`                                                                                                            | Restore scroll on back-navigation to this route: `true` = window, string array = scrollable elements by `id`                                                                                                                                                          |
 | `scrollRestorationBehavior` | `'auto' \| 'smooth' \| 'instant'`                                                                                                             | Scroll restoration behavior                                                                                                                                                                                                                                         |
 
+`loader` may return a value/Promise or throw synchronously. A synchronous throw is handled like a rejected loader and releases the in-flight cache entry, so `retry`, `invalidate()` or a later revisit can call the loader again.
+
 > **Render during loading:** while a route is `pending`, the router shows, in order of precedence:
 > `optimistic` (cached snapshot for revisited keys) → `keepPreviousData` (previous data of the same
 > element — table filters, sort and pagination) → `loaderFallback`. An error always replaces the

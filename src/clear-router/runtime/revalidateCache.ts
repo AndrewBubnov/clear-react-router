@@ -159,11 +159,20 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 			flightReasons.set(path, reason);
 			const isOwner = () => flightOwners.get(path) === ownerToken;
 			try {
-				const result = await routeItem?.loader({
-					...getPartialLoaderArgs(contextState, location, routeItem),
-					signal: effectiveSignal,
-					attempt: retried + 1,
-				});
+				let loaderResult: Promise<unknown>;
+				try {
+					loaderResult = routeItem.loader({
+						...getPartialLoaderArgs(contextState, location, routeItem),
+						signal: effectiveSignal,
+						attempt: retried + 1,
+					});
+				} catch (error) {
+					// A non-async loader may throw before returning a promise. Convert that
+					// into a rejection so this async flight suspends once, letting the
+					// caller register loadingPromises before catch/finally cleanup runs.
+					loaderResult = Promise.reject(error);
+				}
+				const result = await loaderResult;
 				// Superseded or aborted flights have no authoritative result: return
 				// null so callers treat it as 'nothing happened' (their guards skip it).
 				if (!isOwner() || effectiveSignal.aborted || gen !== generation) return null;

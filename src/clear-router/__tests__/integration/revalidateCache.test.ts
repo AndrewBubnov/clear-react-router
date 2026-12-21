@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
+import { createCacheSnapshot } from '../../runtime/syncCacheSnapshot';
 import { createRouter } from '../../creators/createRouter';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
@@ -980,5 +981,39 @@ describe('revalidateCache', () => {
 
 		expect(navResult).toEqual({ data: 'nav data', error: null });
 		expect(state.loadingPromises.has('/test')).toBe(false);
+	});
+
+	it('recovers after a loader throws synchronously without leaving a stale in-flight entry', async () => {
+		let fail = true;
+		const loader = vi.fn(() => {
+			if (fail) throw new Error('sync boom');
+			return Promise.resolve('recovered');
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader });
+
+		const failed = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'navigation',
+			force: true,
+		});
+
+		expect(failed).toMatchObject({ data: null, error: expect.any(Error) });
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(state.loadingPromises.has('/test')).toBe(false);
+		expect(createCacheSnapshot(state.loaderMap, state.loadingPromises)).toEqual([]);
+
+		fail = false;
+		const recovered = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'invalidate',
+			force: true,
+		});
+
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(recovered).toEqual({ data: 'recovered', error: null });
+		expect(state.loaderMap.get('/test')?.state.data).toBe('recovered');
 	});
 });

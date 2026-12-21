@@ -64,6 +64,10 @@ loader: ({ params, searchParams, context, setContext, location, signal, attempt 
 - `attempt` — 1-based retry attempt number.
 - `setContext` — write shared context during load (React-friendly: batched updates).
 
+`loader` may be sync or async and may throw synchronously. A synchronous throw is treated like a
+rejected loader: it releases the in-flight entry, so `retry`, `invalidate()` or a later revisit
+calls the loader again.
+
 ## Caching
 
 - Key: `pathname + search`. Same path with a different query = a different entry.
