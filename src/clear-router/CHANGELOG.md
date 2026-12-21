@@ -3,6 +3,55 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 3.1.3
+
+### Fixed
+
+- **`invalidate()` retries guards on a `beforeLoad` error screen.** Invalidating the
+  active path re-enters the navigation pipeline (`defaultBeforeLoad` → `beforeLoad` →
+  loader) instead of publishing protected data through a loader-only refresh. A denied
+  guard keeps `errorElement`; a passing guard can recover the page.
+- **One `invalidate()` call revalidates each concrete cache key once.** Overlapping
+  arguments, breadcrumbs and child recursion now share a per-call key claim, so a
+  parent plus detail page no longer refetch the same entry twice.
+- **Dev warnings survive the published library build.** Warning gates use the
+  consumer's `process.env.NODE_ENV !== 'production'` instead of the library's
+  build-time `import.meta.env.DEV`; the library Vite config no longer hard-codes
+  production, and CI checks the built artifact in development and production modes.
+- **Cache snapshots stay current through GC, flag changes and rides.** Cancelling an
+  armed GC timer clears `gcExpiresAt`/`gcDuration`; disabling `enableCacheSnapshot`
+  empties the snapshot and re-enabling rebuilds it; a navigation riding a prefetch
+  flight syncs the entry's demotion immediately.
+- **Same-URL navigation writes its `state` to history.** `commitState` replaces the
+  current history entry instead of returning early, so `history.state` survives
+  reload and Back/Forward while the history length stays unchanged.
+- **Mounted blockers form a last-mounted owner stack.** A lower blocker can no longer
+  release or settle the owner's block; unmounting the owner falls back to the last
+  remaining mounted blocker with its pending target handled consistently.
+- **`useRouteActionState` ignores stale completions.** Only the latest run writes
+  `data`/`error` or fires `onSuccess`/`onError`; `isPending` tracks all active runs.
+- **Typed paths accept `replace` and `[param]` spellings.** `navigate({ path, params,
+  replace })`, bracket `Link`/`navigate`/`useParams` forms now compile; `:param` and
+  `[param]` remain equivalent in matching, params and interpolation.
+- **`resetRouterState()` restores the latest `<Router context>` prop baseline** and
+  discards runtime `setContext` mutations, so a mounted Router keeps services such as
+  `queryClient` across a reset.
+- **A synchronous loader throw no longer poisons its path.** A non-async throw is
+  converted to a rejection before catch/finally cleanup, releasing `loadingPromises`
+  so a later `invalidate()` or revisit can retry the loader.
+- **Prefetch runs route guards before warming**, receives the same `prevLocation`
+  fallback as navigation, and guard redirects inherit the navigation mode.
+- **`prevLocation` is derived from the last committed location**, so superseded
+  pending navigations never become the Back target.
+- **Aborted navigation waits settle immediately.** `minLoaderDuration` and retry
+  backoff use the flight signal instead of leaving orphaned timers behind.
+
+### Documentation
+
+- README and the bundled skill now cover guard retry on `invalidate()`, history
+  state, blocker ownership, last-run action state, context reset, synchronous loader
+  throws, bracket typed paths and prefetch `prevLocation`.
+
 ## 3.1.2
 
 ### Fixed
