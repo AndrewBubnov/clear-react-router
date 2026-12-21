@@ -1047,6 +1047,71 @@ describe('invalidate', () => {
 		expect(result.map(entry => entry.path)).toEqual(['/users']);
 	});
 
+	describe('per-call deduplication', () => {
+		it('revalidates each cached key once when explicit parent and detail paths overlap', async () => {
+			const listLoader = vi.fn().mockResolvedValue('fresh list');
+			const detailLoader = vi.fn().mockResolvedValue('fresh detail');
+			const listRoute = createMockRouteItem({
+				path: '/invoices',
+				pattern: '/invoices',
+				loader: listLoader,
+				children: [{ path: ':id' }] as never,
+			});
+			const detailRoute = createMockRouteItem({
+				path: '/invoices/:id',
+				pattern: '/invoices/:id',
+				loader: detailLoader,
+			});
+			routerConfig.configure({ routes: [listRoute, detailRoute], maxCacheSize: 10 });
+			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+			invalidate = createInvalidate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
+			seedCache('/invoices', 'old list');
+			seedCache('/invoices/1', 'old detail');
+
+			const result = await invalidate(['/invoices', '/invoices/1'], { force: false });
+
+			expect(listLoader).toHaveBeenCalledTimes(1);
+			expect(detailLoader).toHaveBeenCalledTimes(1);
+			expect(result.map(entry => entry.path).sort()).toEqual(['/invoices', '/invoices/1']);
+		});
+
+		it('revalidates each cached breadcrumb once across a deep route chain', async () => {
+			const paths = ['/deep', '/deep/a', '/deep/a/b', '/deep/a/b/c', '/deep/a/b/c/d', '/deep/a/b/c/d/e'];
+			const loaders = new Map<string, ReturnType<typeof vi.fn>>();
+			const routes = paths.map((path, index) => {
+				const loader = vi.fn().mockResolvedValue(`fresh ${path}`);
+				loaders.set(path, loader);
+				const childSegment = paths[index + 1]?.slice(path.length + 1);
+				return createMockRouteItem({
+					path,
+					pattern: path,
+					loader,
+					...(childSegment ? { children: [{ path: childSegment }] as never } : {}),
+				});
+			});
+			routerConfig.configure({ routes, maxCacheSize: 10 });
+			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+			invalidate = createInvalidate(
+				state,
+				revalidateCache,
+				syncCacheSnapshot,
+				createPublishRefresh(state.routeDataState)
+			);
+			for (const path of paths) seedCache(path, `old ${path}`);
+
+			const result = await invalidate(paths, { force: false });
+
+			for (const path of paths) expect(loaders.get(path)).toHaveBeenCalledTimes(1);
+			expect(result).toHaveLength(paths.length);
+			expect(result.map(entry => entry.path).sort()).toEqual([...paths].sort());
+		});
+	});
+
 	it("invalidate('*') revalidates every cache entry", async () => {
 		const usersLoader = vi.fn().mockResolvedValue('users');
 		const userLoader = vi.fn().mockResolvedValue('user');

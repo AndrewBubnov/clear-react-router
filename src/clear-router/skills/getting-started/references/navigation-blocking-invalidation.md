@@ -80,6 +80,11 @@ post-mutation refreshes; every action hook (`useSubmitAction`, `useAction`,
 to a manual `invalidate([...])` (double refetch; it can swallow a one-shot failure and
 make a rollback look broken). List related routes only.
 
+Within one `invalidate()` call, each concrete cached key is revalidated at most once. Argument
+overlap (a breadcrumb chain or `['/invoices', '/invoices/1']`) and child recursion share the same
+key claim, so a detail page already refreshed as its own target is not fetched again by its
+parent's subtree traversal. Separate calls remain separate loader passes.
+
 If the active screen failed in `beforeLoad`, invalidating its path retries the full guard chain
 (`defaultBeforeLoad` → `beforeLoad`) before any loader work. A still-denied guard keeps
 `errorElement`, does not call the loader, and does not publish a lingering cached entry — even

@@ -91,6 +91,10 @@ Single maintainer project — keep changes small, consistent and verified.
   (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
   never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
   force-fetched when uncached (keeps `invalidate()` working on an error page with an empty cache).
+- **Invalidate dedupe is per call**: one top-level `invalidate(pathList)` shares a claimed-key set
+  across argument branches, `'*'` and child recursion, so each concrete cached key is refreshed once
+  even when breadcrumbs or parent/detail arguments overlap. Keep the claim scoped to that call —
+  separate `invalidate()` calls intentionally remain separate loader passes.
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.

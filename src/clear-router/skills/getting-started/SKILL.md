@@ -84,9 +84,11 @@ below):
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
   `revalidateOnFocus` / `revalidateOnReconnect` background revalidation,
   `invalidate()` (current route, concrete paths, patterns, `'*'` = whole cache, children
-  included by default, `staleOnly`). If the active screen failed in `beforeLoad`, invalidating that
-  path reruns `defaultBeforeLoad` → `beforeLoad` before any loader; a still-denied guard keeps
-  `errorElement` and never publishes loader or lingering cached data.
+  included by default, `staleOnly`). Within one call, overlapping arguments and child recursion
+  refresh each cached key only once (e.g. a breadcrumb chain or parent + detail). If the active
+  screen failed in `beforeLoad`, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad`
+  before any loader; a still-denied guard keeps `errorElement` and never publishes loader or
+  lingering cached data.
 - **Breadcrumbs** — `useBreadcrumbs()` returns the matched branch of the route graph as
   concrete paths, leaf last; static segments carry a label, param segments leave it to the
   caller. `invalidate(breadcrumbs.map(c => c.path), { force: false })` refreshes visited
