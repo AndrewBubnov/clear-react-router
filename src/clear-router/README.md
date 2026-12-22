@@ -117,7 +117,7 @@ references linked from them:
 - **Blocking uses one shared blocker store:** prefer one armed blocker per screen. With several mounted, the last-mounted one owns the state; unmounting it falls back to the last remaining mounted blocker, so removing a lower one never releases the owner's block. Show the dialog on `blocked`, settle with `process()`/`reset()`.
 - **`resetRouterState()` cancels in-flight work:** polling stops, loader flights and the pending navigation are aborted, and queued `setSearchParams` runs are dropped — nothing started before the reset commits afterwards.
 - **Typed `path` checks params, not existence:** without your own paths union, a typo'd pattern compiles silently.
-- **Dev warnings ship in the built package:** they are gated by `process.env.NODE_ENV !== 'production'` (not the library's build-time `import.meta.env.DEV`), so the consumer's bundler keeps them in development and eliminates them from production builds.
+- **Dev warnings ship in the built package:** they are gated by `process.env.NODE_ENV !== 'production'` (not the library's build-time `import.meta.env.DEV`), so the consumer's bundler keeps them in development and eliminates them from production builds. The gate tolerates a missing `process` global, so unbundled native-ESM/CDN usage does not throw.
 
 ## Deployment (static hosting)
 

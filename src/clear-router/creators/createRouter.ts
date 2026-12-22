@@ -59,8 +59,7 @@ const parseClientRouteItem = (
 };
 
 const warnAboutShadowedRoutes = (routes: RouteItem[]) => {
-	const isDev = typeof process !== 'undefined' && process.env.NODE_ENV !== 'production';
-	if (!isDev) return;
+	if (!isDev()) return;
 	const segments = (pattern: string) => pattern.split('/').filter(Boolean);
 	const isParam = (segment: string) => segment.startsWith(':');
 	// Two same-length patterns overlap in matched pathnames when every position

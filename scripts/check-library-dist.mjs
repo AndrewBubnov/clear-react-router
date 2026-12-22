@@ -86,7 +86,8 @@ const originalNodeEnv = process.env.NODE_ENV;
 try {
 	const distUrl = pathToFileURL(distPath).href;
 	process.env.NODE_ENV = 'development';
-	const developmentWarnings = await captureWarnings(await import(`${distUrl}?node-env=development`));
+	const developmentModule = await import(`${distUrl}?node-env=development`);
+	const developmentWarnings = await captureWarnings(developmentModule);
 	if (developmentWarnings.length < 5)
 		problems.push(`Expected at least 5 dev warnings from dist, got ${developmentWarnings.length}.`);
 
@@ -95,13 +96,29 @@ try {
 	if (productionWarnings.length !== 0)
 		problems.push(`Expected no production warnings from dist, got ${productionWarnings.length}.`);
 
+	// Native ESM / CDN browsers have no `process` global at all: the same
+	// calls must not throw (ReferenceError) and stay silent.
+	const realProcess = globalThis.process;
+	delete globalThis.process;
+	let missingProcessWarnings;
+	try {
+		missingProcessWarnings = await captureWarnings(developmentModule);
+	} catch (error) {
+		problems.push(`dist throws without a process global: ${error}`);
+	} finally {
+		globalThis.process = realProcess;
+	}
+	if (missingProcessWarnings && missingProcessWarnings.length !== 0)
+		problems.push(`Expected no warnings without a process global, got ${missingProcessWarnings.length}.`);
+
 	if (problems.length) {
 		for (const problem of problems) console.error(`[check-library-dist] ${problem}`);
 		process.exitCode = 1;
 	} else {
 		console.log(
 			`[check-library-dist] OK — ${warnCallCount} console.warn call sites, ${nodeEnvGuardCount} NODE_ENV guards, ` +
-				`${developmentWarnings.length} warnings in development, ${productionWarnings.length} in production.`
+				`${developmentWarnings.length} warnings in development, ${productionWarnings.length} in production, ` +
+					`${missingProcessWarnings.length} without a process global.`
 		);
 	}
 } finally {

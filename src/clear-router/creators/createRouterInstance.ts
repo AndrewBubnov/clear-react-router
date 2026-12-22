@@ -12,6 +12,7 @@ import {
 	getParams,
 	getPartialLoaderArgs,
 	interpolatePath,
+	isDev,
 	isVerticalScroll,
 	splitPathAndSearch,
 	toCacheKey,
@@ -206,7 +207,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 					}
 					const element = document.getElementById(key);
 					if (!element) {
-						if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'production')
+						if (isDev())
 							console.warn(`Could not find element with ID "${key}" for scroll restoration.`);
 						return;
 					}

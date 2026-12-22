@@ -16,6 +16,8 @@ import {
 	resetRouterState,
 } from '../../index';
 import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
+import { handleBackgroundFailure } from '../../runtime/backgroundError';
+import { routerConfig } from '../../config/routerConfig';
 import type { RouteItem } from '../../types';
 import { routes } from '../common';
 
@@ -48,6 +50,51 @@ describe('Router integration', () => {
 			warnIfRawRoutes(routes);
 			expect(warn).toHaveBeenCalledTimes(1);
 			warn.mockRestore();
+		});
+
+		it('does not throw or warn when process is undefined (native ESM browser)', () => {
+			resetRawRoutesWarning();
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const onBackgroundError = vi.fn();
+			const previousOnBackgroundError = routerConfig.onBackgroundError;
+			routerConfig.onBackgroundError = onBackgroundError;
+			const realProcess = globalThis.process;
+			delete (globalThis as { process?: unknown }).process;
+			try {
+				// createRouter evaluates the dev gate for every config shape:
+				// repeated parent prefix, loader+children and shadowed routes.
+				expect(() => createRouter([{ path: '/', element: <div>ok</div> }])).not.toThrow();
+				expect(() => createRouter([])).not.toThrow();
+				expect(() =>
+					createRouter([
+						{ path: '/items/:id', element: <div>item</div> },
+						{ path: '/items/new', element: <div>new</div> },
+					])
+				).not.toThrow();
+				expect(() =>
+					createRouter([
+						{
+							path: '/parent',
+							element: <div>parent</div>,
+							loader: async () => 'data',
+							children: [{ path: 'child', element: <div>child</div> }],
+						},
+					])
+				).not.toThrow();
+				const raw = [{ path: '/', element: () => null }] as unknown as RouteItem[];
+				expect(() => warnIfRawRoutes(raw)).not.toThrow();
+				expect(() =>
+					handleBackgroundFailure(new Map(), '/x', new Error('boom'), undefined, undefined, () => {})
+				).not.toThrow();
+				// No process global cannot prove dev: warnings stay off, but the
+				// background-error reporting itself still fires.
+				expect(warn).not.toHaveBeenCalled();
+				expect(onBackgroundError).toHaveBeenCalledTimes(1);
+			} finally {
+				globalThis.process = realProcess;
+				routerConfig.onBackgroundError = previousOnBackgroundError;
+				warn.mockRestore();
+			}
 		});
 	});
 

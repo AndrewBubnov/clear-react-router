@@ -5,6 +5,7 @@ import {
 	formatSearchObject,
 	parseWindowLocation,
 	isMobile,
+	isDev,
 	sleep,
 	getPartialLoaderArgs,
 	interpolatePath,
@@ -263,6 +264,34 @@ describe('utils', () => {
 				expect(isMobile()).toBe(false);
 			} finally {
 				window.matchMedia = originalMatchMedia;
+			}
+		});
+	});
+
+	describe('isDev', () => {
+		it('is true unless NODE_ENV is production', () => {
+			const originalNodeEnv = process.env.NODE_ENV;
+			try {
+				delete process.env.NODE_ENV;
+				expect(isDev()).toBe(true);
+				process.env.NODE_ENV = 'production';
+				expect(isDev()).toBe(false);
+				process.env.NODE_ENV = 'development';
+				expect(isDev()).toBe(true);
+			} finally {
+				if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+				else process.env.NODE_ENV = originalNodeEnv;
+			}
+		});
+
+		it('returns false without throwing when process is undefined', () => {
+			const realProcess = globalThis.process;
+			delete (globalThis as { process?: unknown }).process;
+			try {
+				expect(typeof process).toBe('undefined');
+				expect(isDev()).toBe(false);
+			} finally {
+				globalThis.process = realProcess;
 			}
 		});
 	});

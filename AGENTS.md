@@ -84,10 +84,13 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
-- **Dev warnings use the consumer's NODE_ENV**: gate library warnings with
-  `process.env.NODE_ENV !== 'production'`, never `import.meta.env.DEV` (the library build replaces
-  it with `false`). Do not define `process.env.NODE_ENV` in the library Vite config — keep the
-  check in `dist/index.js` so the consumer's bundler keeps dev warnings and drops them in production.
+- **Dev warnings use the consumer's NODE_ENV**: gate library warnings through the `isDev()` helper
+  (`utils/utils.ts`, reads `process.env.NODE_ENV` in try/catch), never `import.meta.env.DEV` (the
+  library build replaces it with `false`) and never a bare `process` read — native-ESM/CDN browsers
+  have no `process` global and a bare read throws ReferenceError (the catch stays silent). A `typeof process` guard is not equivalent: consumer bundlers replace
+  `process.env.NODE_ENV` but leave `typeof process` unfolded, always `'undefined'` in a bundled
+  browser. Do not define `process.env.NODE_ENV` in the library Vite config — keep the check in
+  `dist/index.js` so the consumer's bundler keeps dev warnings and drops them in production.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

@@ -18,6 +18,11 @@ history lives in the git log and the GitHub release notes.
   consumer's `process.env.NODE_ENV !== 'production'` instead of the library's
   build-time `import.meta.env.DEV`; the library Vite config no longer hard-codes
   production, and CI checks the built artifact in development and production modes.
+- **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
+  check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
+  where `process` is not declared — no longer throw `ReferenceError` from
+  `createRouter`. Bundled apps are unaffected: the consumer's
+  replacement still decides development vs production.
 - **Cache snapshots stay current through GC, flag changes and rides.** Cancelling an
   armed GC timer clears `gcExpiresAt`/`gcDuration`; disabling `enableCacheSnapshot`
   empties the snapshot and re-enabling rebuilds it; a navigation riding a prefetch
