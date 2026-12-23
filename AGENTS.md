@@ -91,6 +91,12 @@ Single maintainer project — keep changes small, consistent and verified.
   `process.env.NODE_ENV` but leave `typeof process` unfolded, always `'undefined'` in a bundled
   browser. Do not define `process.env.NODE_ENV` in the library Vite config — keep the check in
   `dist/index.js` so the consumer's bundler keeps dev warnings and drops them in production.
+- **Testing subpath shares the kernel chunk**: `dist/index.js` and `dist/testing.js` are entries
+  of one build over shared `dist/chunks/*` — separate bundles would instantiate two singletons and
+  the testing helpers would observe a different store than `<Router>` renders. Keep them in one
+  `vite.config.ts` build; `check-library-dist` aggregates every dist file for its warning/guard
+  inventory for the same reason. Runtime `getRouteDataSnapshot`/`subscribeRouteData`/
+  `setContextState` are internal seams for the testing entry only — keep them `@internal`.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

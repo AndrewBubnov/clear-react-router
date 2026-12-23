@@ -3,6 +3,17 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## Unreleased
+
+### Added
+
+- **Testing subpath (`clear-react-router/testing`).** `setupTestRouter()` owns the
+  history-seeding/reset-order/config-restore boilerplate of consumer test suites
+  (dispose restores config and URL and cancels queued prefetches via the reset);
+  `snapshot()` / `subscribe()` and the `waitForSnapshot` / `waitForLocation` /
+  `waitForStatus` waiters observe the singleton without probe components, and
+  `createMemoryHistory()` wraps `window.history` for history-level tests.
+
 ## 3.1.3
 
 ### Fixed

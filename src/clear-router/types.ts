@@ -228,6 +228,12 @@ export type RouterType = {
 		resetRouterState(): void;
 		/** Internal: last committed screen location, unaffected by pending/optimistic navigation targets. */
 		getLastCommittedLocation(): CommittedLocation | undefined;
+		/** Internal: current route-data snapshot (testing utilities observe the singleton without React). */
+		getRouteDataSnapshot(): RouteData;
+		/** Internal: subscribe to route-data publishes (testing utilities). */
+		subscribeRouteData(listener: (state: RouteData, prevState: RouteData) => void): () => void;
+		/** Internal: replace the router context object (testing utilities seed it after reset). */
+		setContextState(context: Record<string, unknown>): void;
 	};
 	hooks: {
 		useBlockerState(): ReturnType<typeof useGlobalState<BlockerState>>;

@@ -849,6 +849,26 @@ beforeEach(() => {
 
 Without it, the router singleton carries the previous test's cache and active route into the next one — a test can start on stale data. Also handy in Storybook to re-run a story from a clean router. It never navigates: after a reset the router renders nothing until the next navigation (or history setup) selects a route.
 
+### Testing utilities (`clear-react-router/testing`)
+
+`setupTestRouter()` bundles the per-suite boilerplate — history seeding, the reset order, config restore — so tests neither hand-roll it nor write probe components just to observe the singleton:
+
+```tsx
+import { setupTestRouter } from 'clear-react-router/testing';
+
+let handle;
+beforeEach(() => {
+	handle = setupTestRouter({ routes, initialUrl: '/', context: { queryClient } });
+});
+afterEach(() => handle.dispose()); // restores config + URL, rejects pending waits
+
+await handle.navigate('/products/42');
+const snap = await handle.waitForLocation('/products/42');
+expect(snap.loaderState.data).toBe(/* ... */);
+```
+
+The subpath also exports `snapshot()` / `subscribe(listener)` (the same store the hooks render from, no React needed to observe it), the subscription-based `waitForSnapshot` / `waitForLocation` / `waitForStatus` (globally and handle-scoped — handle waits reject when the handle is disposed), headless `navigate` / `invalidate` / `prefetch` on the handle, and `createMemoryHistory()` over `window.history` (`current()` / `length()` / an op `log()`; session-history entries are not enumerable through the History API). Notes: a DOM test environment is required (jsdom/happy-dom/browser); popstate handling still lives in a mounted `<Router>`, so rendered setups mount it as usual on the same singleton; `dispose()` restores config and the current URL but cannot rewind the session-history stack.
+
 ### `useBlocker(callback)`
 
 Blocks navigation - including the browser's Back/Forward buttons - while `callback` returns `true`.

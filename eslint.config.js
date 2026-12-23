@@ -38,6 +38,7 @@ export default defineConfig([
       'src/clear-router/hooks/**/*.ts',
       'src/clear-router/index.ts',
       'src/clear-router/instance.ts',
+      'src/clear-router/testing.ts',
       'src/clear-router/utils/lazy.ts',
       'src/clear-router/utils/createLazyComponent.tsx',
       'src/clear-router/utils/renderElement.tsx',

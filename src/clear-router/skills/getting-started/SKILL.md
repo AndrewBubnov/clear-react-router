@@ -103,7 +103,10 @@ below):
   the pristine singleton state **and cancels in-flight work** (polling, loader flights,
   the pending navigation), so nothing started before the reset can commit into or refill
   the cleared state; call it in `beforeEach` before history setup, otherwise tests inherit
-  previous cache.
+  previous cache. For consumer test suites, prefer `setupTestRouter()` from
+  `clear-react-router/testing` (see the testing reference) — it owns the order and the
+  config/URL restore, and its `snapshot`/`subscribe`/`waitFor*` helpers observe the
+  singleton without probe components.
 - **Background errors** — a failed background revalidation (invalidate, focus/reconnect, polling)
   keeps displayed data and reports instead of swapping the page: `loaderError` is set next to the
   data, `onBackgroundError(error, { path, route })` fires on `<Router>`, the cache entry is demoted
@@ -227,6 +230,8 @@ below):
 - Optimistic UI for route actions (snapshot-free override pattern, rollback,
   why there is no `setQueryData`) →
   [optimistic mutations](references/optimistic-mutations.md)
+- Consumer test suites: `setupTestRouter`, snapshot/subscribe/waiters, memory
+  history, dispose semantics → [testing](references/testing.md)
 
 ## API discovery
 

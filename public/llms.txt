@@ -19,6 +19,7 @@ Paths below are relative to the installed package root:
 - [useBlocker](README.md#useblockercallback): block programmatic navigation and browser Back/Forward.
 - [useSearchParams](README.md#usesearchparams): read and update query parameters, including functional updates.
 - [Route Actions](README.md#route-actions): `useSubmitAction`, `useAction`, and `useRouteActionState`.
+- [Testing utilities](README.md#testing-utilities-clear-react-routertesting): `clear-react-router/testing` — `setupTestRouter`, `snapshot`/`subscribe`/waiters, memory history.
 - [Deployment](README.md#deployment-static-hosting): History API only; configure an SPA fallback on static hosts.
 - [Changelog](CHANGELOG.md): release history.
 - [Agent skill](skills/getting-started/SKILL.md): SKILL.md for AI coding agents — setup, mental model, the loading pipeline, and per-task references (routes and loaders, search params as URL state, navigation/blocking/invalidation, optimistic mutations).

@@ -9,9 +9,12 @@ export default defineConfig({
 		target: 'es2020',
 
 		lib: {
-			entry: resolve(import.meta.dirname, 'index.ts'),
+			entry: {
+				index: resolve(import.meta.dirname, 'index.ts'),
+				testing: resolve(import.meta.dirname, 'testing.ts'),
+			},
 			formats: ['es'],
-			fileName: () => 'index.js',
+			fileName: (_format, entryName) => `${entryName}.js`,
 		},
 
 		rolldownOptions: {
@@ -19,7 +22,7 @@ export default defineConfig({
 
 			output: {
 				format: 'es',
-				entryFileNames: 'index.js',
+				entryFileNames: '[name].js',
 				chunkFileNames: 'chunks/[name].js',
 				preserveModules: false,
 			},

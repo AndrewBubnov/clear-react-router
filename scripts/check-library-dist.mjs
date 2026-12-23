@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,14 +14,25 @@ if (!existsSync(distPath)) {
 }
 
 const problems = [];
-const source = readFileSync(distPath, 'utf8');
+// Both entries share one kernel chunk (a single module instance), so the
+// warning/guard inventory covers every emitted file, not just index.js.
+const testingPath = join(repoRoot, 'src', 'clear-router', 'dist', 'testing.js');
+if (!existsSync(testingPath))
+	problems.push('src/clear-router/dist/testing.js is missing — the testing subpath was not built.');
+const chunksDir = join(repoRoot, 'src', 'clear-router', 'dist', 'chunks');
+const distFiles = [
+	distPath,
+	...(existsSync(testingPath) ? [testingPath] : []),
+	...(existsSync(chunksDir) ? readdirSync(chunksDir).filter(name => name.endsWith('.js')).map(name => join(chunksDir, name)) : []),
+];
+const source = distFiles.map(file => readFileSync(file, 'utf8')).join('\n');
 const warnCallCount = (source.match(/\bconsole\.warn\s*\(/g) ?? []).length;
 const nodeEnvGuardCount = (source.match(/\bprocess\.env\.NODE_ENV\b/g) ?? []).length;
 
-if (warnCallCount === 0) problems.push('dist/index.js contains no console.warn calls — dev warnings were stripped.');
-if (nodeEnvGuardCount === 0) problems.push('dist/index.js contains no process.env.NODE_ENV guard.');
+if (warnCallCount === 0) problems.push('the library bundle contains no console.warn calls — dev warnings were stripped.');
+if (nodeEnvGuardCount === 0) problems.push('the library bundle contains no process.env.NODE_ENV guard.');
 if (source.includes('import.meta.env.DEV'))
-	problems.push('dist/index.js still gates warnings through import.meta.env.DEV.');
+	problems.push('the library bundle still gates warnings through import.meta.env.DEV.');
 
 // Warning paths that cannot be driven without a mounted browser app still have
 // to ship in the single-file bundle.
@@ -40,7 +51,7 @@ const requiredWarnings = [
 	'params prop only applies',
 ];
 for (const fragment of requiredWarnings) {
-	if (!source.includes(fragment)) problems.push(`A dev warning is missing from dist/index.js: "${fragment}".`);
+	if (!source.includes(fragment)) problems.push(`A dev warning is missing from the library bundle: "${fragment}".`);
 }
 
 const triggerWarnings = async mod => {

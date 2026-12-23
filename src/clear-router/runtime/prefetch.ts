@@ -10,8 +10,11 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 	const { routeDataState, contextState } = routerState;
 	const queue: (() => Promise<void>)[] = [];
 	let active = 0;
+	// Bumped by cancel() (router reset): queued and running attempts captured
+	// against an older generation must not warm the reset router's routes.
+	let generation = 0;
 
-	const run = async (location: Location, signal?: AbortSignal) => {
+	const run = async (location: Location, signal: AbortSignal | undefined, gen: number) => {
 		const item = findRoute(location.pathname);
 		if (!item) return;
 		const currentLocation = routeDataState.getState().location;
@@ -45,9 +48,9 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 		} catch {
 			return;
 		}
-		if (redirected || signal?.aborted) return;
+		if (redirected || signal?.aborted || gen !== generation) return;
 		await item.preloadElement?.();
-		if (signal?.aborted) return;
+		if (signal?.aborted || gen !== generation) return;
 		await revalidateCache({ routeItem: item, location: guardLocation, reason: 'prefetch', signal });
 	};
 
@@ -59,11 +62,12 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 		}
 	};
 
-	return (location: Location, signal?: AbortSignal) =>
+	const prefetch = (location: Location, signal?: AbortSignal) =>
 		new Promise<void>(resolve => {
+			const gen = generation;
 			queue.push(async () => {
 				try {
-					if (!signal?.aborted) await run(location, signal);
+					if (!signal?.aborted && gen === generation) await run(location, signal, gen);
 				} catch {
 					// prefetch — best effort
 				} finally {
@@ -74,4 +78,10 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 			});
 			drain();
 		});
+
+	return Object.assign(prefetch, {
+		cancel: () => {
+			generation++;
+		},
+	});
 };

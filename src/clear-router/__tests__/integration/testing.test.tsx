@@ -1,0 +1,156 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Router, createRouter, useLoaderState } from '../../index';
+import {
+	setupTestRouter,
+	createMemoryHistory,
+	snapshot,
+	subscribe,
+	waitForLocation,
+} from '../../testing';
+import { routerConfig } from '../../config/routerConfig';
+
+describe('testing subpath', () => {
+	beforeEach(() => {
+		window.history.pushState({}, '', '/');
+	});
+
+	it('drives navigation headless and resolves waiters without probe components', async () => {
+		let resolveLoader!: (value: string) => void;
+		const loader = vi.fn(
+			({ context }: { context: Record<string, unknown> }) =>
+				new Promise<string>(resolve => {
+					resolveLoader = () => resolve(String(context.service));
+				})
+		);
+		const routes = createRouter([
+			{ path: '/', element: <div>home</div> },
+			{ path: '/slow', element: <div>slow</div>, loader },
+		]);
+		const handle = setupTestRouter({
+			routes,
+			initialUrl: '/',
+			context: { service: 'svc' },
+		});
+		try {
+			await handle.navigate({ pathname: '/' });
+			expect(handle.getSnapshot().status).toBe('active');
+			expect(snapshot().location.pathname).toBe('/');
+
+			const nav = handle.navigate({ pathname: '/slow' });
+			await handle.waitForStatus('pending');
+			resolveLoader('ignored');
+			await nav;
+
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(handle.getSnapshot().loaderState.data).toBe('svc');
+			expect(window.location.pathname).toBe('/slow');
+			await expect(handle.waitForLocation('/slow')).resolves.toMatchObject({
+				location: { pathname: '/slow' },
+			});
+		} finally {
+			handle.dispose();
+		}
+	});
+
+	it('dispose rejects pending waits and restores config and URL', async () => {
+		window.history.pushState({ from: 'before' }, '', '/before');
+		const routesBefore = routerConfig.routes;
+		const routes = createRouter([{ path: '/', element: <div>home</div> }]);
+		const handle = setupTestRouter({ routes, initialUrl: '/inside' });
+		await handle.navigate({ pathname: '/' });
+		expect(window.location.pathname).toBe('/');
+
+		const expectation = expect(handle.waitForStatus('error', { timeout: 5000 })).rejects.toThrow(
+			'disposed'
+		);
+		handle.dispose();
+		await expectation;
+
+		expect(routerConfig.routes).toBe(routesBefore);
+		expect(window.location.pathname).toBe('/before');
+		expect(window.history.state).toEqual({ from: 'before' });
+		// Safe to call more than once.
+		expect(() => handle.dispose()).not.toThrow();
+	});
+
+	it('global subscribe and waiters observe the singleton without React', async () => {
+		const seen: string[] = [];
+		const unsubscribe = subscribe(current => seen.push(current.status));
+		const routes = createRouter([{ path: '/target', element: <div>target</div> }]);
+		const handle = setupTestRouter({ routes, initialUrl: '/' });
+		try {
+			const waiting = waitForLocation('/target');
+			await handle.navigate({ pathname: '/target' });
+			await waiting;
+			expect(seen).toContain('active');
+		} finally {
+			unsubscribe();
+			handle.dispose();
+		}
+	});
+
+	it('drives a mounted Router through the same singleton', async () => {
+		let resolveLoader!: (value: string) => void;
+		function SlowView() {
+			const { data } = useLoaderState<string>();
+			return <div>{data ?? 'loading'}</div>;
+		}
+		const routes = createRouter([
+			{
+				path: '/slow',
+				element: <SlowView />,
+				loader: () =>
+					new Promise<string>(resolve => {
+						resolveLoader = resolve;
+					}),
+			},
+		]);
+		const handle = setupTestRouter({ routes, initialUrl: '/slow' });
+		const view = render(<Router routes={routes} />);
+		try {
+			await vi.waitFor(() => expect(typeof resolveLoader).toBe('function'));
+			resolveLoader('slow data');
+			expect(await screen.findByText('slow data')).toBeInTheDocument();
+		} finally {
+			view.unmount();
+			handle.dispose();
+		}
+	});
+
+	it('discards a prefetch whose guard is still running when the test router is disposed', async () => {
+		let resolveGuard!: () => void;
+		const loader = vi.fn(async () => 'secret');
+		const routes = createRouter([
+			{
+				path: '/guarded',
+				element: <div>guarded</div>,
+				loader,
+				beforeLoad: () =>
+					new Promise<void>(resolve => {
+						resolveGuard = resolve;
+					}),
+			},
+		]);
+		const handle = setupTestRouter({ routes, initialUrl: '/' });
+		const warming = handle.prefetch({ pathname: '/guarded' });
+		await vi.waitFor(() => expect(resolveGuard).toBeDefined());
+		handle.dispose();
+		resolveGuard();
+		await warming;
+		expect(loader).not.toHaveBeenCalled();
+	});
+
+	it('memory history wraps window.history with an operation log', () => {
+		window.history.pushState({}, '', '/start');
+		const history = createMemoryHistory();
+		history.push('/next', { v: 1 });
+		expect(history.current()).toEqual({ pathname: '/next', search: '', state: { v: 1 } });
+		expect(history.length()).toBeGreaterThan(1);
+		history.replace('/next?x=1');
+		expect(history.current()).toEqual({ pathname: '/next', search: '?x=1', state: null });
+		history.setCurrent('/elsewhere');
+		expect(window.location.pathname).toBe('/elsewhere');
+		expect(history.log()).toEqual(['push:/next', 'replace:/next?x=1']);
+	});
+});
