@@ -3,7 +3,7 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
-## Unreleased
+## 3.2.0
 
 ### Added
 
