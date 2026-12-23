@@ -71,8 +71,14 @@ export const createNavigate = (
 		const { defaultBeforeLoad } = routerConfig;
 		// One signal per navigation: the next navigate's createSignal supersedes it.
 		const signal = createSignal();
+		const navigationSeqAtStart = navigationSeqRef.current;
+		// A superseded navigation's guard must not redirect, run the next
+		// guard, or otherwise act — the seq check in navigate() only protects
+		// the final commit, and redirect() launches its own navigation.
+		const isStale = () => signal.aborted || navigationSeqAtStart !== navigationSeqRef.current;
 		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
 			const redirect = async (redirected: Location | string) => {
+				if (isStale()) return;
 				// A redirect inherits the navigation mode: on a push navigation the
 				// target is pushed (the user never saw the intermediate URL, so Back
 				// skips it), while initial load, Back/Forward and replace navigations
@@ -92,6 +98,7 @@ export const createNavigate = (
 		};
 		let error = null;
 		if (defaultBeforeLoad) error = await runBeforeLoad(defaultBeforeLoad);
+		if (isStale()) return null;
 		if (routeItem?.beforeLoad && !error) error = await runBeforeLoad(routeItem?.beforeLoad);
 		return error;
 	};

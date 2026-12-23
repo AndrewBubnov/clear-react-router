@@ -1,12 +1,8 @@
+import { navigationSeqRef } from '../config/routerConfig';
 import { toCacheKey } from '../utils/utils';
 import type { RouteData, RouterState } from '../types';
 
-/** Monotonic navigation generation, bumped by every navigate() and reset.
- * Background publishers capture it when their work starts; a newer value at
- * publish time means a newer navigation owns (or owned) the screen, even
- * when the URL matches again — URL equality alone cannot tell whose screen
- * is showing. */
-export const navigationSeqRef = { current: 0 };
+export { navigationSeqRef };
 
 // The single publication gate for background refreshes (invalidate, polling).
 // A pending or optimistic navigation owns the screen: its location already points

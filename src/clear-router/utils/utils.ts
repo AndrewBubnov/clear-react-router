@@ -1,6 +1,6 @@
 import { Store } from '../create';
 import { WINDOW_LEFT, WINDOW_TOP } from '../constants';
-import { routerConfig } from '../config/routerConfig';
+import { navigationSeqRef, routerConfig } from '../config/routerConfig';
 import {
 	Breadcrumb,
 	Location,
@@ -140,11 +140,14 @@ export const getPartialLoaderArgs = (
 	const params = getParams(location, routeItem);
 	const context = contextState.getState();
 	const resetGeneration = routerConfig.resetGeneration;
-	// Flight-scoped: work started before a reset must not mutate the context
-	// the reset (or the next test) installed — plain store writes from live
+	const navigationSeq = navigationSeqRef.current;
+	// Flight-scoped: work started before a reset — or before a newer
+	// navigation superseded it — must not mutate the context the reset (or
+	// the newer navigation) installed. Plain store writes from live
 	// components go through useRouterContext and stay unguarded.
 	const setContext: SetStateFn<Record<string, unknown>> = action => {
-		if (routerConfig.resetGeneration === resetGeneration) contextState.setState(action);
+		if (routerConfig.resetGeneration === resetGeneration && navigationSeqRef.current === navigationSeq)
+			contextState.setState(action);
 	};
 	const urlSearchParams = new URLSearchParams(location.search);
 	const searchParams: Record<string, string> = Object.fromEntries(urlSearchParams.entries());

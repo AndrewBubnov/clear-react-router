@@ -86,7 +86,11 @@ Single maintainer project — keep changes small, consistent and verified.
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
   The publication gate refuses background publishes over a `beforeLoadError` screen outright, and
   invalidate/polling captures bind to `navigationSeqRef` (bumped per navigate/reset): a refresh
-  that started before a denial landed neither publishes nor leaves its cache entry behind.
+  that started before a denial landed neither publishes nor leaves its cache entry behind. The
+  same generation guards the guard chain itself: `redirect()` and the step between
+  `defaultBeforeLoad` and the route `beforeLoad` no-op once the navigation is superseded, and
+  flight-scoped `setContext` is ignored after supersede/reset — a stale guard must not steer
+  or mutate the screen its replacement owns.
 - **Dev warnings use the consumer's NODE_ENV**: gate library warnings through the `isDev()` helper
   (`utils/utils.ts`, reads `process.env.NODE_ENV` in try/catch), never `import.meta.env.DEV` (the
   library build replaces it with `false`) and never a bare `process` read — native-ESM/CDN browsers

@@ -28,6 +28,10 @@ history lives in the git log and the GitHub release notes.
   generation captured at start; when a guard denies mid-invalidation, its
   result is dropped and its cache entry deleted instead of reviving the
   protected screen.
+- **A superseded guard cannot redirect the user.** `redirect()` and the step
+  between `defaultBeforeLoad` and the route `beforeLoad` check navigation
+  currency (generation/signal) first, and flight-scoped `setContext` is
+  ignored once a newer navigation (or a reset) has superseded the flight.
 
 ## 3.1.3
 

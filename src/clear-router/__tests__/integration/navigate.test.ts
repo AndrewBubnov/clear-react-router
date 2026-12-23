@@ -699,6 +699,132 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().location.pathname).toBe('/target');
 	});
 
+	it('does not let a superseded guard redirect', async () => {
+		let resolveGuard!: () => void;
+		const adminLoader = vi.fn().mockResolvedValue('admin data');
+		const adminRoute = createMockRouteItem({
+			path: '/admin',
+			pattern: '/admin',
+			loader: adminLoader,
+			beforeLoad: async ({ redirect }: { redirect: (loc: Location | string) => Promise<void> }) => {
+				await new Promise<void>(resolve => {
+					resolveGuard = resolve;
+				});
+				await redirect('/login');
+			},
+		});
+		const productsRoute = createMockRouteItem({ path: '/products', pattern: '/products' });
+		const loginRoute = createMockRouteItem({ path: '/login', pattern: '/login' });
+		routerConfig.configure({ routes: [adminRoute, productsRoute, loginRoute], defaultBeforeLoad: undefined });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		const stale = navigate({ pathname: '/admin' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(typeof resolveGuard).toBe('function');
+		await navigate({ pathname: '/products' });
+		expect(state.routeDataState.getState().location.pathname).toBe('/products');
+
+		resolveGuard();
+		await stale;
+
+		expect(state.routeDataState.getState().location.pathname).toBe('/products');
+		expect(state.routeDataState.getState().status).toBe('active');
+		expect(adminLoader).not.toHaveBeenCalled();
+	});
+
+	it('does not run the route guard after a superseded default guard', async () => {
+		let resolveDefault!: () => void;
+		const routeGuard = vi.fn();
+		const adminRoute = createMockRouteItem({
+			path: '/admin',
+			pattern: '/admin',
+			beforeLoad: routeGuard,
+		});
+		const productsRoute = createMockRouteItem({ path: '/products', pattern: '/products' });
+		const loginRoute = createMockRouteItem({ path: '/login', pattern: '/login' });
+		routerConfig.configure({
+			routes: [adminRoute, productsRoute, loginRoute],
+			defaultBeforeLoad: async ({
+				location,
+				redirect,
+			}: {
+				location: Location;
+				redirect: (loc: Location | string) => Promise<void>;
+			}) => {
+				if (location.pathname !== '/admin') return;
+				await new Promise<void>(resolve => {
+					resolveDefault = resolve;
+				});
+				await redirect('/login');
+			},
+		});
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		try {
+			const stale = navigate({ pathname: '/admin' });
+			expect(typeof resolveDefault).toBe('function');
+			await navigate({ pathname: '/products' });
+			expect(state.routeDataState.getState().location.pathname).toBe('/products');
+
+			resolveDefault();
+			await stale;
+
+			expect(routeGuard).not.toHaveBeenCalled();
+			expect(state.routeDataState.getState().location.pathname).toBe('/products');
+		} finally {
+			routerConfig.defaultBeforeLoad = undefined;
+		}
+	});
+
+	it('ignores setContext from a superseded guard', async () => {
+		let resolveGuard!: () => void;
+		const adminRoute = createMockRouteItem({
+			path: '/admin',
+			pattern: '/admin',
+			beforeLoad: async ({ setContext }) => {
+				await new Promise<void>(resolve => {
+					resolveGuard = resolve;
+				});
+				setContext({ test: 'old' });
+			},
+		});
+		const productsRoute = createMockRouteItem({ path: '/products', pattern: '/products' });
+		routerConfig.configure({ routes: [adminRoute, productsRoute], defaultBeforeLoad: undefined });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		const stale = navigate({ pathname: '/admin' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(typeof resolveGuard).toBe('function');
+		await navigate({ pathname: '/products' });
+		state.contextState.setState({ test: 'new' });
+
+		resolveGuard();
+		await stale;
+
+		expect(state.contextState.getState()).toEqual({ test: 'new' });
+	});
+
 	it('sets GC timeout on previous route when navigating away', async () => {
 		const loader = vi.fn().mockResolvedValue('data');
 		const gcRoute = createMockRouteItem({ path: '/gc', pattern: '/gc', loader, gcTime: 5000 });
