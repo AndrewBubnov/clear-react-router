@@ -33,11 +33,11 @@ describe('testing subpath', () => {
 			context: { service: 'svc' },
 		});
 		try {
-			await handle.navigate({ pathname: '/' });
+			await handle.navigate('/');
 			expect(handle.getSnapshot().status).toBe('active');
 			expect(snapshot().location.pathname).toBe('/');
 
-			const nav = handle.navigate({ pathname: '/slow' });
+			const nav = handle.navigate('/slow');
 			await handle.waitForStatus('pending');
 			resolveLoader('ignored');
 			await nav;
@@ -54,7 +54,7 @@ describe('testing subpath', () => {
 	});
 
 	it('dispose rejects pending waits and restores config and URL', async () => {
-		window.history.pushState({ from: 'before' }, '', '/before');
+		window.history.pushState({ from: 'before' }, '', '/before?q=1#keep');
 		const routesBefore = routerConfig.routes;
 		const routes = createRouter([{ path: '/', element: <div>home</div> }]);
 		const handle = setupTestRouter({ routes, initialUrl: '/inside' });
@@ -69,6 +69,8 @@ describe('testing subpath', () => {
 
 		expect(routerConfig.routes).toBe(routesBefore);
 		expect(window.location.pathname).toBe('/before');
+		expect(window.location.search).toBe('?q=1');
+		expect(window.location.hash).toBe('#keep');
 		expect(window.history.state).toEqual({ from: 'before' });
 		// Safe to call more than once.
 		expect(() => handle.dispose()).not.toThrow();
@@ -120,25 +122,50 @@ describe('testing subpath', () => {
 
 	it('discards a prefetch whose guard is still running when the test router is disposed', async () => {
 		let resolveGuard!: () => void;
+		let guardSignal: AbortSignal | undefined;
 		const loader = vi.fn(async () => 'secret');
 		const routes = createRouter([
 			{
 				path: '/guarded',
 				element: <div>guarded</div>,
 				loader,
-				beforeLoad: () =>
-					new Promise<void>(resolve => {
+				beforeLoad: async ({ setContext, signal }) => {
+					guardSignal = signal;
+					await new Promise<void>(resolve => {
 						resolveGuard = resolve;
-					}),
+					});
+					setContext({ test: 'old' });
+				},
 			},
 		]);
 		const handle = setupTestRouter({ routes, initialUrl: '/' });
 		const warming = handle.prefetch({ pathname: '/guarded' });
-		await vi.waitFor(() => expect(resolveGuard).toBeDefined());
+		await vi.waitFor(() => expect(typeof resolveGuard).toBe('function'));
 		handle.dispose();
-		resolveGuard();
-		await warming;
-		expect(loader).not.toHaveBeenCalled();
+		expect(guardSignal?.aborted).toBe(true);
+
+		// The next test installs its own context; the stale guard settling
+		// afterwards must not overwrite it (or load its protected data).
+		const nextHandle = setupTestRouter({
+			routes: createRouter([
+				{
+					path: '/ctx',
+					element: <div>ctx</div>,
+					loader: async ({ context }) => String(context.test),
+				},
+			]),
+			initialUrl: '/',
+			context: { test: 'new' },
+		});
+		try {
+			resolveGuard();
+			await warming;
+			expect(loader).not.toHaveBeenCalled();
+			await nextHandle.navigate({ pathname: '/ctx' });
+			expect(nextHandle.getSnapshot().loaderState.data).toBe('new');
+		} finally {
+			nextHandle.dispose();
+		}
 	});
 
 	it('memory history wraps window.history with an operation log', () => {

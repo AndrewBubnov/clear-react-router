@@ -15,7 +15,7 @@
 import { router } from './instance';
 import { routerConfig } from './config/routerConfig';
 import { splitPathAndSearch } from './utils/utils';
-import type { RouteData, RouteItem, Status } from './types';
+import type { RouteData, RouteItem, RouterType, Status } from './types';
 
 export type { RouteData };
 
@@ -212,7 +212,8 @@ export type TestRouterHandle = {
 	waitForSnapshot: typeof waitForSnapshot;
 	waitForLocation: typeof waitForLocation;
 	waitForStatus: typeof waitForStatus;
-	navigate: typeof router.runtime.navigate;
+	/** Same grammar as `useNavigate()` — string, typed path object, or `-1`. */
+	navigate: ReturnType<RouterType['hooks']['useNavigate']>;
 	invalidate: typeof router.runtime.invalidate;
 	prefetch: typeof router.runtime.prefetch;
 };
@@ -226,7 +227,7 @@ export type TestRouterHandle = {
  */
 export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHandle => {
 	const previousConfig = { ...routerConfig };
-	const previousUrl = `${window.location.pathname}${window.location.search}`;
+	const previousUrl = window.location.href;
 	const previousHistoryState = window.history.state ?? null;
 	if (options.initialUrl !== undefined) window.history.pushState(null, '', options.initialUrl);
 	router.runtime.resetRouterState();
@@ -253,7 +254,10 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		dispose,
 		getSnapshot: snapshot,
 		...createSnapshotWaiters(lifetime.signal),
-		navigate: router.runtime.navigate,
+		// useNavigate() only hands back the stable navigateFromHook (no hooks
+		// run inside it), so calling it here is safe outside React and keeps
+		// the string/typed-path grammar identical to the hook's.
+		navigate: router.hooks.useNavigate(),
 		invalidate: router.runtime.invalidate,
 		prefetch: router.runtime.prefetch,
 	};

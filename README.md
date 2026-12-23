@@ -867,7 +867,7 @@ const snap = await handle.waitForLocation('/products/42');
 expect(snap.loaderState.data).toBe(/* ... */);
 ```
 
-The subpath also exports `snapshot()` / `subscribe(listener)` (the same store the hooks render from, no React needed to observe it), the subscription-based `waitForSnapshot` / `waitForLocation` / `waitForStatus` (globally and handle-scoped — handle waits reject when the handle is disposed), headless `navigate` / `invalidate` / `prefetch` on the handle, and `createMemoryHistory()` over `window.history` (`current()` / `length()` / an op `log()`; session-history entries are not enumerable through the History API). Notes: a DOM test environment is required (jsdom/happy-dom/browser); popstate handling still lives in a mounted `<Router>`, so rendered setups mount it as usual on the same singleton; `dispose()` restores config and the current URL but cannot rewind the session-history stack.
+The subpath also exports `snapshot()` / `subscribe(listener)` (the same store the hooks render from, no React needed to observe it), the subscription-based `waitForSnapshot` / `waitForLocation` / `waitForStatus` (globally and handle-scoped — handle waits reject when the handle is disposed), headless `navigate` (same grammar as `useNavigate()`) / `invalidate` / `prefetch` on the handle, and `createMemoryHistory()` over `window.history` (`current()` / `length()` / an op `log()`; session-history entries are not enumerable through the History API). Notes: a DOM test environment is required (jsdom/happy-dom/browser); popstate handling still lives in a mounted `<Router>`, so rendered setups mount it as usual on the same singleton; `dispose()` restores config and the current URL but cannot rewind the session-history stack.
 
 ### `useBlocker(callback)`
 

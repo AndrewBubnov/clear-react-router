@@ -97,6 +97,9 @@ Single maintainer project — keep changes small, consistent and verified.
   `vite.config.ts` build; `check-library-dist` aggregates every dist file for its warning/guard
   inventory for the same reason. Runtime `getRouteDataSnapshot`/`subscribeRouteData`/
   `setContextState` are internal seams for the testing entry only — keep them `@internal`.
+  Prefetch queue/active accounting is generation-scoped and its guards run on a cancel-abortable
+  signal, and flight-scoped `setContext` (guards/loaders via `getPartialLoaderArgs`) is ignored
+  after a reset — a disposed test's warmup must never mutate the next test's context or budget.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

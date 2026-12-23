@@ -14,6 +14,16 @@ history lives in the git log and the GitHub release notes.
   `waitForStatus` waiters observe the singleton without probe components, and
   `createMemoryHistory()` wraps `window.history` for history-level tests.
 
+### Fixed
+
+- **Prefetch work is discarded on reset instead of leaking into the next test.**
+  Cancel aborts in-flight guards, resolves queued attempts, and isolates the
+  queue/concurrency budget per generation, so a disposed test's warmup cannot
+  block, load for, or `setContext`-overwrite its successor.
+- **Testing handle accepts `useNavigate` grammar and preserves the hash on
+  dispose.** `handle.navigate('/products/42')` works like the hook;
+  `dispose()` restores the full previous URL including `#hash`.
+
 ## 3.1.3
 
 ### Fixed
