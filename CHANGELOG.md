@@ -20,9 +20,10 @@ history lives in the git log and the GitHub release notes.
   Cancel aborts in-flight guards, resolves queued attempts, and isolates the
   queue/concurrency budget per generation, so a disposed test's warmup cannot
   block, load for, or `setContext`-overwrite its successor.
-- **Testing handle accepts `useNavigate` grammar and preserves the hash on
-  dispose.** `handle.navigate('/products/42')` works like the hook;
-  `dispose()` restores the full previous URL including `#hash`.
+- **Testing handle accepts hook grammars and preserves the hash on
+  dispose.** `handle.navigate('/products/42')` and `handle.prefetch('/products/42')`
+  work like `useNavigate()`/`usePrefetch()`; `dispose()` restores the full
+  previous URL including `#hash`.
 - **A late invalidation cannot undo a guard denial.** Background publishes are
   refused over a `beforeLoadError` screen and bound to the navigation
   generation captured at start; when a guard denies mid-invalidation, its
@@ -32,6 +33,11 @@ history lives in the git log and the GitHub release notes.
   between `defaultBeforeLoad` and the route `beforeLoad` check navigation
   currency (generation/signal) first, and flight-scoped `setContext` is
   ignored once a newer navigation (or a reset) has superseded the flight.
+- **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
+  check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
+  where `process` is not declared — no longer throw `ReferenceError` from
+  `createRouter`. Bundled apps are unaffected: the consumer's
+  replacement still decides development vs production.
 
 ## 3.1.3
 
@@ -48,11 +54,6 @@ history lives in the git log and the GitHub release notes.
   consumer's `process.env.NODE_ENV !== 'production'` instead of the library's
   build-time `import.meta.env.DEV`; the library Vite config no longer hard-codes
   production, and CI checks the built artifact in development and production modes.
-- **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
-  check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
-  where `process` is not declared — no longer throw `ReferenceError` from
-  `createRouter`. Bundled apps are unaffected: the consumer's
-  replacement still decides development vs production.
 - **Cache snapshots stay current through GC, flag changes and rides.** Cancelling an
   armed GC timer clears `gcExpiresAt`/`gcDuration`; disabling `enableCacheSnapshot`
   empties the snapshot and re-enabling rebuilds it; a navigation riding a prefetch

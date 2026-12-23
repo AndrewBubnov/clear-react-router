@@ -24,8 +24,9 @@ hooks anywhere.
 Use sources in this order — do not load the full README first:
 
 1. This skill, plus the one reference for your task (see Load by task below).
-2. Signatures: `dist/index.d.ts` in an installed package; in this repo,
-   `src/clear-router/index.ts` and `src/clear-router/types.ts`.
+2. Signatures: `dist/index.d.ts` in an installed package (plus
+   `dist/testing.d.ts` for the `clear-react-router/testing` subpath); in this
+   repo, `src/clear-router/index.ts` and `src/clear-router/types.ts`.
 3. The playground (`src/playground/routes.tsx`) for wired end-to-end behavior.
 4. `README.md` only as a last resort, by section — it is a long reference,
    not a starting point.
@@ -237,10 +238,12 @@ below):
 
 In an installed package, the public surface is
 `node_modules/clear-react-router/dist/index.d.ts` — every exported symbol with its
-signatures; consult `dist/index.js` only when runtime behavior is unclear. The package
-root also ships `llms.txt`, a one-page map of the docs (README sections, changelog,
-this skill, the type contract).
-In the repository, the entry point is `src/clear-router/index.ts` and
+signatures (the `clear-react-router/testing` subpath's symbols live in
+`dist/testing.d.ts`); consult `dist/index.js` only when runtime behavior is
+unclear. The package root also ships `llms.txt`, a one-page map of the docs
+(README sections, changelog, this skill, the type contract).
+In the repository, the entry points are `src/clear-router/index.ts` (public
+API) and `src/clear-router/testing.ts` (testing subpath), and
 `src/clear-router/types.ts` holds `RouteItem` and hook signatures. The playground
 (`src/playground/routes.tsx`) shows every feature wired end-to-end against a fake
 in-browser server; the search page (`src/playground/SearchPage.tsx`) is the

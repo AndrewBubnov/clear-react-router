@@ -14,7 +14,8 @@ Single maintainer project — keep changes small, consistent and verified.
   - `components/` — `Router`, `Link` (+ `ElementProps` lives in `Link.tsx`).
   - `utils/` — `lazy`/`createLazyComponent`/`renderElement` are React-side; the rest is core.
   - `config/routerConfig.ts`, `constants.ts`, `types.ts`, `instance.ts` (singleton wiring).
-  - `index.ts` — the ONLY public entry point. Never import internals from outside the package.
+  - `index.ts` — the public entry point (plus `testing.ts` for the
+    `clear-react-router/testing` subpath). Never import internals from outside the package.
   - `package.json`/`vite.config.ts`/`tsconfig.json` — the publishable npm package; publish from
     master by running `npm publish` inside this dir (see Commands).
   - `skills/getting-started/SKILL.md` (+ `references/`) — the agent-facing usage skill for this
