@@ -201,6 +201,7 @@ export type SetupTestRouterOptions = {
 	initialUrl?: string;
 	/** Router context applied after the reset (reset restores the prop baseline first). */
 	context?: Record<string, unknown>;
+	/** Cache size for the test; defaults to 100 headless (a mounted <Router> applies its own). */
 	maxCacheSize?: number;
 };
 
@@ -215,7 +216,8 @@ export type TestRouterHandle = {
 	/** Same grammar as `useNavigate()` — string, typed path object, or `-1`. */
 	navigate: ReturnType<RouterType['hooks']['useNavigate']>;
 	invalidate: typeof router.runtime.invalidate;
-	prefetch: typeof router.runtime.prefetch;
+	/** Same grammar as `usePrefetch()` — string path or `Location`. */
+	prefetch: ReturnType<RouterType['hooks']['usePrefetch']>;
 };
 
 /**
@@ -234,7 +236,9 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 	if (options.context) router.runtime.setContextState(options.context);
 	routerConfig.configure({
 		routes: options.routes,
-		...(options.maxCacheSize !== undefined && { maxCacheSize: options.maxCacheSize }),
+		// Headless default: without a mounted <Router> the config default (0)
+		// would evict every entry the moment it is written.
+		maxCacheSize: options.maxCacheSize ?? 100,
 	});
 	const lifetime = new AbortController();
 	let disposed = false;
@@ -259,6 +263,8 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		// the string/typed-path grammar identical to the hook's.
 		navigate: router.hooks.useNavigate(),
 		invalidate: router.runtime.invalidate,
-		prefetch: router.runtime.prefetch,
+		// Same reasoning as navigate above: usePrefetch() hands back the stable
+		// prefetchTarget (string | Location), no hooks run inside it.
+		prefetch: router.hooks.usePrefetch(),
 	};
 };

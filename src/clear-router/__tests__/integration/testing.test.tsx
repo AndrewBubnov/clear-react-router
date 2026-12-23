@@ -168,6 +168,23 @@ describe('testing subpath', () => {
 		}
 	});
 
+	it('prefetch accepts a string path like usePrefetch', async () => {
+		const loader = vi.fn(async () => 'warm data');
+		const routes = createRouter([
+			{ path: '/warm', element: <div>warm</div>, loader, staleTime: Infinity },
+		]);
+		const handle = setupTestRouter({ routes, initialUrl: '/' });
+		try {
+			await handle.prefetch('/warm');
+			expect(loader).toHaveBeenCalledTimes(1);
+			await handle.navigate('/warm');
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(handle.getSnapshot().loaderState.data).toBe('warm data');
+		} finally {
+			handle.dispose();
+		}
+	});
+
 	it('memory history wraps window.history with an operation log', () => {
 		window.history.pushState({}, '', '/start');
 		const history = createMemoryHistory();
