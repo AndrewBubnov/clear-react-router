@@ -6,13 +6,20 @@ import { BeforeLoad, RevalidateCache, RouterState, Location } from '../types';
 const MOBILE_PREFETCH_CONCURRENCY = 2;
 const DESKTOP_PREFETCH_CONCURRENCY = 4;
 
+type QueuedPrefetch = { start: () => Promise<void>; resolve: () => void };
+// Queue + concurrency accounting is scoped per generation bucket: cancel()
+// swaps in a fresh bucket, so attempts that never settle in an old bucket
+// can never starve the next one (their wrappers drain only their own bucket).
+type PrefetchBucket = { queue: QueuedPrefetch[]; active: number };
+
 export const createPrefetch = (routerState: RouterState, revalidateCache: RevalidateCache) => {
 	const { routeDataState, contextState } = routerState;
-	const queue: (() => Promise<void>)[] = [];
-	let active = 0;
 	// Bumped by cancel() (router reset): queued and running attempts captured
-	// against an older generation must not warm the reset router's routes.
+	// against an older generation must not warm the reset router's routes,
+	// run its guards, or mutate its context.
 	let generation = 0;
+	let bucket: PrefetchBucket = { queue: [], active: 0 };
+	const guardControllers = new Set<AbortController>();
 
 	const run = async (location: Location, signal: AbortSignal | undefined, gen: number) => {
 		const item = findRoute(location.pathname);
@@ -33,55 +40,82 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 		const redirect = async () => {
 			redirected = true;
 		};
-		const guardSignal = signal ?? new AbortController().signal;
-		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
-			await loaderFn({
-				redirect,
-				...getPartialLoaderArgs(contextState, guardLocation, item),
-				signal: guardSignal,
-			});
-		};
+		// One abortable signal for guards and the loader flight: linked to the
+		// caller's signal when there is one, and aborted by cancel() so a reset
+		// also stops guards that ignore the navigation signal contract.
+		const controller = new AbortController();
+		guardControllers.add(controller);
+		const onCallerAbort = () => controller.abort();
+		signal?.addEventListener('abort', onCallerAbort, { once: true });
 		try {
-			const { defaultBeforeLoad } = routerConfig;
-			if (defaultBeforeLoad) await runBeforeLoad(defaultBeforeLoad);
-			if (!redirected && item.beforeLoad) await runBeforeLoad(item.beforeLoad);
-		} catch {
-			return;
+			const runBeforeLoad = async (loaderFn: BeforeLoad) => {
+				const args = getPartialLoaderArgs(contextState, guardLocation, item);
+				await loaderFn({
+					redirect,
+					...args,
+					// A guard that outlives a cancel/reset must not mutate the new context.
+					setContext: action => {
+						if (gen === generation) args.setContext(action);
+					},
+					signal: controller.signal,
+				});
+			};
+			try {
+				const { defaultBeforeLoad } = routerConfig;
+				if (defaultBeforeLoad) await runBeforeLoad(defaultBeforeLoad);
+				if (!redirected && item.beforeLoad) await runBeforeLoad(item.beforeLoad);
+			} catch {
+				return;
+			}
+			if (redirected || signal?.aborted || gen !== generation) return;
+			await item.preloadElement?.();
+			if (signal?.aborted || gen !== generation) return;
+			await revalidateCache({ routeItem: item, location: guardLocation, reason: 'prefetch', signal: controller.signal });
+		} finally {
+			guardControllers.delete(controller);
+			signal?.removeEventListener('abort', onCallerAbort);
 		}
-		if (redirected || signal?.aborted || gen !== generation) return;
-		await item.preloadElement?.();
-		if (signal?.aborted || gen !== generation) return;
-		await revalidateCache({ routeItem: item, location: guardLocation, reason: 'prefetch', signal });
 	};
 
-	const drain = () => {
+	const drain = (target: PrefetchBucket) => {
 		const maxConcurrent = isMobile() ? MOBILE_PREFETCH_CONCURRENCY : DESKTOP_PREFETCH_CONCURRENCY;
-		while (active < maxConcurrent && queue.length) {
-			active++;
-			queue.shift()!();
+		while (target.active < maxConcurrent && target.queue.length) {
+			target.active++;
+			target.queue.shift()!.start();
 		}
 	};
 
 	const prefetch = (location: Location, signal?: AbortSignal) =>
 		new Promise<void>(resolve => {
 			const gen = generation;
-			queue.push(async () => {
-				try {
-					if (!signal?.aborted && gen === generation) await run(location, signal, gen);
-				} catch {
-					// prefetch — best effort
-				} finally {
-					active--;
-					resolve();
-					drain();
-				}
+			const target = bucket;
+			target.queue.push({
+				resolve,
+				start: async () => {
+					try {
+						if (!signal?.aborted && gen === generation) await run(location, signal, gen);
+					} catch {
+						// prefetch — best effort
+					} finally {
+						target.active--;
+						resolve();
+						drain(target);
+					}
+				},
 			});
-			drain();
+			drain(target);
 		});
 
 	return Object.assign(prefetch, {
 		cancel: () => {
 			generation++;
+			for (const controller of guardControllers) controller.abort();
+			guardControllers.clear();
+			const stale = bucket;
+			bucket = { queue: [], active: 0 };
+			// Not-yet-started attempts resolve immediately; running ones finish
+			// against the stale bucket and never block the fresh one.
+			for (const entry of stale.queue.splice(0)) entry.resolve();
 		},
 	});
 };
