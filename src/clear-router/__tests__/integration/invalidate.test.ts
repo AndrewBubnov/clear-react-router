@@ -547,6 +547,107 @@ describe('invalidate', () => {
 			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
 			expect(routeData.loaderState.data).toBeNull();
 		});
+
+		it('does not let a late invalidation publish over a guard denial that landed after it started', async () => {
+			let authorized = true;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			let resolveLate!: (value: string) => void;
+			const loader = vi
+				.fn()
+				.mockImplementationOnce(async () => 'vault 1')
+				.mockImplementation(
+					() =>
+						new Promise<string>(resolve => {
+							resolveLate = resolve;
+						})
+				);
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([
+					{ path: '/vault', element: TestElement, loader, beforeLoad, staleTime: Infinity },
+					{ path: '/other', element: TestElement },
+				]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 1');
+
+			const invalidating = instance.runtime.invalidate('/vault');
+			await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+
+			await instance.runtime.navigate({ pathname: '/other' });
+			authorized = false;
+			await instance.runtime.navigate({ pathname: '/vault' });
+			let routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.data).toBeNull();
+
+			resolveLate('late data');
+			await invalidating;
+
+			routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.data).toBeNull();
+
+			// The late result must not linger in the cache either: once authorized
+			// again, the visit refetches instead of serving the stale flight's data.
+			authorized = true;
+			const revisit = instance.runtime.navigate({ pathname: '/vault' });
+			await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(3));
+			resolveLate('vault 2');
+			await revisit;
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 2');
+		});
+
+		it('does not let a late invalidation failure clear a guard denial', async () => {
+			let authorized = true;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			let rejectLate!: (error: Error) => void;
+			const loader = vi
+				.fn()
+				.mockImplementationOnce(async () => 'vault 1')
+				.mockImplementation(
+					() =>
+						new Promise<string>((_, reject) => {
+							rejectLate = reject;
+						})
+				);
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([
+					{ path: '/vault', element: TestElement, loader, beforeLoad },
+					{ path: '/other', element: TestElement },
+				]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 1');
+
+			const invalidating = instance.runtime.invalidate('/vault');
+			await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+
+			await instance.runtime.navigate({ pathname: '/other' });
+			authorized = false;
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().status).toBe('error');
+
+			rejectLate(new Error('late fail'));
+			await invalidating;
+
+			const routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.loaderError).toBeNull();
+			expect(routeData.loaderState.data).toBeNull();
+		});
 	});
 
 	it('keeps displayed data when a background revalidation fails', async () => {

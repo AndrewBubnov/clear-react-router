@@ -84,6 +84,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
+  The publication gate refuses background publishes over a `beforeLoadError` screen outright, and
+  invalidate/polling captures bind to `navigationSeqRef` (bumped per navigate/reset): a refresh
+  that started before a denial landed neither publishes nor leaves its cache entry behind.
 - **Dev warnings use the consumer's NODE_ENV**: gate library warnings through the `isDev()` helper
   (`utils/utils.ts`, reads `process.env.NODE_ENV` in try/catch), never `import.meta.env.DEV` (the
   library build replaces it with `false`) and never a bare `process` read — native-ESM/CDN browsers

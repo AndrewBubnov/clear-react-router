@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createPublishRefresh } from '../../runtime/publish';
+import { createPublishRefresh, navigationSeqRef } from '../../runtime/publish';
 import { create } from '../../create';
 import type { RouteData } from '../../types';
 
@@ -82,5 +82,36 @@ describe('publishRefresh gate', () => {
 	it('publishes when the refreshed path carries the search of the active screen', () => {
 		const { publish } = setup(baseData({ location: { pathname: '/users', search: '?tab=info' } }));
 		expect(publish.publish('/users?tab=info', prev => prev)).toBe(true);
+	});
+
+	it('rejects over a guard-denied screen even on the same path', () => {
+		const { routeDataState, publish } = setup(
+			baseData({
+				status: 'error',
+				loaderState: { data: null, loaderError: null, beforeLoadError: new Error('denied') },
+			})
+		);
+		let updaterRan = false;
+		const applied = publish.publish('/users', prev => {
+			updaterRan = true;
+			return { ...prev, status: 'active', loaderState: { data: 'late', loaderError: null, beforeLoadError: null } };
+		});
+		expect(applied).toBe(false);
+		expect(updaterRan).toBe(false);
+		expect(routeDataState.getState().status).toBe('error');
+		expect(routeDataState.getState().loaderState.beforeLoadError?.message).toBe('denied');
+	});
+
+	it('rejects a publication captured before the latest navigation', () => {
+		const { publish } = setup(baseData());
+		const staleSeq = navigationSeqRef.current;
+		navigationSeqRef.current++;
+		try {
+			expect(publish.publish('/users', prev => prev, staleSeq)).toBe(false);
+			expect(publish.publish('/users', prev => prev, navigationSeqRef.current)).toBe(true);
+			expect(publish.publish('/users', prev => prev)).toBe(true);
+		} finally {
+			navigationSeqRef.current = staleSeq;
+		}
 	});
 });

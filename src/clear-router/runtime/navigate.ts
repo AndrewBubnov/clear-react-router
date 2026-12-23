@@ -1,5 +1,5 @@
 import { handleBackgroundFailure } from './backgroundError';
-import type { PublishRefresh } from './publish';
+import { navigationSeqRef, type PublishRefresh } from './publish';
 import { createCommitState } from '../utils/commitState';
 import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
@@ -178,6 +178,7 @@ export const createNavigate = (
 		pollingController = new AbortController();
 		const signal = pollingController.signal;
 		interval = window.setInterval(async () => {
+			const navigationSeqAtStart = navigationSeqRef.current;
 			const result = await revalidateCache({
 				routeItem,
 				location: nextLocation,
@@ -201,14 +202,18 @@ export const createNavigate = (
 					routeDataState.getState().loaderState.data,
 					syncCacheSnapshot
 				);
-				publish.publish(path, prevState => ({
-					...prevState,
-					loaderState: {
-						data: keptData ?? null,
-						loaderError: result.error as Error | null,
-						beforeLoadError: null,
-					},
-				}));
+				publish.publish(
+					path,
+					prevState => ({
+						...prevState,
+						loaderState: {
+							data: keptData ?? null,
+							loaderError: result.error as Error | null,
+							beforeLoadError: null,
+						},
+					}),
+					navigationSeqAtStart
+				);
 				return;
 			}
 			// The gate checks the screen still shows this route and is not owned by a
@@ -216,15 +221,19 @@ export const createNavigate = (
 			// A successful tick revives an error screen (first load failed, polling
 			// kept retrying): without the status flip the fresh data would sit
 			// under errorElement. Mirrors the invalidate success publish.
-			publish.publish(path, prevState => ({
-				...prevState,
-				status: 'active',
-				loaderState: {
-					data: result.data,
-					loaderError: null,
-					beforeLoadError: null,
-				},
-			}));
+			publish.publish(
+				path,
+				prevState => ({
+					...prevState,
+					status: 'active',
+					loaderState: {
+						data: result.data,
+						loaderError: null,
+						beforeLoadError: null,
+					},
+				}),
+				navigationSeqAtStart
+			);
 		}, routeItem.pollingInterval);
 	};
 
@@ -309,6 +318,7 @@ export const createNavigate = (
 		if (checkBlocked(nextLocation)) return;
 		stopPolling();
 		navigationSeq = navigationSeq + 1;
+		navigationSeqRef.current++;
 		const seq = navigationSeq;
 		const { nextItem, params } = routeResolve(nextLocation);
 		// The history entry for this navigation is not written yet. Only a navigation

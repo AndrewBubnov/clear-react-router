@@ -23,6 +23,11 @@ history lives in the git log and the GitHub release notes.
 - **Testing handle accepts `useNavigate` grammar and preserves the hash on
   dispose.** `handle.navigate('/products/42')` works like the hook;
   `dispose()` restores the full previous URL including `#hash`.
+- **A late invalidation cannot undo a guard denial.** Background publishes are
+  refused over a `beforeLoadError` screen and bound to the navigation
+  generation captured at start; when a guard denies mid-invalidation, its
+  result is dropped and its cache entry deleted instead of reviving the
+  protected screen.
 
 ## 3.1.3
 

@@ -1,5 +1,5 @@
 import { handleBackgroundFailure } from './backgroundError';
-import type { PublishRefresh } from './publish';
+import { navigationSeqRef, type PublishRefresh } from './publish';
 import { findAllRoutes, findRoute } from '../utils/findRoute';
 import { isDev, isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
 import { type InvalidateOptions, InvalidateResult, Location, RevalidateCache, RouteItem, RouterState } from '../types';
@@ -11,12 +11,13 @@ export const resetMissedInvalidationWarnings = () => missedInvalidationWarnings.
 const separatePathname = (text: string) => text.split('?')[0].replace(/\/+$/, '') || '/';
 
 export const createInvalidate = (
-	{ routeDataState, loaderMap, loadingPromises }: RouterState,
+	routerState: RouterState,
 	revalidateCache: RevalidateCache,
 	syncCacheSnapshot: () => void,
 	publish: PublishRefresh,
 	navigate?: (location: Location & { replace?: boolean }) => Promise<void>
 ) => {
+	const { routeDataState, loaderMap, loadingPromises } = routerState;
 	const invalidatePath = async (
 		routeItem: RouteItem,
 		pathname: string,
@@ -47,6 +48,7 @@ export const createInvalidate = (
 				error: finalState.loaderState.beforeLoadError ?? finalState.loaderState.loaderError,
 			};
 		}
+		const navigationSeqAtStart = navigationSeqRef.current;
 		if (!options?.staleOnly) {
 			loaderMap.delete(pathname);
 			syncCacheSnapshot();
@@ -62,6 +64,17 @@ export const createInvalidate = (
 			reason: 'invalidate',
 			force: !options?.staleOnly,
 		});
+
+		// A navigation may have landed a guard denial on this very screen while
+		// the refresh was in flight (it never reached the loader, so nothing
+		// superseded this flight). Never publish over it — and do not leave its
+		// data in the cache for a later visit to serve without refetching.
+		const guardErrorAfter = routeDataState.getState().loaderState.beforeLoadError;
+		if (guardErrorAfter && publish.isActiveScreen(pathname)) {
+			loaderMap.delete(pathname);
+			syncCacheSnapshot();
+			return { path: pathname, matched: true, data: null, error: guardErrorAfter };
+		}
 
 		// The gate is a runtime dependency (created once per router instance). The
 		// refresh still landed in the cache above; the navigation's commit settles
@@ -87,25 +100,33 @@ export const createInvalidate = (
 				routeDataState.getState().loaderState.data,
 				syncCacheSnapshot
 			);
-			publish.publish(pathname, prevState => ({
-				...prevState,
-				loaderState: {
-					data: keptData ?? null,
-					loaderError: result.error as Error | null,
-					beforeLoadError: null,
-				},
-				status: keptData != null ? 'active' : 'error',
-			}));
+			publish.publish(
+				pathname,
+				prevState => ({
+					...prevState,
+					loaderState: {
+						data: keptData ?? null,
+						loaderError: result.error as Error | null,
+						beforeLoadError: null,
+					},
+					status: keptData != null ? 'active' : 'error',
+				}),
+				navigationSeqAtStart
+			);
 		} else if (result && !result.error) {
-			publish.publish(pathname, prevState => ({
-				...prevState,
-				loaderState: {
-					data: result.data,
-					loaderError: null,
-					beforeLoadError: null,
-				},
-				status: 'active',
-			}));
+			publish.publish(
+				pathname,
+				prevState => ({
+					...prevState,
+					loaderState: {
+						data: result.data,
+						loaderError: null,
+						beforeLoadError: null,
+					},
+					status: 'active',
+				}),
+				navigationSeqAtStart
+			);
 		}
 
 		return { path: pathname, matched: true, ...result } as InvalidateResult;
