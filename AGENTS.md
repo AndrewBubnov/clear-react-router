@@ -111,6 +111,8 @@ Single maintainer project — keep changes small, consistent and verified.
   Prefetch queue/active accounting is generation-scoped and its guards run on a cancel-abortable
   signal, and flight-scoped `setContext` (guards/loaders via `getPartialLoaderArgs`) is ignored
   after a reset — a disposed test's warmup must never mutate the next test's context or budget.
+  `dispose()` must never rewind `resetGeneration` when restoring the saved config: the counter is
+  monotonic, and stale flights compare themselves against the captured value.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

@@ -50,6 +50,10 @@ history lives in the git log and the GitHub release notes.
   test's `invalidate()` no longer starts its loader under the successor test's
   context: the call captures the reset generation and bails at every await
   boundary, including the in-flight-load join.
+- **`dispose()` never rewinds the reset generation.** Restoring the saved
+  router config preserves the monotonic `resetGeneration` counter, so a stale
+  flight's deferred `setContext` stays ignored instead of becoming current
+  again after the restore-plus-reset round trip.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from

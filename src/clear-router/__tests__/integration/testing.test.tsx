@@ -9,6 +9,7 @@ import {
 	waitForLocation,
 } from '../../testing';
 import { routerConfig } from '../../config/routerConfig';
+import { router } from '../../instance';
 
 describe('testing subpath', () => {
 	beforeEach(() => {
@@ -194,6 +195,49 @@ describe('testing subpath', () => {
 			expect(second.getSnapshot().loaderState.data).toBe('new data');
 		} finally {
 			second.dispose();
+		}
+	});
+
+	it('never rewinds resetGeneration on dispose, so stale setContext stays ignored', async () => {
+		const ctxLoader = vi.fn(async ({ context }: { context: Record<string, unknown> }) => {
+			return String(context.user ?? 'none');
+		});
+		const ctxRoutes = createRouter([{ path: '/ctx', element: <div>ctx</div>, loader: ctxLoader }]);
+		routerConfig.configure({ routes: ctxRoutes, initialContext: { user: 'baseline' } });
+		let capturedSetContext: ((action: Record<string, unknown>) => void) | undefined;
+		let resolveLoader!: (value: string) => void;
+		const oldLoader = vi.fn(async ({ setContext }) => {
+			capturedSetContext = setContext;
+			await new Promise<string>(resolve => {
+				resolveLoader = resolve;
+			});
+			return 'old data';
+		});
+		const first = setupTestRouter({
+			routes: createRouter([{ path: '/old', element: <div>old</div>, loader: oldLoader }]),
+			initialUrl: '/',
+		});
+		try {
+			const navigating = first.navigate('/old');
+			await vi.waitFor(() => expect(capturedSetContext).toBeDefined());
+			const generationAtCapture = routerConfig.resetGeneration;
+
+			first.dispose();
+			// Monotonic: the dispose reset must move past the captured generation,
+			// never back to it — otherwise the stale flight below looks current.
+			expect(routerConfig.resetGeneration).toBeGreaterThan(generationAtCapture);
+
+			capturedSetContext!({ user: 'old' });
+			resolveLoader('old data');
+			await navigating;
+
+			// Config was restored to the baseline routes/context; a fresh loader
+			// read must see the baseline, not the stale flight's write.
+			await router.runtime.navigate({ pathname: '/ctx' });
+			expect(snapshot().loaderState.data).toBe('baseline');
+		} finally {
+			routerConfig.configure({ routes: [], initialContext: undefined });
+			router.runtime.resetRouterState();
 		}
 	});
 

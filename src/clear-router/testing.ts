@@ -249,9 +249,13 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		// Restore the host URL and config before resetting, so the idle
 		// snapshot and the context baseline rebuild from the restored values.
 		window.history.replaceState(previousHistoryState, '', previousUrl);
+		const resetGenerationAtDispose = routerConfig.resetGeneration;
 		const currentConfig = routerConfig as unknown as Record<string, unknown>;
 		for (const key of Object.keys(currentConfig)) if (!(key in previousConfig)) delete currentConfig[key];
 		Object.assign(routerConfig, previousConfig);
+		// resetGeneration is monotonic: restoring the saved config must not
+		// rewind it, or pre-dispose flights captured against it look current.
+		routerConfig.resetGeneration = resetGenerationAtDispose;
 		router.runtime.resetRouterState();
 	};
 	return {
