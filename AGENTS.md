@@ -92,6 +92,8 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
+  `errorElement` receives `{ error }` in every form: component and lazy via forwarded props
+  (`createLazyComponent` wrapper), ready-made element via `cloneElement` in `renderElement`.
   The publication gate refuses background publishes over a `beforeLoadError` screen outright, and
   invalidate/polling captures bind to `navigationSeqRef` (bumped per navigate/reset): a refresh
   that started before a denial landed neither publishes nor leaves its cache entry behind. The

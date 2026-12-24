@@ -70,6 +70,10 @@ history lives in the git log and the GitHub release notes.
 - **Catch-all routes invalidate and prefetch like navigation resolves them.**
   `invalidate('/files/*')`, concrete catch-all paths and prefetch now fall
   back to the catch-all route instead of missing it entirely.
+- **Lazy and element `errorElement` receive the `error` prop.** The lazy
+  wrapper forwards props instead of dropping them, and `renderElement` clones
+  ready-made elements with caller props — both forms now honor the documented
+  `{ error }` contract.
 - **Repeated query params keep their order in the cache key.** Canonicalization
   now sorts by name only (stable), so `?sort=price&sort=name` and
   `?sort=name&sort=price` are distinct entries — loaders observing `getAll`

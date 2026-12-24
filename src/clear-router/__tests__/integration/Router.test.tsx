@@ -10,6 +10,7 @@ import {
 	useRouteStatus,
 	useRouterContext,
 	useNavigate,
+	lazy,
 	useSubmitAction,
 	useRouteActionState,
 	useInvalidate,
@@ -979,6 +980,55 @@ describe('Router integration', () => {
 				{ timeout: 5000 }
 			);
 			expect(screen.queryByText(/Error Home/i)).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'passes error to a lazy errorElement component',
+		async () => {
+			function LazyError(props: unknown) {
+				const error = (props as { error?: Error }).error;
+				return <div>lazy error: {error?.message ?? 'missing'}</div>;
+			}
+			window.history.pushState({}, '', '/boom');
+			const routes = createRouter([
+				{
+					path: '/boom',
+					element: <div>Boom Page</div>,
+					loader: async () => {
+						throw new Error('load failed');
+					},
+					errorElement: lazy(() => Promise.resolve({ default: LazyError })),
+				},
+			]);
+			render(<Router routes={routes} />);
+			expect(await screen.findByText('lazy error: load failed')).toBeInTheDocument();
+			expect(screen.queryByText('Boom Page')).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'passes error to an element errorElement',
+		async () => {
+			function ElementError({ error }: { error?: Error }) {
+				return <div>element error: {error?.message ?? 'missing'}</div>;
+			}
+			window.history.pushState({}, '', '/boom');
+			const routes = createRouter([
+				{
+					path: '/boom',
+					element: <div>Boom Page</div>,
+					loader: async () => {
+						throw new Error('load failed');
+					},
+					errorElement: <ElementError />,
+				},
+			]);
+			render(<Router routes={routes} />);
+			expect(await screen.findByText('element error: load failed')).toBeInTheDocument();
+			expect(screen.queryByText('Boom Page')).not.toBeInTheDocument();
 		},
 		TEST_TIMEOUT
 	);
