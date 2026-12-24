@@ -877,6 +877,40 @@ describe('invalidate', () => {
 		expect(requestedPaths).not.toContain('/users/:id');
 	});
 
+	it('runs each cached key through its own route when a pattern also matches a more specific route', async () => {
+		const newProductLoader = vi.fn(async () => 'new product form');
+		const productLoader = vi.fn(async ({ params }: { params: Record<string, string> }) => `product:${params.id}`);
+		const newRoute = createMockRouteItem({
+			path: '/products/new',
+			pattern: '/products/new',
+			loader: newProductLoader,
+		});
+		const productRoute = createMockRouteItem({
+			path: '/products/:id',
+			pattern: '/products/:id',
+			loader: productLoader,
+		});
+		routerConfig.configure({ routes: [newRoute, productRoute], maxCacheSize: 10 });
+		seedCache('/products/new');
+		seedCache('/products/42');
+		state.routeDataState.setState({
+			routeItem: newRoute,
+			location: { pathname: '/products/new', search: '' },
+			status: 'active',
+			loaderState: { data: 'old /products/new', loaderError: null, beforeLoadError: null },
+		});
+
+		const result = await invalidate('/products/:id');
+
+		expect(newProductLoader).toHaveBeenCalledTimes(1);
+		expect(productLoader).toHaveBeenCalledTimes(1);
+		expect(productLoader.mock.calls[0][0].params).toEqual({ id: '42' });
+		expect(state.loaderMap.get('/products/new')?.state.data).toBe('new product form');
+		expect(state.loaderMap.get('/products/42')?.state.data).toBe('product:42');
+		expect(state.routeDataState.getState().loaderState.data).toBe('new product form');
+		expect(result.map(entry => entry.path).sort()).toEqual(['/products/42', '/products/new']);
+	});
+
 	it('invalidates a cached subtree with a trailing wildcard pattern', async () => {
 		const dynamicLoader = createDynamicLoader();
 		configureDynamicRoute(dynamicLoader);

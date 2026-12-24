@@ -118,6 +118,9 @@ Single maintainer project — keep changes small, consistent and verified.
   (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
   never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
   force-fetched when uncached (keeps `invalidate()` working on an error page with an empty cache).
+  A pattern target resolves the actual route per concrete cached key (navigate's `findRoute`
+  priorities, catch-all included): `/products/:id` matching a cached `/products/new` runs the
+  static route's loader, never the template's with borrowed params.
 - **Invalidate dedupe is per call**: one top-level `invalidate(pathList)` shares a claimed-key set
   across argument branches, `'*'` and child recursion, so each concrete cached key is refreshed once
   even when breadcrumbs or parent/detail arguments overlap. Keep the claim scoped to that call —

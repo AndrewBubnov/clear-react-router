@@ -38,6 +38,10 @@ history lives in the git log and the GitHub release notes.
   screen committed it, or legitimately kept it through a pending hop); a
   pending hop that never kept it falls back to `loaderFallback` instead of
   rendering the target element with the earlier route's payload.
+- **Pattern invalidation runs each key's own loader.** `invalidate('/products/:id')`
+  matching a cached `/products/new` now revalidates it through the static
+  route's loader (resolved per concrete key with navigate's priorities)
+  instead of the template's loader with borrowed params.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from

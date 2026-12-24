@@ -182,7 +182,17 @@ export const createInvalidate = (
 		// so a sibling branch can never delete and refetch a fresh flight.
 		const keys = [...pathnameSet].filter(key => !claimedKeys.has(key));
 		for (const key of keys) claimedKeys.add(key);
-		const currentResults = await Promise.all(keys.map(pathname => invalidatePath(routeItem, pathname, options)));
+		// Resolve the actual route per concrete key (with navigate's findRoute
+		// priorities): a pattern can also match a more specific route's cached
+		// entry (e.g. '/products/:id' matching '/products/new'), and that entry
+		// must run its own loader — never the template's with borrowed params.
+		const currentResults = await Promise.all(
+			keys.map(pathname => {
+				const keyRoute = findRoute(separatePathname(pathname), true);
+				if (!keyRoute) return { path: pathname, matched: false, data: null, error: null } as InvalidateResult;
+				return invalidatePath(keyRoute, pathname, options);
+			})
+		);
 
 		const withChildren = options?.withChildren ?? true;
 		// findRoute prefers the renderable match, so for a layout-only parent with an
@@ -222,7 +232,7 @@ export const createInvalidate = (
 				for (const key of keys) claimedKeys.add(key);
 				return Promise.all(
 					keys.map(key => {
-						const routeItem = findRoute(separatePathname(key));
+						const routeItem = findRoute(separatePathname(key), true);
 						return routeItem
 							? invalidatePath(routeItem, key, options)
 							: ({ path: key, matched: false, data: null, error: null } as InvalidateResult);
