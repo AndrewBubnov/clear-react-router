@@ -31,6 +31,27 @@ test('confirm completes the blocked navigation', async ({ page }) => {
 	await expect(page).toHaveURL(/\/$/);
 });
 
+test('browser forward is blocked and cancel restores the form URL', async ({ page }) => {
+	await page.goto('/form');
+	await page.getByTestId('link-home').click();
+	await expect(page.getByTestId('page-home')).toBeVisible();
+
+	await page.evaluate(() => history.back());
+	await expect(page.getByTestId('page-form')).toBeVisible();
+
+	await page.getByTestId('form-input').fill('unsaved');
+	await expect(page.getByTestId('blocker-state')).toHaveText('charged');
+
+	await page.evaluate(() => history.forward());
+	await expect(page.getByTestId('blocker-dialog')).toBeVisible();
+	await expect(page).toHaveURL(/\/form$/);
+
+	await page.getByTestId('blocker-cancel').click();
+	await expect(page.getByTestId('blocker-dialog')).toBeHidden();
+	await expect(page.getByTestId('page-form')).toBeVisible();
+	await expect(page).toHaveURL(/\/form$/);
+});
+
 test('browser back is blocked without adding history entries', async ({ page }) => {
 	await page.goto('/');
 	await page.getByTestId('link-form').click();

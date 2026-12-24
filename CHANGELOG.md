@@ -42,6 +42,10 @@ history lives in the git log and the GitHub release notes.
   matching a cached `/products/new` now revalidates it through the static
   route's loader (resolved per concrete key with navigate's priorities)
   instead of the template's loader with borrowed params.
+- **Browser Forward is blocked correctly.** A vetoed popstate now compensates
+  by traversing back to the origin entry in the right direction and magnitude
+  (modelled history stack), instead of always going forward — which stranded
+  the address bar past a cancelled Forward while the screen stayed behind.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from

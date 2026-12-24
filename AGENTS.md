@@ -139,7 +139,10 @@ Single maintainer project — keep changes small, consistent and verified.
   Unmounting or changing `shouldBlock` on a lower blocker must not release the owner's block; when
   the owner unmounts, fall back to the last remaining mounted blocker (or `unblocked`), clear the
   pending target, and expose that remaining owner's state. Only the current owner's `process()`/`reset()`
-  may settle the block. Keep the one-blocker-per-screen recommendation.
+  may settle the block. Keep the one-blocker-per-screen recommendation. A vetoed popstate is
+  compensated by traversing back to the origin entry (`history.go(delta)` from the modelled
+  history stack in `useNavigation` — always-`forward()` only undoes Back and strands a vetoed
+  Forward past the newest entry); the compensation landing is swallowed via an expected-URL queue.
 - **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
   ref; only the latest attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks
   outside `useAction` for this hook so a stale run cannot emit them. Publish `data`/`error` before
