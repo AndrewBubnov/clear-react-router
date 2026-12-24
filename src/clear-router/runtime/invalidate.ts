@@ -156,7 +156,7 @@ export const createInvalidate = (
 		// ('') or a '/' child resolves back to the parent that recursed into it.
 		if (visited.has(visitKey)) return [];
 		visited.add(visitKey);
-		const routeItem = findRoute(visitKey);
+		const routeItem = findRoute(visitKey, true);
 
 		if (!routeItem) {
 			if (isDev() && !missedInvalidationWarnings.has(pathname)) {

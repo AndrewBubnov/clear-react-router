@@ -125,7 +125,9 @@ Single maintainer project — keep changes small, consistent and verified.
   force-fetched when uncached (keeps `invalidate()` working on an error page with an empty cache).
   A pattern target resolves the actual route per concrete cached key (navigate's `findRoute`
   priorities, catch-all included): `/products/:id` matching a cached `/products/new` runs the
-  static route's loader, never the template's with borrowed params. Invalidate captures
+  static route's loader, never the template's with borrowed params. The item gate itself resolves
+  with `includeAll` too, so `/files/*` and concrete catch-all paths reach their keys instead of
+  misreporting a miss. Invalidate captures
   `resetGeneration` at the top-level call and checks it after every await boundary — a reset
   (test dispose) in the `loadingPromises` join or mid-flight stops the call before it can
   start a loader under the successor's context. The same recheck guards the prefetch ride in

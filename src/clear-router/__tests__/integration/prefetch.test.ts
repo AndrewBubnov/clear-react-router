@@ -229,6 +229,17 @@ describe('prefetch', () => {
 		expect(loader).not.toHaveBeenCalled();
 	});
 
+	it('falls back to the catch-all route like navigation does', async () => {
+		const loader = vi.fn().mockResolvedValue('file data');
+		const routeItem = createMockRouteItem({ path: '/files/*', pattern: '/files/*', loader });
+		routerConfig.configure({ routes: [routeItem] });
+
+		await prefetch({ pathname: '/files/document' });
+
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(state.loaderMap.get('/files/document')?.state.data).toBe('file data');
+	});
+
 	it('fetches data for valid route', async () => {
 		const loader = vi.fn().mockResolvedValue('prefetched');
 		const routeItem = createMockRouteItem({ loader });

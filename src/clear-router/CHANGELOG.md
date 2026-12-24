@@ -63,6 +63,9 @@ history lives in the git log and the GitHub release notes.
   fresh timer from the refresh instead of dropping
   `gcTimeout`/`gcExpiresAt`/`gcDuration` and leaking the entry until LRU
   eviction.
+- **Catch-all routes invalidate and prefetch like navigation resolves them.**
+  `invalidate('/files/*')`, concrete catch-all paths and prefetch now fall
+  back to the catch-all route instead of missing it entirely.
 - **Headless test setups resolve cache size like the app.** `setupTestRouter`
   and `<Router>` share one device-based default (60 mobile / 150 desktop)
   instead of divergent hardcoded values, so prefetched entries survive into

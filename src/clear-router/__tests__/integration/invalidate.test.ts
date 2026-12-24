@@ -911,6 +911,27 @@ describe('invalidate', () => {
 		expect(result.map(entry => entry.path).sort()).toEqual(['/products/42', '/products/new']);
 	});
 
+	it('invalidates a subtree catch-all route by pattern, wildcard and concrete path', async () => {
+		const loader = vi.fn(async () => 'file data');
+		routerConfig.configure({
+			routes: [createMockRouteItem({ path: '/files/*', pattern: '/files/*', loader })],
+			maxCacheSize: 10,
+		});
+		seedCache('/files/document');
+
+		const byPattern = await invalidate('/files/*');
+		expect(byPattern.map(entry => entry.path)).toEqual(['/files/document']);
+		expect(loader).toHaveBeenCalledTimes(1);
+
+		const byEverything = await invalidate('*');
+		expect(byEverything.map(entry => entry.path)).toEqual(['/files/document']);
+		expect(loader).toHaveBeenCalledTimes(2);
+
+		const byConcrete = await invalidate('/files/document');
+		expect(byConcrete.map(entry => entry.path)).toEqual(['/files/document']);
+		expect(loader).toHaveBeenCalledTimes(3);
+	});
+
 	it('invalidates a cached subtree with a trailing wildcard pattern', async () => {
 		const dynamicLoader = createDynamicLoader();
 		configureDynamicRoute(dynamicLoader);

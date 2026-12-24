@@ -22,7 +22,7 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 	const guardControllers = new Set<AbortController>();
 
 	const run = async (location: Location, signal: AbortSignal | undefined, gen: number) => {
-		const item = findRoute(location.pathname);
+		const item = findRoute(location.pathname, true);
 		if (!item) return;
 		const currentLocation = routeDataState.getState().location;
 		if (location.pathname === currentLocation.pathname && location.search === currentLocation.search) return;
