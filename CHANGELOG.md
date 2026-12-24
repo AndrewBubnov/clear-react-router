@@ -54,6 +54,10 @@ history lives in the git log and the GitHub release notes.
   router config preserves the monotonic `resetGeneration` counter, so a stale
   flight's deferred `setContext` stays ignored instead of becoming current
   again after the restore-plus-reset round trip.
+- **Headless test setups resolve cache size like the app.** `setupTestRouter`
+  and `<Router>` share one device-based default (60 mobile / 150 desktop)
+  instead of divergent hardcoded values, so prefetched entries survive into
+  navigation in tests exactly as in the app.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from

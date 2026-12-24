@@ -14,7 +14,7 @@
  */
 import { router } from './instance';
 import { routerConfig } from './config/routerConfig';
-import { splitPathAndSearch } from './utils/utils';
+import { resolveDefaultMaxCacheSize, splitPathAndSearch } from './utils/utils';
 import type { RouteData, RouteItem, RouterType, Status } from './types';
 
 export type { RouteData };
@@ -201,7 +201,7 @@ export type SetupTestRouterOptions = {
 	initialUrl?: string;
 	/** Router context applied after the reset (reset restores the prop baseline first). */
 	context?: Record<string, unknown>;
-	/** Cache size for the test; defaults to 100 headless (a mounted <Router> applies its own). */
+	/** Cache size for the test; defaults to the device-based size a mounted <Router> applies. */
 	maxCacheSize?: number;
 };
 
@@ -236,9 +236,10 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 	if (options.context) router.runtime.setContextState(options.context);
 	routerConfig.configure({
 		routes: options.routes,
-		// Headless default: without a mounted <Router> the config default (0)
-		// would evict every entry the moment it is written.
-		maxCacheSize: options.maxCacheSize ?? 100,
+		// Same device-based default a mounted <Router> resolves — without it
+		// the config default (0) would evict every entry on write, making
+		// headless tests cache differently from the app.
+		maxCacheSize: resolveDefaultMaxCacheSize(options.maxCacheSize),
 	});
 	const lifetime = new AbortController();
 	let disposed = false;

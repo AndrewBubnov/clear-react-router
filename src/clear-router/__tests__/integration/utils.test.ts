@@ -6,6 +6,7 @@ import {
 	parseWindowLocation,
 	isMobile,
 	isDev,
+	resolveDefaultMaxCacheSize,
 	sleep,
 	getPartialLoaderArgs,
 	interpolatePath,
@@ -265,6 +266,29 @@ describe('utils', () => {
 			} finally {
 				window.matchMedia = originalMatchMedia;
 			}
+		});
+	});
+
+	describe('resolveDefaultMaxCacheSize', () => {
+		it('returns the explicit value as-is', () => {
+			expect(resolveDefaultMaxCacheSize(42)).toBe(42);
+			expect(resolveDefaultMaxCacheSize(0)).toBe(0);
+		});
+
+		it('uses the mobile default on small touch devices', () => {
+			window.matchMedia = vi
+				.fn()
+				.mockImplementationOnce(() => ({ matches: true }))
+				.mockImplementationOnce(() => ({ matches: true }));
+			expect(resolveDefaultMaxCacheSize()).toBe(60);
+		});
+
+		it('uses the desktop default otherwise', () => {
+			window.matchMedia = vi
+				.fn()
+				.mockImplementationOnce(() => ({ matches: false }))
+				.mockImplementationOnce(() => ({ matches: true }));
+			expect(resolveDefaultMaxCacheSize()).toBe(150);
 		});
 	});
 

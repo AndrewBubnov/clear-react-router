@@ -1,5 +1,5 @@
 import { Store } from '../create';
-import { WINDOW_LEFT, WINDOW_TOP } from '../constants';
+import { DESKTOP_MAX_CACHE_SIZE, MOBILE_MAX_CACHE_SIZE, WINDOW_LEFT, WINDOW_TOP } from '../constants';
 import { navigationSeqRef, routerConfig } from '../config/routerConfig';
 import {
 	Breadcrumb,
@@ -98,6 +98,12 @@ export const isMobile = () => {
 	const isSmallScreen = window.matchMedia('(max-width: 768px)').matches;
 	return hasCoarsePointer && isSmallScreen;
 };
+
+/** Shared cache-size default: an explicit value wins, otherwise the
+ * device-based default a mounted <Router> applies — headless test setups
+ * resolve through the same helper so caching behavior matches the app. */
+export const resolveDefaultMaxCacheSize = (explicit?: number) =>
+	explicit ?? (isMobile() ? MOBILE_MAX_CACHE_SIZE : DESKTOP_MAX_CACHE_SIZE);
 
 /**
  * Dev-warning gate, reading the consumer bundler's `process.env.NODE_ENV`

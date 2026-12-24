@@ -112,7 +112,10 @@ Single maintainer project — keep changes small, consistent and verified.
   signal, and flight-scoped `setContext` (guards/loaders via `getPartialLoaderArgs`) is ignored
   after a reset — a disposed test's warmup must never mutate the next test's context or budget.
   `dispose()` must never rewind `resetGeneration` when restoring the saved config: the counter is
-  monotonic, and stale flights compare themselves against the captured value.
+  monotonic, and stale flights compare themselves against the captured value. Cache-size defaults
+  resolve through one helper (`resolveDefaultMaxCacheSize` in `utils/utils.ts`, 60 mobile / 150
+  desktop from `constants.ts`) shared by `<Router>` and `setupTestRouter` — divergent hardcoded
+  values make headless tests cache differently from the app.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

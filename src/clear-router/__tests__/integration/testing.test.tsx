@@ -241,6 +241,26 @@ describe('testing subpath', () => {
 		}
 	});
 
+	it('keeps prefetched cache by default like a mounted Router', async () => {
+		const loader = vi.fn(async () => 'products data');
+		const routes = createRouter([
+			{ path: '/products', element: <div>products</div>, loader, staleTime: 60000 },
+		]);
+		const handle = setupTestRouter({ routes, initialUrl: '/' });
+		try {
+			// Same device-based default a mounted <Router> would apply
+			// (desktop in jsdom), not a headless-only value.
+			expect(routerConfig.maxCacheSize).toBe(150);
+			await handle.prefetch('/products');
+			expect(loader).toHaveBeenCalledTimes(1);
+			await handle.navigate('/products');
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(handle.getSnapshot().loaderState.data).toBe('products data');
+		} finally {
+			handle.dispose();
+		}
+	});
+
 	it('prefetch accepts a string path like usePrefetch', async () => {
 		const loader = vi.fn(async () => 'warm data');
 		const routes = createRouter([
