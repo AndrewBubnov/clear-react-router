@@ -75,17 +75,19 @@ export const splitPathAndSearch = (value: string): [string, string] => {
 
 /**
  * Canonical cache key: trailing slashes collapse and search params are sorted
- * and re-encoded, so URL variants of one fact share one entry. The URL itself
- * (history, address bar) is never rewritten — only the cache identity is.
+ * by name (stable — repeated names keep their given order) and re-encoded, so
+ * URL variants of one fact share one entry. Repeated-param order is part of
+ * the identity: loaders observe it via `urlSearchParams.getAll(...)` (and as
+ * the last-wins `searchParams` record), so `?sort=a&sort=b` and
+ * `?sort=b&sort=a` are different requests. The URL itself (history, address
+ * bar) is never rewritten — only the cache identity is.
  */
 export const toCacheKey = (path: string) => {
 	const [base, query = ''] = splitPathAndSearch(path);
 	const params = new URLSearchParams(query);
-	// Sort by name AND value: URLSearchParams.sort() is name-only and stable,
-	// so reordered same-name params would stay distinct keys.
-	const entries = [...params.entries()].sort(([aKey, aValue], [bKey, bValue]) =>
-		aKey < bKey ? -1 : aKey > bKey ? 1 : aValue < bValue ? -1 : aValue > bValue ? 1 : 0
-	);
+	// Name-only stable sort: JS sort is stable, so equal names keep their
+	// original relative order (URLSearchParams.sort() semantics).
+	const entries = [...params.entries()].sort(([aKey], [bKey]) => (aKey < bKey ? -1 : aKey > bKey ? 1 : 0));
 	const canonical = new URLSearchParams(entries).toString();
 	return `${base.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/'}${canonical ? `?${canonical}` : ''}`;
 };

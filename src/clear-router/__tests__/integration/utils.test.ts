@@ -7,6 +7,7 @@ import {
 	isMobile,
 	isDev,
 	resolveDefaultMaxCacheSize,
+	toCacheKey,
 	sleep,
 	getPartialLoaderArgs,
 	interpolatePath,
@@ -223,6 +224,21 @@ describe('utils', () => {
 			const mockLocation = { pathname: '/test', search: '?foo=bar' };
 			const result = parseWindowLocation(mockLocation as typeof window.location);
 			expect(result).toEqual({ pathname: '/test', search: '?foo=bar' });
+		});
+	});
+
+	describe('toCacheKey', () => {
+		it('canonicalizes distinct params regardless of order', () => {
+			expect(toCacheKey('/items?b=2&a=1')).toBe(toCacheKey('/items?a=1&b=2'));
+		});
+
+		it('preserves the order of repeated params', () => {
+			expect(toCacheKey('/items?sort=price&sort=name')).not.toBe(toCacheKey('/items?sort=name&sort=price'));
+			expect(toCacheKey('/items?sort=price&sort=name')).toBe('/items?sort=price&sort=name');
+		});
+
+		it('sorts by name while keeping repeated values in their original relative order', () => {
+			expect(toCacheKey('/items?b=2&a=1&b=1')).toBe('/items?a=1&b=2&b=1');
 		});
 	});
 

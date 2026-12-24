@@ -106,7 +106,7 @@ navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed templat
 The testable assertions the rest of the API hangs on — details in the sections and
 references linked from them:
 
-- **Cache key is canonical `pathname + search`:** trailing slashes collapse and query params are sorted/re-encoded, so URL spelling variants share one entry; the address bar URL is never rewritten.
+- **Cache key is canonical `pathname + search`:** trailing slashes collapse and query params are sorted by name/re-encoded, so URL spelling variants share one entry; repeated params keep their given order in the key (`?sort=a&sort=b` differs from `?sort=b&sort=a`) because loaders observe that order; the address bar URL is never rewritten.
 - **Loaders are per-leaf:** only the matched route's `loader` runs (a parent loader with children never runs). A route without a `loader` commits with `data === undefined` — its element must not read `data`.
 - **Loading pipeline:** `optimistic` (cached snapshot of the new key) → `keepPreviousData` (previous data, same element) → `loaderFallback`; any error replaces content with `errorElement`. With no `errorElement`/`defaultErrorElement` anywhere, a failed load renders an empty page (dev warning once per route).
 - **Background failures keep the screen:** a failed invalidate/focus/reconnect/polling revalidation of a displayed page keeps its data, sets `loaderError` and fires `onBackgroundError`; `errorElement` is only for failures with nothing displayed (e.g. initial load — polling keeps retrying and a successful tick revives the screen).
@@ -179,7 +179,7 @@ Required: `<Router>` expects the output of `createRouter` (`RouteItem[]` with bu
 
 Normalizes route configuration. Extracts dynamic params, builds nested paths.
 
-- **Cache identity is canonical.** Trailing slashes collapse and query params are sorted and re-encoded, so `/users`, `/users/` and reordered query params share one cache entry — one loader run, one `optimistic` hit. The URL in the address bar is never rewritten: the cache key is normalized, your URL spelling stays.
+- **Cache identity is canonical.** Trailing slashes collapse and query params are sorted by name and re-encoded, so `/users`, `/users/` and reordered distinct query params share one cache entry — one loader run, one `optimistic` hit (repeated params keep their given order, which loaders can observe via `getAll`). The URL in the address bar is never rewritten: the cache key is normalized, your URL spelling stays.
 - **Route matching is order-sensitive:** the first matching route wins. Declare static siblings (`/users/new`) before dynamic ones (`/users/:id`), and a `*` catch-all last — in dev mode a warning fires for a shadowed route, a same-shape duplicate, or a catch-all that is not last.
 - **Route options are per-leaf:** each route's `staleTime`, `retry`, `gcTime`, etc. apply to that route only (app-wide defaults come from `<Router>` props). The only options inherited from a parent to all its descendants are `layout` and `externalCache` (a child can override either — including opting out with `externalCache: false`).
 - **A `loader` on a parent route never runs** — only the matched route loads, and the cache is one entry per `pathname + search`; a `useLoaderState()` inside a layout reads the leaf's data, so its type must describe the leaf, not the layout. `createRouter` warns in dev when a route declares a loader together with children.

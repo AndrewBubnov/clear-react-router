@@ -125,6 +125,28 @@ describe('revalidateCache', () => {
 		expect(state.loaderMap.has('/test')).toBe(false);
 	});
 
+	it('caches repeated search params in their given order', async () => {
+		const loader = vi.fn(async ({ urlSearchParams }: { urlSearchParams: URLSearchParams }) =>
+			urlSearchParams.getAll('sort').join(',')
+		);
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 10000 });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+
+		const first = await revalidateCache({
+			routeItem,
+			location: { pathname: '/items', search: '?sort=price&sort=name' },
+		});
+		const second = await revalidateCache({
+			routeItem,
+			location: { pathname: '/items', search: '?sort=name&sort=price' },
+		});
+
+		expect(first).toEqual({ data: 'price,name', error: null });
+		expect(second).toEqual({ data: 'name,price', error: null });
+		expect(loader).toHaveBeenCalledTimes(2);
+	});
+
 	it('returns cached data on second call (fresh cache)', async () => {
 		const loader = vi.fn().mockResolvedValue('test data');
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);

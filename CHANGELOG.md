@@ -66,6 +66,11 @@ history lives in the git log and the GitHub release notes.
 - **Catch-all routes invalidate and prefetch like navigation resolves them.**
   `invalidate('/files/*')`, concrete catch-all paths and prefetch now fall
   back to the catch-all route instead of missing it entirely.
+- **Repeated query params keep their order in the cache key.** Canonicalization
+  now sorts by name only (stable), so `?sort=price&sort=name` and
+  `?sort=name&sort=price` are distinct entries — loaders observing `getAll`
+  order (or the last-wins record) no longer receive each other's results.
+  Distinct-name reordering still shares one entry.
 - **Headless test setups resolve cache size like the app.** `setupTestRouter`
   and `<Router>` share one device-based default (60 mobile / 150 desktop)
   instead of divergent hardcoded values, so prefetched entries survive into

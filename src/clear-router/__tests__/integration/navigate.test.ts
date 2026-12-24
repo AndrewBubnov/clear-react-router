@@ -1107,7 +1107,7 @@ describe('navigate', () => {
 		expect(state.loaderMap.get('/test')?.state.data).toBe('own');
 	});
 
-	it('reuses one cache entry across same-name parameter orderings', async () => {
+	it('keeps separate cache entries across same-name parameter orderings', async () => {
 		const loader = vi.fn().mockResolvedValue('data');
 		routerConfig.configure({
 			routes: [createMockRouteItem({ path: '/items', pattern: '/items', loader, staleTime: 10_000 })],
@@ -1124,8 +1124,8 @@ describe('navigate', () => {
 		await navigate({ pathname: '/items', search: '?tag=a&tag=b' });
 		await navigate({ pathname: '/items', search: '?tag=b&tag=a' });
 
-		expect(loader).toHaveBeenCalledTimes(1);
-		expect(state.loaderMap.size).toBe(1);
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(state.loaderMap.size).toBe(2);
 	});
 
 	it('redirects by string with a query', async () => {
