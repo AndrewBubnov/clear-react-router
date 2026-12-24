@@ -71,6 +71,38 @@ const BlockerB = ({ dirty }: { dirty: boolean }) => {
 	);
 };
 
+const ReplaceBlockerPage = () => {
+	const { state, process } = useBlocker(() => true);
+	return (
+		<>
+			<span data-testid="replace-state">{state}</span>
+			<Link to="/other" replace data-testid="replace-link">
+				Other
+			</Link>
+			<button data-testid="replace-process" onClick={process}>
+				Process
+			</button>
+		</>
+	);
+};
+
+const replaceRoutes = () =>
+	createRouter([
+		{ path: '/', element: <ReplaceBlockerPage /> },
+		{ path: '/other', element: <div>Other page</div> },
+	]);
+
+const replaceRedirectRoutes = () =>
+	createRouter([
+		{ path: '/', element: <ReplaceBlockerPage /> },
+		{
+			path: '/other',
+			element: <div>Other page</div>,
+			beforeLoad: ({ redirect }) => redirect('/login'),
+		},
+		{ path: '/login', element: <div>Login page</div> },
+	]);
+
 const MultiBlockerPage = () => {
 	const [showA, setShowA] = useState(true);
 	const [showB, setShowB] = useState(true);
@@ -247,6 +279,45 @@ describe('useBlocker', () => {
 
 			fireEvent.click(screen.getByTestId('b-process'));
 			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps replace semantics after a blocked navigation is processed',
+		async () => {
+			render(<Router routes={replaceRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('replace-state')).toHaveTextContent('charged'));
+			const lengthBefore = window.history.length;
+
+			fireEvent.click(screen.getByTestId('replace-link'));
+			await waitFor(() => expect(screen.getByTestId('replace-state')).toHaveTextContent('blocked'));
+			expect(window.history.length).toBe(lengthBefore);
+
+			fireEvent.click(screen.getByTestId('replace-process'));
+			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+
+			expect(window.location.pathname).toBe('/other');
+			expect(window.history.length).toBe(lengthBefore);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps replace semantics when the processed navigation redirects in beforeLoad',
+		async () => {
+			render(<Router routes={replaceRedirectRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('replace-state')).toHaveTextContent('charged'));
+			const lengthBefore = window.history.length;
+
+			fireEvent.click(screen.getByTestId('replace-link'));
+			await waitFor(() => expect(screen.getByTestId('replace-state')).toHaveTextContent('blocked'));
+
+			fireEvent.click(screen.getByTestId('replace-process'));
+			await waitFor(() => expect(screen.getByText('Login page')).toBeInTheDocument());
+
+			expect(window.location.pathname).toBe('/login');
+			expect(window.history.length).toBe(lengthBefore);
 		},
 		TEST_TIMEOUT
 	);

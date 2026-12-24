@@ -21,6 +21,7 @@ import { EMPTY_LOADER_STATE, WINDOW_LEFT, WINDOW_TOP } from '../constants';
 import { routerConfig, subscribeCacheSnapshotTracking } from '../config/routerConfig';
 import {
 	BlockerState,
+	BlockedTarget,
 	Breadcrumb,
 	CacheSnapshot,
 	LoaderStateItem,
@@ -53,7 +54,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		scrollMapState: create<ScrollMap>({}),
 		contextState: create<Record<string, unknown>>({}),
 		blockerState: create<BlockerState>('unblocked'),
-		blockedTargetState: create<Location | null>(null),
+		blockedTargetState: create<BlockedTarget | null>(null),
 		lastCommittedLocation: undefined,
 		cacheSnapshotState,
 		loaderMap,
@@ -192,7 +193,8 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			useBlockerState: () => useGlobalState<BlockerState>(routerState.blockerState, synchronizer),
 			useScrollMap: () => useGlobalState<ScrollMap>(routerState.scrollMapState, synchronizer),
 			useContextState: () => useGlobalState<Record<string, unknown>>(routerState.contextState, synchronizer),
-			useBlockedTargetState: () => useGlobalState<Location | null>(routerState.blockedTargetState, synchronizer),
+			useBlockedTargetState: () =>
+				useGlobalState<BlockedTarget | null>(routerState.blockedTargetState, synchronizer),
 			useParams: <T>() => synchronizer(routerState.routeDataState.subscribe, getParamsSnapshot) as T,
 			useBreadcrumbs: () => synchronizer(routerState.routeDataState.subscribe, getBreadcrumbsSnapshot),
 			useNavigate: () => navigateFromHook,

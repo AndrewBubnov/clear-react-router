@@ -101,6 +101,10 @@ history lives in the git log and the GitHub release notes.
   where `process` is not declared — no longer throw `ReferenceError` from
   `createRouter`. Bundled apps are unaffected: the consumer's
   replacement still decides development vs production.
+- **A confirmed blocked `replace` navigation still replaces.** `replace` was
+  dropped before the blocked target was stored, so `process()` replayed it as a
+  push — leaving the guarded page in history and turning `beforeLoad` redirects
+  into pushes. The pending target now carries the navigation mode.
 
 ## 3.1.3
 

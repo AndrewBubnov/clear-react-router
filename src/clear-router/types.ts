@@ -105,6 +105,8 @@ export type CommittedLocation = { pathname: string; search: string };
 
 export type BlockerState = 'blocked' | 'unblocked' | 'charged';
 
+export type BlockedTarget = Location & { replace?: boolean };
+
 export type CacheReason = 'navigation' | 'prefetch' | 'invalidate' | 'polling';
 
 export type RevalidateCacheArgs = {
@@ -208,7 +210,7 @@ export type RouterState = {
 	scrollMapState: Store<ScrollMap>;
 	contextState: Store<Record<string, unknown>>;
 	blockerState: Store<BlockerState>;
-	blockedTargetState: Store<Location | null>;
+	blockedTargetState: Store<BlockedTarget | null>;
 	lastCommittedLocation: CommittedLocation | undefined;
 	cacheSnapshotState: Store<CacheSnapshot>;
 	loaderMap: Map<string, LoaderStateItem>;
@@ -239,7 +241,7 @@ export type RouterType = {
 		useBlockerState(): ReturnType<typeof useGlobalState<BlockerState>>;
 		useScrollMap(): ReturnType<typeof useGlobalState<ScrollMap>>;
 		useContextState(): ReturnType<typeof useGlobalState<Record<string, unknown>>>;
-		useBlockedTargetState(): ReturnType<typeof useGlobalState<Location | null>>;
+		useBlockedTargetState(): ReturnType<typeof useGlobalState<BlockedTarget | null>>;
 		useParams<T>(): T;
 		useNavigate(): {
 			(arg: NavigationLocation | string | -1): Promise<void>;

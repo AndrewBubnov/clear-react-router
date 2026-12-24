@@ -14,7 +14,7 @@ import {
 	toCacheKey,
 	updateScrollMap,
 } from '../utils/utils';
-import { BeforeLoad, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
+import { BeforeLoad, BlockedTarget, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
 
 export const createNavigate = (
 	routerState: RouterState,
@@ -293,7 +293,7 @@ export const createNavigate = (
 		}
 	};
 
-	const checkBlocked = (nextLocation: Location) => {
+	const checkBlocked = (nextLocation: BlockedTarget) => {
 		const currentState = blockerState.getState();
 		if (currentState === 'charged') {
 			blockerState.setState('blocked');
@@ -328,7 +328,9 @@ export const createNavigate = (
 			search: rawLocation.search ?? '',
 			...(prevLocation !== undefined && { prevLocation }),
 		};
-		if (checkBlocked(nextLocation)) return;
+		// Keep the navigation mode with the blocked target: process() replays it
+		// through navigate() after confirmation and must not lose replace.
+		if (checkBlocked({ ...nextLocation, replace: replaceEntry === true })) return;
 		stopPolling();
 		navigationSeq = navigationSeq + 1;
 		navigationSeqRef.current++;
