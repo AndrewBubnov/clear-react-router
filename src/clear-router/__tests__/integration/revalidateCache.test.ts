@@ -583,6 +583,43 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledTimes(2);
 	});
 
+	it('a superseded rider does not start a fresh flight when the ridden prefetch aborts', async () => {
+		const resolvers: ((value: string) => void)[] = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+
+		const prefetchController = new AbortController();
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+			signal: prefetchController.signal,
+		});
+		const navigationController = new AbortController();
+		const navigation = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'navigation',
+			signal: navigationController.signal,
+		});
+
+		// The rider is parked on the prefetch flight when a reset lands: the
+		// generation bumps and both signals abort (cancelFlights +
+		// cancelInFlight), then the prefetch loader settles.
+		revalidateCache.cancelFlights();
+		navigationController.abort();
+		prefetchController.abort();
+		resolvers[0]('ignored');
+		for (let i = 0; i < 5; i++) await Promise.resolve();
+
+		// No fresh flight may start for a rider that is no longer current.
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(await navigation).toBeNull();
+		expect(await prefetch).toBeNull();
+	});
+
 	it('a prefetch does not supersede an in-flight invalidation', async () => {
 		let resolveLoader!: (value: string) => void;
 		const loader = vi.fn(() => new Promise<string>(resolve => (resolveLoader = resolve)));

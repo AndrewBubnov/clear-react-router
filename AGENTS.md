@@ -128,7 +128,9 @@ Single maintainer project — keep changes small, consistent and verified.
   static route's loader, never the template's with borrowed params. Invalidate captures
   `resetGeneration` at the top-level call and checks it after every await boundary — a reset
   (test dispose) in the `loadingPromises` join or mid-flight stops the call before it can
-  start a loader under the successor's context.
+  start a loader under the successor's context. The same recheck guards the prefetch ride in
+  `revalidateCache`: a rider whose prefetch settled empty may fall through to its own flight
+  only if it is still current (signal not aborted, generation unchanged).
 - **Invalidate dedupe is per call**: one top-level `invalidate(pathList)` shares a claimed-key set
   across argument branches, `'*'` and child recursion, so each concrete cached key is refreshed once
   even when breadcrumbs or parent/detail arguments overlap. Keep the claim scoped to that call —

@@ -124,6 +124,10 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 					}
 					return ridden;
 				}
+				// The prefetch settled empty (aborted/reset): only a still-current
+				// rider may fall through to its own flight — a superseded or reset
+				// rider must not start loading again under the new generation.
+				if (signal?.aborted || gen !== generation) return null;
 			} else if (canTakeOver || ownerWasAborted || !canRide) {
 				if (owner instanceof AbortController) owner.abort();
 				loadingPromises.delete(path);

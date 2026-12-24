@@ -54,6 +54,10 @@ history lives in the git log and the GitHub release notes.
   router config preserves the monotonic `resetGeneration` counter, so a stale
   flight's deferred `setContext` stays ignored instead of becoming current
   again after the restore-plus-reset round trip.
+- **A superseded navigation no longer reloads after a cancelled prefetch.**
+  When a navigation riding an in-flight prefetch settles empty, currency
+  (signal/generation) is rechecked before falling through to a fresh flight —
+  a reset or newer navigation during the ride cannot restart its loader.
 - **Headless test setups resolve cache size like the app.** `setupTestRouter`
   and `<Router>` share one device-based default (60 mobile / 150 desktop)
   instead of divergent hardcoded values, so prefetched entries survive into
