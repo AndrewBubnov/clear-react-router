@@ -83,6 +83,48 @@ describe('revalidateCache', () => {
 		expect(state.loaderMap.get('/test')?.state.data).toBe('test data');
 	});
 
+	it('re-arms GC on an armed entry rewritten by a background refresh', async () => {
+		const loader = vi.fn().mockResolvedValueOnce('v1').mockResolvedValueOnce('v2');
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, gcTime: 5000 });
+		routerConfig.configure({ routes: [routeItem] });
+
+		await revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
+		// Leaving the route armed this entry (as navigate's createGcTimeout does).
+		const firstTimer = window.setTimeout(() => {
+			if (state.loaderMap.get('/test')?.gcTimeout !== firstTimer) return;
+			state.loaderMap.delete('/test');
+		}, 5000);
+		state.loaderMap.set('/test', {
+			...state.loaderMap.get('/test')!,
+			gcTimeout: firstTimer,
+			gcExpiresAt: Date.now() + 5000,
+			gcDuration: 5000,
+		});
+		await vi.advanceTimersByTimeAsync(3000);
+
+		const result = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'invalidate',
+			force: true,
+		});
+		expect(result).toEqual({ data: 'v2', error: null });
+
+		const refreshed = state.loaderMap.get('/test');
+		expect(refreshed?.state.data).toBe('v2');
+		expect(refreshed?.gcTimeout).toBeDefined();
+		expect(refreshed?.gcTimeout).not.toBe(firstTimer);
+		expect(refreshed?.gcDuration).toBe(5000);
+		// Re-armed from the refresh, not the original deadline.
+		expect(refreshed?.gcExpiresAt).toBe(Date.now() + 5000);
+
+		await vi.advanceTimersByTimeAsync(4999);
+		expect(state.loaderMap.has('/test')).toBe(true);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(state.loaderMap.has('/test')).toBe(false);
+	});
+
 	it('returns cached data on second call (fresh cache)', async () => {
 		const loader = vi.fn().mockResolvedValue('test data');
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);

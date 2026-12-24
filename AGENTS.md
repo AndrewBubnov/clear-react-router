@@ -139,7 +139,10 @@ Single maintainer project — keep changes small, consistent and verified.
   GC timer in `clearCurrentGcTimeout`, call `syncCacheSnapshot()` after writing the entry so
   devtools never keep a stale `gcExpiresAt`/`gcDuration` deadline (see `cacheSnapshot.test.ts`).
   The same applies to the in-place prefetch→navigation demotion when a navigation rides another
-  flight (`item.reason`/`staleTime` must sync before returning the ridden result).
+  flight (`item.reason`/`staleTime` must sync before returning the ridden result). A background
+  rewrite of a GC-armed entry re-arms its timer in `revalidateCache` within the same write —
+  dropping `gcTimeout`/`gcExpiresAt`/`gcDuration` leaks the entry until LRU eviction, because
+  the old timer's ownership check skips the replacement.
 - **Cache snapshot flag transitions are live**: `subscribeCacheSnapshotTracking` weakly tracks every
   live instance's syncer and returns an unsubscriber (dead refs are pruned on notification);
   `routerConfig.configure` notifies them when `enableCacheSnapshot` changes. `syncCacheSnapshot`

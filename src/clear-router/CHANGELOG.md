@@ -58,6 +58,11 @@ history lives in the git log and the GitHub release notes.
   When a navigation riding an in-flight prefetch settles empty, currency
   (signal/generation) is rechecked before falling through to a fresh flight —
   a reset or newer navigation during the ride cannot restart its loader.
+- **Background refresh re-arms garbage collection.** Rewriting an entry whose
+  GC timer was armed (an inactive route refreshed via `invalidate()`) arms a
+  fresh timer from the refresh instead of dropping
+  `gcTimeout`/`gcExpiresAt`/`gcDuration` and leaking the entry until LRU
+  eviction.
 - **Headless test setups resolve cache size like the app.** `setupTestRouter`
   and `<Router>` share one device-based default (60 mobile / 150 desktop)
   instead of divergent hardcoded values, so prefetched entries survive into
