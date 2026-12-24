@@ -160,12 +160,14 @@ Single maintainer project — keep changes small, consistent and verified.
   compensated by traversing back to the origin entry (`history.go(delta)` from the modelled
   history stack in `useNavigation` — always-`forward()` only undoes Back and strands a vetoed
   Forward past the newest entry); the compensation landing is swallowed via an expected-URL queue.
-- **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
-  ref; only the latest attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks
-  outside `useAction` for this hook so a stale run cannot emit them. Publish `data`/`error` before
-  firing the callbacks, so a throwing `onSuccess`/`onError` cannot lose the settled result (the
-  throw rejects that `run()`). `isPending` tracks the number of active runs so a slow older run
-  keeps the indicator on until it settles.
+- **Stateful action runs ignore stale completions**: both stateful action hooks (`useRouteActionState`,
+  `useSubmitAction`) share `useActionAttempts`, which keeps a monotonic attempt ref; only the latest
+  attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks outside `useAction`
+  for these hooks so a stale run cannot emit them. Publish `data`/`error` before firing the
+  callbacks, so a throwing `onSuccess`/`onError` cannot lose the settled result (the throw rejects
+  that `run()`/`submit()`). `isPending`/`isSubmitting` tracks the number of active runs so a slow
+  older run keeps the indicator on until it settles. `useSubmitAction`'s form reset follows the same
+  latest-only rule — a stale successful submit must not wipe a form the user has started typing in again.
 - **Reset restores the Router context baseline**: `useSetInitialContext` records the latest
   `<Router context>` prop in `routerConfig.initialContext` and clears it on unmount;
   `resetRouterState` seeds `contextState` from a shallow copy of that baseline (or `{}`), discarding

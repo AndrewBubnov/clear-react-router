@@ -529,6 +529,118 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'keeps only the latest submit result, pending state and callbacks',
+		async () => {
+			const resolvers = new Map<number, (value: { v: number }) => void>();
+			const save = vi.fn(
+				(input: { v: number }) =>
+					new Promise<{ v: number }>(resolve => {
+						resolvers.set(input.v, resolve);
+					})
+			);
+			const onSuccess = vi.fn();
+			function Probe() {
+				const { submit, isSubmitting, data, error } = useSubmitAction<{ v: number }>('save', { onSuccess });
+				return (
+					<div>
+						<button data-testid="submit-1" onClick={() => void submit({ v: 1 })}>
+							Run 1
+						</button>
+						<button data-testid="submit-2" onClick={() => void submit({ v: 2 })}>
+							Run 2
+						</button>
+						<span data-testid="pending">{String(isSubmitting)}</span>
+						<span data-testid="data">{JSON.stringify(data ?? null)}</span>
+						<span data-testid="error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <Probe />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('submit-1'));
+			fireEvent.click(screen.getByTestId('submit-2'));
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+			expect(resolvers.has(1)).toBe(true);
+			expect(resolvers.has(2)).toBe(true);
+
+			await act(async () => {
+				resolvers.get(2)!({ v: 2 });
+			});
+			await waitFor(() => expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}'));
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+			expect(onSuccess).toHaveBeenCalledWith({ v: 2 });
+			// The older run is still in flight: submitting stays true.
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+
+			await act(async () => {
+				resolvers.get(1)!({ v: 1 });
+			});
+			await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('false'));
+			expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}');
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'does not reset the form for a stale successful submit',
+		async () => {
+			const resolvers: Array<(value: string) => void> = [];
+			const save = vi.fn(
+				() =>
+					new Promise<string>(resolve => {
+						resolvers.push(resolve);
+					})
+			);
+			function SettingsForm() {
+				const { onSubmit, isSubmitting } = useSubmitAction('save');
+				return (
+					<form onSubmit={onSubmit} data-testid="race-form">
+						<input name="title" data-testid="race-input" defaultValue="" />
+						<button type="submit">{isSubmitting ? 'Saving…' : 'Save'}</button>
+					</form>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SettingsForm />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+			const form = await screen.findByTestId('race-form');
+			const input = screen.getByTestId('race-input') as HTMLInputElement;
+
+			fireEvent.change(input, { target: { value: 'first' } });
+			fireEvent.submit(form);
+			await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+			fireEvent.change(input, { target: { value: 'second' } });
+			fireEvent.submit(form);
+			await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+
+			// The newer submit settles first and resets the form; the user starts
+			// typing again before the stale one lands.
+			await act(async () => {
+				resolvers[1]('ok');
+			});
+			await waitFor(() => expect(input.value).toBe(''));
+			fireEvent.change(input, { target: { value: 'third' } });
+
+			await act(async () => {
+				resolvers[0]('ok');
+			});
+			expect(input.value).toBe('third');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'exposes action run state through useRouteActionState',
 		async () => {
 			let resolveSave!: (value: string) => void;

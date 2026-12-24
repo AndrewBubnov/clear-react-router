@@ -71,6 +71,11 @@ history lives in the git log and the GitHub release notes.
   `?sort=name&sort=price` are distinct entries — loaders observing `getAll`
   order (or the last-wins record) no longer receive each other's results.
   Distinct-name reordering still shares one entry.
+- **`useSubmitAction` ignores stale completions like `useRouteActionState`.**
+  Both hooks now share one attempt tracker: only the latest submit publishes
+  `data`/`error` and fires callbacks, `isSubmitting` stays true until every
+  in-flight submit settles, and a stale success no longer resets a form the
+  user has started typing in again.
 - **`useParams()` and `useBreadcrumbs()` are reactive.** Both now subscribe to
   the route-data store through memoized derived snapshots, so provider-free
   components outside `<Router>` update on navigation instead of showing stale

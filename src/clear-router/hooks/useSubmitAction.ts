@@ -1,5 +1,6 @@
-import { SubmitEvent, useCallback, useState } from 'react';
+import { SubmitEvent, useCallback } from 'react';
 import { router } from '../instance';
+import { useActionAttempts } from './useActionAttempts';
 
 type Options = {
 	onSuccess?(arg: unknown): void;
@@ -8,22 +9,12 @@ type Options = {
 };
 
 export const useSubmitAction = <Payload = Record<string, unknown>>(action: string, options?: Options) => {
-	const currentAction = router.hooks.useAction<Payload>(action, options);
-	const [data, setData] = useState<unknown>();
-	const [error, setError] = useState<Error | null>(null);
-	const [isSubmitting, setIsSubmitting] = useState(false);
+	// Callback-free action: the shared attempt tracker fires onSuccess/onError
+	// itself, only for the latest attempt (stale completions stay silent).
+	const currentAction = router.hooks.useAction<Payload>(action);
+	const { runAttempt, data, error, isActive } = useActionAttempts(currentAction, options);
 
-	const submit = useCallback(
-		async (data: Payload) => {
-			setIsSubmitting(true);
-			const result = await currentAction(data);
-			setIsSubmitting(false);
-			setData(result.data);
-			setError(result.error);
-			return result;
-		},
-		[currentAction]
-	);
+	const submit = useCallback(async (payload: Payload) => (await runAttempt(payload)).result, [runAttempt]);
 
 	const onSubmit = useCallback(
 		async (evt: SubmitEvent<HTMLFormElement>) => {
@@ -31,12 +22,14 @@ export const useSubmitAction = <Payload = Record<string, unknown>>(action: strin
 			const target = evt.target as HTMLFormElement;
 			// FormData carries untyped string fields; the caller owns the shape they
 			// promised with the Payload type argument.
-			const { error } = await submit(Object.fromEntries(new FormData(target)) as Payload);
+			const { result, isLatest } = await runAttempt(Object.fromEntries(new FormData(target)) as Payload);
 			const preventReset = options?.autoReset === false;
-			if (!preventReset && !error) target.reset();
+			// Only the latest submit may reset: a stale success landing after the
+			// user started typing again must not wipe the form.
+			if (!preventReset && isLatest && !result.error) target.reset();
 		},
-		[options?.autoReset, submit]
+		[options?.autoReset, runAttempt]
 	);
 
-	return { submit, onSubmit, data, error, isSubmitting };
+	return { submit, onSubmit, data, error, isSubmitting: isActive };
 };
