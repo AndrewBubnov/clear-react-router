@@ -65,7 +65,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Status semantics**: `routeItemData.status` ∈ idle|pending|active|optimistic|error. Element renders only
   with matching `loaderState` — see `prepareNavigation` branches; keep them paired in the same commit.
   Exception: `keepPreviousData: true` on the route keeps the previous loader data on screen during
-  `pending` (same element + previous data exist); `errorElement` still replaces it on failure.
+  `pending` (same element + previous data exist); `errorElement` still replaces it on failure. The
+  kept data must provably belong to that route: previous screen committed (`active`), or itself
+  legitimately kept it (`pending` + `keepsPreviousData`) — a pending hop that never kept it still
+  carries an earlier route's payload under the same routeItem identity and must not hand it over.
   Second exception: a failed background revalidation (invalidate incl. focus/reconnect, polling)
   of a page that already shows data keeps it — `status` stays `active`, `loaderError` is set, the
   cache entry is demoted to stale, `routerConfig.onBackgroundError` fires, dev console warns. Only

@@ -33,6 +33,11 @@ history lives in the git log and the GitHub release notes.
   between `defaultBeforeLoad` and the route `beforeLoad` check navigation
   currency (generation/signal) first, and flight-scoped `setContext` is
   ignored once a newer navigation (or a reset) has superseded the flight.
+- **`keepPreviousData` no longer hands over another route's data on chained
+  pending navigations.** Kept data must provably belong to the route (previous
+  screen committed it, or legitimately kept it through a pending hop); a
+  pending hop that never kept it falls back to `loaderFallback` instead of
+  rendering the target element with the earlier route's payload.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from

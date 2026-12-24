@@ -214,6 +214,111 @@ describe('navigate', () => {
 		expect(location.prevLocation).toEqual({ pathname: '/clients', search: '' });
 	});
 
+	it('does not keep previous data when a pending navigation is superseded by the same route', async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const userLoader = vi.fn(
+			() =>
+				new Promise<string>(resolve => {
+					resolvers.push(resolve);
+				})
+		);
+		const routes = [
+			createMockRouteItem({
+				path: '/products',
+				pattern: '/products',
+				loader: vi.fn(async () => 'Products'),
+			}),
+			createMockRouteItem({
+				path: '/users/:id',
+				pattern: '/users/:id',
+				loader: userLoader,
+				keepPreviousData: true,
+			}),
+		];
+		routerConfig.configure({ routes });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/products' });
+		expect(state.routeDataState.getState().loaderState.data).toBe('Products');
+
+		const first = navigate({ pathname: '/users/1' });
+		await vi.advanceTimersByTimeAsync(0);
+		let current = state.routeDataState.getState();
+		expect(current.status).toBe('pending');
+		expect(current.keepsPreviousData).toBe(false);
+		expect(current.loaderState.data).toBe('Products');
+
+		const second = navigate({ pathname: '/users/2' });
+		await vi.advanceTimersByTimeAsync(0);
+		current = state.routeDataState.getState();
+		expect(current.location.pathname).toBe('/users/2');
+		expect(current.status).toBe('pending');
+		// The pending screen still carries the products payload; the same-route
+		// identity alone must not mark it as this route's previous data.
+		expect(current.keepsPreviousData).toBe(false);
+
+		resolvers.forEach(resolve => resolve('user data'));
+		await Promise.all([first, second]);
+	});
+
+	it('keeps previous data across chained pending hops of the same committed route', async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const userLoader = vi
+			.fn()
+			.mockImplementationOnce(async () => 'user 1')
+			.mockImplementation(
+				() =>
+					new Promise<string>(resolve => {
+						resolvers.push(resolve);
+					})
+			);
+		const routes = [
+			createMockRouteItem({
+				path: '/users/:id',
+				pattern: '/users/:id',
+				loader: userLoader,
+				keepPreviousData: true,
+			}),
+		];
+		routerConfig.configure({ routes });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/users/1' });
+		expect(state.routeDataState.getState().status).toBe('active');
+		expect(state.routeDataState.getState().loaderState.data).toBe('user 1');
+
+		const second = navigate({ pathname: '/users/2' });
+		await vi.advanceTimersByTimeAsync(0);
+		let current = state.routeDataState.getState();
+		expect(current.status).toBe('pending');
+		expect(current.keepsPreviousData).toBe(true);
+		expect(current.loaderState.data).toBe('user 1');
+
+		const third = navigate({ pathname: '/users/3' });
+		await vi.advanceTimersByTimeAsync(0);
+		current = state.routeDataState.getState();
+		expect(current.location.pathname).toBe('/users/3');
+		expect(current.status).toBe('pending');
+		// Chained from a hop that legitimately kept this route's committed data.
+		expect(current.keepsPreviousData).toBe(true);
+		expect(current.loaderState.data).toBe('user 1');
+
+		resolvers.forEach(resolve => resolve('later user'));
+		await Promise.all([second, third]);
+	});
+
 	it('commits the retry attempt result when the first loader attempt fails', async () => {
 		const loader = vi.fn((args: { attempt: number }) =>
 			args.attempt === 1 ? Promise.reject(new Error('flaky')) : Promise.resolve('retry data')

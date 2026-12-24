@@ -151,12 +151,18 @@ export const createNavigate = (
 				location,
 				status: 'pending',
 				// keepPreviousData: same element (identity from the routes config) with data
-				// already on screen — keep showing it while the new variant loads.
+				// already on screen — keep showing it while the new variant loads. The
+				// data must provably belong to this route: either the previous screen
+				// committed it (active), or it legitimately kept it through a pending
+				// hop. A pending screen that never kept it still carries an earlier
+				// route's payload under the same routeItem identity (chained pending
+				// navigations), and must not hand that payload to this element.
 				keepsPreviousData:
 					!!routeItem?.keepPreviousData &&
 					prevState.routeItem === routeItem &&
 					prevState.loaderState.data !== undefined &&
-					prevState.status !== 'error',
+					(prevState.status === 'active' ||
+						(prevState.status === 'pending' && prevState.keepsPreviousData === true)),
 			}));
 		});
 
