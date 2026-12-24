@@ -74,6 +74,10 @@ history lives in the git log and the GitHub release notes.
   wrapper forwards props instead of dropping them, and `renderElement` clones
   ready-made elements with caller props — both forms now honor the documented
   `{ error }` contract.
+- **`revalidateOnFocus`/`revalidateOnReconnect` toggles apply after mount.**
+  The reload listeners consult the live config at fire time instead of
+  registering once from the mount-time value, so flipping the props
+  starts/stops revalidation without a remount.
 - **Repeated query params keep their order in the cache key.** Canonicalization
   now sorts by name only (stable), so `?sort=price&sort=name` and
   `?sort=name&sort=price` are distinct entries — loaders observing `getAll`

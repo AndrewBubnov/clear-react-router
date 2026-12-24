@@ -530,6 +530,66 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'applies revalidateOnFocus toggles after mount',
+		async () => {
+			const loader = vi.fn(async () => 'focused data');
+			const routes = createRouter([
+				{ path: '/', element: <div>Focus Home</div>, loader },
+			]);
+			const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+			Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+			resetRouterState();
+			window.history.pushState({}, '', '/');
+			const view = render(<Router routes={routes} revalidateOnFocus={false} />);
+			try {
+				await screen.findByText('Focus Home');
+				expect(loader).toHaveBeenCalledTimes(1);
+
+				fireEvent(document, new Event('visibilitychange'));
+				await new Promise(r => setTimeout(r, 200));
+				expect(loader).toHaveBeenCalledTimes(1);
+
+				view.rerender(<Router routes={routes} revalidateOnFocus={true} />);
+				fireEvent(document, new Event('visibilitychange'));
+				await waitFor(() => expect(loader).toHaveBeenCalledTimes(2), { timeout: 5000 });
+
+				view.rerender(<Router routes={routes} revalidateOnFocus={false} />);
+				fireEvent(document, new Event('visibilitychange'));
+				await new Promise(r => setTimeout(r, 200));
+				expect(loader).toHaveBeenCalledTimes(2);
+			} finally {
+				if (visibilityDescriptor) Object.defineProperty(document, 'visibilityState', visibilityDescriptor);
+				else delete (document as { visibilityState?: string }).visibilityState;
+			}
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'applies revalidateOnReconnect toggles after mount',
+		async () => {
+			const loader = vi.fn(async () => 'reconnected data');
+			const routes = createRouter([
+				{ path: '/', element: <div>Reconnect Home</div>, loader },
+			]);
+			resetRouterState();
+			window.history.pushState({}, '', '/');
+			const view = render(<Router routes={routes} revalidateOnReconnect={true} />);
+			await screen.findByText('Reconnect Home');
+			expect(loader).toHaveBeenCalledTimes(1);
+
+			fireEvent(window, new Event('online'));
+			await waitFor(() => expect(loader).toHaveBeenCalledTimes(2), { timeout: 5000 });
+
+			view.rerender(<Router routes={routes} revalidateOnReconnect={false} />);
+			fireEvent(window, new Event('online'));
+			await new Promise(r => setTimeout(r, 200));
+			expect(loader).toHaveBeenCalledTimes(2);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'keeps only the latest submit result, pending state and callbacks',
 		async () => {
 			const resolvers = new Map<number, (value: { v: number }) => void>();
