@@ -78,6 +78,8 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Loader-less routes** commit `status: 'active'` with `loaderState.data === undefined` (navigate uses
   `result?.data` for them). Invariant: an `element` on a route without `loader` must not read `data` —
   the router cannot guard reading a property off `undefined`.
+- **Link leaves non-SPA clicks to the browser**: modified/non-left clicks, `target` other than
+  `_self`, and `download` links are never intercepted (no `preventDefault`, no `beforeNavigate`).
 - **Route match preference**: `findRoute` prefers a renderable match over an element-less one, and the
   catch-all always loses to a specific match. `element` is optional — an element-less route is a pure
   layout/redirect node: it renders nothing, its index child (`path: ''`) serves the section URL, and

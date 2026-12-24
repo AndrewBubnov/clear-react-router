@@ -650,6 +650,64 @@ describe('Link component', () => {
 		);
 
 		it(
+			'does not intercept clicks on target="_blank" links',
+			async () => {
+				const routes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<Link to="/about" target="_blank">
+									<span>Report Link</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/about', element: <div>About Page</div> },
+				]);
+				render(<Router routes={routes} />);
+				await screen.findByText('Report Link');
+				const link = screen.getByRole('link', { name: /report link$/i });
+				expect(link.getAttribute('target')).toBe('_blank');
+				const event = new MouseEvent('click', { bubbles: true });
+				const preventDefault = vi.spyOn(event, 'preventDefault');
+				link.dispatchEvent(event);
+				expect(preventDefault).not.toHaveBeenCalled();
+				expect(screen.queryByText('About Page')).not.toBeInTheDocument();
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
+			'does not intercept clicks on download links',
+			async () => {
+				const routes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<Link to="/about" download>
+									<span>Download Link</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/about', element: <div>About Page</div> },
+				]);
+				render(<Router routes={routes} />);
+				await screen.findByText('Download Link');
+				const link = screen.getByRole('link', { name: /download link$/i });
+				expect(link.hasAttribute('download')).toBe(true);
+				const event = new MouseEvent('click', { bubbles: true });
+				const preventDefault = vi.spyOn(event, 'preventDefault');
+				link.dispatchEvent(event);
+				expect(preventDefault).not.toHaveBeenCalled();
+				expect(screen.queryByText('About Page')).not.toBeInTheDocument();
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
 			'does not navigate when defaultPrevented',
 			async () => {
 				render(<Router routes={createTestRoutes()} />);

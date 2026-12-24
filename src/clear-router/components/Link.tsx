@@ -202,7 +202,11 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath exte
 			event.metaKey ||
 			event.ctrlKey ||
 			event.shiftKey ||
-			event.altKey
+			event.altKey ||
+			// Non-SPA navigations belong to the browser: another browsing
+			// context (target other than _self) or a download.
+			(typeof rest.target === 'string' && rest.target !== '' && rest.target.toLowerCase() !== '_self') ||
+			(rest.download !== undefined && rest.download !== false)
 		) {
 			return;
 		}

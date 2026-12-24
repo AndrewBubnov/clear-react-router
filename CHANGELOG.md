@@ -58,6 +58,10 @@ history lives in the git log and the GitHub release notes.
   When a navigation riding an in-flight prefetch settles empty, currency
   (signal/generation) is rechecked before falling through to a fresh flight —
   a reset or newer navigation during the ride cannot restart its loader.
+- **`<Link target="_blank">` and `download` links are left to the browser.**
+  The click handler no longer `preventDefault()`s non-SPA navigations
+  (alternative `target`, `download`), so they open/download as the platform
+  intends instead of navigating the current tab.
 - **Background refresh re-arms garbage collection.** Rewriting an entry whose
   GC timer was armed (an inactive route refreshed via `invalidate()`) arms a
   fresh timer from the refresh instead of dropping
