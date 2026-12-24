@@ -168,6 +168,35 @@ describe('testing subpath', () => {
 		}
 	});
 
+	it('does not run a disposed test invalidation loader in the next test', async () => {
+		const oldLoader = vi.fn(async ({ context }: { context: Record<string, unknown> }) => {
+			return `old:${String(context.user)}`;
+		});
+		const first = setupTestRouter({
+			routes: createRouter([{ path: '/old', element: <div>old</div>, loader: oldLoader }]),
+			initialUrl: '/',
+		});
+		// The invalidation suspends on its first await (no in-flight load to
+		// join); disposing and setting up the next test both land in that gap.
+		const pending = first.invalidate('/old');
+		first.dispose();
+		const second = setupTestRouter({
+			routes: createRouter([
+				{ path: '/new', element: <div>new</div>, loader: async () => 'new data' },
+			]),
+			initialUrl: '/',
+			context: { user: 'new' },
+		});
+		try {
+			await pending;
+			expect(oldLoader).not.toHaveBeenCalled();
+			await second.navigate('/new');
+			expect(second.getSnapshot().loaderState.data).toBe('new data');
+		} finally {
+			second.dispose();
+		}
+	});
+
 	it('prefetch accepts a string path like usePrefetch', async () => {
 		const loader = vi.fn(async () => 'warm data');
 		const routes = createRouter([

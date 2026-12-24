@@ -46,6 +46,10 @@ history lives in the git log and the GitHub release notes.
   by traversing back to the origin entry in the right direction and magnitude
   (modelled history stack), instead of always going forward — which stranded
   the address bar past a cancelled Forward while the screen stayed behind.
+- **A reset stops in-flight invalidations before they load.** A disposed
+  test's `invalidate()` no longer starts its loader under the successor test's
+  context: the call captures the reset generation and bails at every await
+  boundary, including the in-flight-load join.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from

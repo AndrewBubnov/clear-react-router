@@ -1,5 +1,6 @@
 import { handleBackgroundFailure } from './backgroundError';
 import { navigationSeqRef, type PublishRefresh } from './publish';
+import { routerConfig } from '../config/routerConfig';
 import { findAllRoutes, findRoute } from '../utils/findRoute';
 import { isDev, isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
 import { type InvalidateOptions, InvalidateResult, Location, RevalidateCache, RouteItem, RouterState } from '../types';
@@ -21,8 +22,13 @@ export const createInvalidate = (
 	const invalidatePath = async (
 		routeItem: RouteItem,
 		pathname: string,
-		options?: InvalidateOptions
+		options: InvalidateOptions | undefined,
+		resetGenerationAtStart: number
 	): Promise<InvalidateResult> => {
+		// A reset (dispose/new test) since this call started makes its whole
+		// continuation stale: loaders must never run under the new context.
+		const isStaleGeneration = () => resetGenerationAtStart !== routerConfig.resetGeneration;
+		if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };
 		const currentState = routeDataState.getState();
 		const guardError = currentState.loaderState.beforeLoadError;
 		if (currentState.status === 'error' && guardError && publish.isActiveScreen(pathname)) {
@@ -53,6 +59,9 @@ export const createInvalidate = (
 			loaderMap.delete(pathname);
 			syncCacheSnapshot();
 			await loadingPromises.get(pathname);
+			// Even an already-resolved await yields a microtask — a reset in
+			// that gap must stop this call before it starts a fresh flight.
+			if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };
 		}
 		// Location.search carries its leading '?' everywhere downstream.
 		const [path, search] = splitPathAndSearch(pathname);
@@ -64,6 +73,7 @@ export const createInvalidate = (
 			reason: 'invalidate',
 			force: !options?.staleOnly,
 		});
+		if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };
 
 		// A navigation may have landed a guard denial on this very screen while
 		// the refresh was in flight (it never reached the loader, so nothing
@@ -134,8 +144,9 @@ export const createInvalidate = (
 
 	const invalidateItem = async (
 		rawPathname: string,
-		options?: InvalidateOptions,
-		fromParentRecursion?: boolean,
+		options: InvalidateOptions | undefined,
+		fromParentRecursion: boolean | undefined,
+		resetGenerationAtStart: number,
 		visited: Set<string> = new Set(),
 		claimedKeys: Set<string> = new Set()
 	): Promise<InvalidateResult[]> => {
@@ -190,7 +201,7 @@ export const createInvalidate = (
 			keys.map(pathname => {
 				const keyRoute = findRoute(separatePathname(pathname), true);
 				if (!keyRoute) return { path: pathname, matched: false, data: null, error: null } as InvalidateResult;
-				return invalidatePath(keyRoute, pathname, options);
+				return invalidatePath(keyRoute, pathname, options, resetGenerationAtStart);
 			})
 		);
 
@@ -210,6 +221,7 @@ export const createInvalidate = (
 					`${parentPath}/${child.path}`.replace(/\/{2,}/g, '/'),
 					options,
 					true,
+					resetGenerationAtStart,
 					visited,
 					claimedKeys
 				)
@@ -220,13 +232,15 @@ export const createInvalidate = (
 	};
 
 	return async (pathList?: string | string[], options?: InvalidateOptions) => {
+		const resetGenerationAtStart = routerConfig.resetGeneration;
 		const { pathname, search } = routeDataState.getState().location;
 		const routePathname = toCacheKey(`${pathname}${search}`);
 		const pathnameList = Array.isArray(pathList) ? pathList : pathList ? [pathList] : [routePathname];
 		const claimedKeys = new Set<string>();
 		const result = await Promise.all(
 			pathnameList.map(entry => {
-				if (entry !== '*') return invalidateItem(entry, options, false, new Set(), claimedKeys);
+				if (entry !== '*')
+					return invalidateItem(entry, options, false, resetGenerationAtStart, new Set(), claimedKeys);
 				// '*' covers every cache entry; routes never visited are not fetched.
 				const keys = [...loaderMap.keys()].filter(key => !claimedKeys.has(key));
 				for (const key of keys) claimedKeys.add(key);
@@ -234,7 +248,7 @@ export const createInvalidate = (
 					keys.map(key => {
 						const routeItem = findRoute(separatePathname(key), true);
 						return routeItem
-							? invalidatePath(routeItem, key, options)
+							? invalidatePath(routeItem, key, options, resetGenerationAtStart)
 							: ({ path: key, matched: false, data: null, error: null } as InvalidateResult);
 					})
 				);
