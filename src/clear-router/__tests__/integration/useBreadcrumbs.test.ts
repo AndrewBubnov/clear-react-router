@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useSyncExternalStore } from 'react';
+import { act, renderHook } from '@testing-library/react';
 import { createRouterInstance } from '../../creators/createRouterInstance';
 import { routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem } from '../common';
@@ -46,7 +47,8 @@ describe('useBreadcrumbs', () => {
 		const instance = createRouterInstance(useSyncExternalStore);
 
 		await instance.runtime.navigate({ pathname: '/products/11/review/2' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([
+		const { result } = renderHook(() => instance.hooks.useBreadcrumbs());
+		expect(result.current).toEqual([
 			{ path: '/products', label: 'products' },
 			{ path: '/products/11' },
 			{ path: '/products/11/review/2' },
@@ -66,7 +68,8 @@ describe('useBreadcrumbs', () => {
 		const instance = createRouterInstance(useSyncExternalStore);
 
 		await instance.runtime.navigate({ pathname: '/products/11/review/2' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([
+		const { result } = renderHook(() => instance.hooks.useBreadcrumbs());
+		expect(result.current).toEqual([
 			{ path: '/products', label: 'products' },
 			{ path: '/products/11/review/2' },
 		]);
@@ -80,15 +83,44 @@ describe('useBreadcrumbs', () => {
 			],
 		});
 		const instance = createRouterInstance(useSyncExternalStore);
+		const { result } = renderHook(() => instance.hooks.useBreadcrumbs());
 
-		await instance.runtime.navigate({ pathname: '/products' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([{ path: '/products', label: 'products' }]);
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/products' });
+		});
+		expect(result.current).toEqual([{ path: '/products', label: 'products' }]);
 
-		await instance.runtime.navigate({ pathname: '/products/11' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/products/11' });
+		});
+		expect(result.current).toEqual([
 			{ path: '/products', label: 'products' },
 			{ path: '/products/11' },
 		]);
+	});
+
+	it('re-renders mounted consumers on navigation (params and breadcrumbs)', async () => {
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/products', pattern: '/products' }),
+				createMockRouteItem({ path: '/products/:productId', pattern: '/products/:productId' }),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/products/11' });
+		});
+		const paramsView = renderHook(() => instance.hooks.useParams<{ productId: string }>());
+		const crumbsView = renderHook(() => instance.hooks.useBreadcrumbs());
+		expect(paramsView.result.current).toEqual({ productId: '11' });
+		expect(crumbsView.result.current).toEqual([{ path: '/products', label: 'products' }, { path: '/products/11' }]);
+
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/products/22' });
+		});
+		expect(paramsView.result.current).toEqual({ productId: '22' });
+		expect(crumbsView.result.current).toEqual([{ path: '/products', label: 'products' }, { path: '/products/22' }]);
 	});
 
 	it('keeps the query string out of crumb paths', async () => {
@@ -98,7 +130,8 @@ describe('useBreadcrumbs', () => {
 		const instance = createRouterInstance(useSyncExternalStore);
 
 		await instance.runtime.navigate({ pathname: '/products/11', search: '?tab=info' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([{ path: '/products/11' }]);
+		const { result } = renderHook(() => instance.hooks.useBreadcrumbs());
+		expect(result.current).toEqual([{ path: '/products/11' }]);
 	});
 
 	it('returns no crumbs for the catch-all and for the root URL', async () => {
@@ -107,11 +140,17 @@ describe('useBreadcrumbs', () => {
 		});
 		const instance = createRouterInstance(useSyncExternalStore);
 
-		await instance.runtime.navigate({ pathname: '/nowhere' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([]);
+		const { result } = renderHook(() => instance.hooks.useBreadcrumbs());
 
-		await instance.runtime.navigate({ pathname: '/' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([]);
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/nowhere' });
+		});
+		expect(result.current).toEqual([]);
+
+		await act(async () => {
+			await instance.runtime.navigate({ pathname: '/' });
+		});
+		expect(result.current).toEqual([]);
 	});
 
 	// A subtree catch-all is a wildcard segment, not a place: '/files/*' as a crumb
@@ -126,6 +165,7 @@ describe('useBreadcrumbs', () => {
 		const instance = createRouterInstance(useSyncExternalStore);
 
 		await instance.runtime.navigate({ pathname: '/files/a/b' });
-		expect(instance.hooks.useBreadcrumbs()).toEqual([{ path: '/files', label: 'files' }]);
+		const { result } = renderHook(() => instance.hooks.useBreadcrumbs());
+		expect(result.current).toEqual([{ path: '/files', label: 'files' }]);
 	});
 });

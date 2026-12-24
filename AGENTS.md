@@ -47,7 +47,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Singleton router.** One global instance (`instance.ts`); `RouterType.runtime` = { navigate, invalidate, prefetch }.
 - **Stores, not context.** All state lives in `create()` stores; components subscribe via `Synchronizer`
   (`useSyncExternalStore` for React). New subscriptions: prefer narrow selectors returning
-  primitives — never subscribe to whole state when a slice suffices.
+  primitives — never subscribe to whole state when a slice suffices. Derived-object hooks
+  (`useParams`/`useBreadcrumbs`) subscribe through memoized snapshots (single-entry caches keyed
+  by their inputs) — a fresh object per `getSnapshot` call breaks React's cached-snapshot contract.
 - **Framework-free core is machine-enforced.** `src/clear-router/{create,types,constants}.ts`,
   `runtime/**`, `config/**`, `creators/**` and listed `utils/*` must never import `react`
   (`no-restricted-imports`, fail-closed: ban is package-wide, React side is explicitly allow-listed).

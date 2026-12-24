@@ -71,6 +71,10 @@ history lives in the git log and the GitHub release notes.
   `?sort=name&sort=price` are distinct entries — loaders observing `getAll`
   order (or the last-wins record) no longer receive each other's results.
   Distinct-name reordering still shares one entry.
+- **`useParams()` and `useBreadcrumbs()` are reactive.** Both now subscribe to
+  the route-data store through memoized derived snapshots, so provider-free
+  components outside `<Router>` update on navigation instead of showing stale
+  params/crumbs until a parent re-renders.
 - **Headless test setups resolve cache size like the app.** `setupTestRouter`
   and `<Router>` share one device-based default (60 mobile / 150 desktop)
   instead of divergent hardcoded values, so prefetched entries survive into
