@@ -130,13 +130,6 @@ const demos: Demo[] = [
 	},
 ];
 
-const pipeline = [
-	{ label: 'navigate', meta: 'Link click', state: 'done', icon: RouteIcon },
-	{ label: 'beforeLoad', meta: 'guards', state: 'done', icon: ShieldCheckIcon },
-	{ label: 'loader', meta: 'cache hit', state: 'hit', icon: DatabaseIcon },
-	{ label: 'render', meta: 'optimistic', state: 'fast', icon: ZapIcon },
-];
-
 const DemoCard = ({ demo, index }: { demo: Demo; index: number }) => {
 	const iconRef = useRef<AnimatedIconHandle>(null);
 	const status = useRouteStatus();
@@ -170,50 +163,14 @@ const DemoCard = ({ demo, index }: { demo: Demo; index: number }) => {
 
 export const PlaygroundHome = () => (
 	<div className="pg-wrap pg-home">
-		<section className="pg-hero">
-			<div className="pg-hero__copy">
+		<section>
+			<div>
 				<span className="pg-eyebrow">Clear React Router</span>
-				<h1>Clear Router Playground</h1>
+				<h1 className="pg-hero">Clear Router Playground</h1>
 				<p className="pg-hero__lead">
 					Live demos of data loading, cache and navigation. Every card is a working route — open the{' '}
 					<strong>network tab</strong> and click around.
 				</p>
-			</div>
-			<div className="pg-hero__visual" aria-hidden="true">
-				<div className="pg-visual-glow" />
-				<div className="pg-window">
-					<div className="pg-window__bar">
-						<span className="pg-window__dot" />
-						<span className="pg-window__dot" />
-						<span className="pg-window__dot" />
-						<span className="pg-window__url">/playground/nest/42/item/7</span>
-					</div>
-					<div className="pg-pipeline">
-						{pipeline.map(step => {
-							const Icon = step.icon;
-							return (
-								<div className="pg-pipeline__step" key={step.label}>
-									<span className="pg-pipeline__icon">
-										<Icon size={17} />
-									</span>
-									<span className="pg-pipeline__copy">
-										<strong>{step.label}</strong>
-										<span>{step.meta}</span>
-									</span>
-									<span className="pg-pipeline__state" data-state={step.state}>
-										{step.state}
-									</span>
-								</div>
-							);
-						})}
-					</div>
-					<div className="pg-window__footer">
-						<span>
-							<DatabaseIcon size={13} />3 cached entries
-						</span>
-						<span>42 ms</span>
-					</div>
-				</div>
 			</div>
 		</section>
 		{isMobileViewport && (

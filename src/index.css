@@ -3,17 +3,17 @@
 	--heading: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
-	--bg: #f4f6fb;
+	--bg: #F7F7F8;
 	--header-bg: rgba(244, 246, 251, 0.94);
-	--text: #53607a;
-	--text-h: #111827;
-	--muted: #74809a;
-	--border: rgba(17, 24, 39, 0.09);
+	--text: #52525B;
+	--text-h: #18181B;
+	--muted: #71717A;
+	--border: #E4E4E7;
 	--border-strong: rgba(17, 24, 39, 0.16);
-	--surface: rgba(255, 255, 255, 0.66);
-	--surface-strong: rgba(255, 255, 255, 0.88);
+	--surface: #ffffff;
+	--surface-strong: #fcfcfd;
 	--code-bg: rgba(17, 24, 39, 0.045);
-	--accent: #3c46c9;
+	--accent: #4F46E5;
 	--accent-2: #0891b2;
 	--accent-3: #e11d48;
 	--accent-bg: rgba(99, 102, 241, 0.1);
@@ -42,23 +42,23 @@
 }
 
 [data-mantine-color-scheme='dark'] {
-	--bg: #090b12;
-	--header-bg: rgba(9, 11, 18, 0.9);
-	--text: #aab4ca;
-	--text-h: #f5f7ff;
-	--muted: #7e8aa4;
-	--border: rgba(148, 163, 184, 0.13);
-	--border-strong: rgba(148, 163, 184, 0.24);
-	--surface: rgba(19, 24, 38, 0.64);
-	--surface-strong: rgba(22, 27, 43, 0.86);
-	--code-bg: rgba(148, 163, 184, 0.09);
-	--accent: #a5b4fc;
-	--accent-2: #67e8f9;
-	--accent-3: #fda4af;
-	--accent-bg: rgba(129, 140, 248, 0.14);
-	--accent-border: rgba(129, 140, 248, 0.34);
-	--shadow: 0 20px 55px -28px rgba(0, 0, 0, 0.9);
-	--shadow-hover: 0 30px 70px -28px rgba(99, 102, 241, 0.45);
+	--bg: #111113;
+	--header-bg: rgba(17, 17, 19, 0.94);
+	--text: #b8b8c0;
+	--text-h: #ededef;
+	--muted: #a1a1aa;
+	--border: #303036;
+	--border-strong: #484850;
+	--surface: #19191c;
+	--surface-strong: #222226;
+	--code-bg: rgba(255, 255, 255, 0.065);
+	--accent: #929dfb;
+	--accent-2: #80c4cb;
+	--accent-3: #e998a6;
+	--accent-bg: rgba(129, 140, 248, 0.12);
+	--accent-border: rgba(129, 140, 248, 0.36);
+	--shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.65);
+	--shadow-hover: 0 20px 44px -22px rgba(0, 0, 0, 0.8);
 	color-scheme: dark;
 }
 
@@ -87,10 +87,7 @@ body {
 }
 
 [data-mantine-color-scheme='dark'] body {
-	background-image:
-		radial-gradient(circle at 12% -8%, rgba(99, 102, 241, 0.28), transparent 38%),
-		radial-gradient(circle at 88% 2%, rgba(6, 182, 212, 0.14), transparent 36%),
-		radial-gradient(circle at 50% 105%, rgba(244, 114, 182, 0.08), transparent 44%);
+	background-image: radial-gradient(ellipse at 30% 0%, rgba(129, 140, 248, 0.065), transparent 65%);
 }
 
 #root {

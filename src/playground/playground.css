@@ -820,17 +820,6 @@ root {
 	padding-top: clamp(30px, 5vw, 58px);
 }
 
-.pg-hero {
-	display: grid;
-	grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-	align-items: center;
-	gap: clamp(30px, 5vw, 64px);
-}
-
-.pg-hero__copy {
-	max-width: 620px;
-}
-
 .pg-eyebrow {
 	display: inline-flex;
 	align-items: center;
@@ -852,7 +841,7 @@ root {
 	content: '';
 }
 
-.pg-hero h1 {
+.pg-hero {
 	margin: 16px 0 18px;
 	font-size: clamp(42px, 6.5vw, 76px);
 	font-weight: 680;
@@ -863,7 +852,6 @@ root {
 }
 
 .pg-hero__lead {
-	max-width: 56ch;
 	color: var(--text);
 	font-size: clamp(16px, 1.2vw + 10px, 19px);
 	line-height: 1.6;
@@ -1522,14 +1510,6 @@ h1 {
 @media (width <= 640px) {
 	.pg-brand-tag {
 		display: none;
-	}
-
-	.pg-hero {
-		gap: 34px;
-	}
-
-	.pg-hero h1 {
-		font-size: clamp(38px, 12vw, 56px);
 	}
 
 	.pg-window {
