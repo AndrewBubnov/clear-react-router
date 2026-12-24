@@ -1150,7 +1150,7 @@ root {
 
 .pg-demos {
 	scroll-margin-top: calc(var(--header-h) + 16px);
-	margin-top: clamp(52px, 8vw, 92px);
+	margin-top: 40px;
 }
 
 .pg-section-head {
