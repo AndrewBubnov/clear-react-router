@@ -199,37 +199,28 @@ root {
 	transform: translateY(-4px);
 }
 
-.pg-card-home:hover::after {
-	opacity: 0.9;
-}
-
 .pg-card-home[data-tone='cyan'] {
 	--tone: #0891b2;
-	--tone-bg: rgba(8, 145, 178, 0.12);
 	--tone-border: rgba(8, 145, 178, 0.28);
 }
 
 .pg-card-home[data-tone='rose'] {
 	--tone: #e11d48;
-	--tone-bg: rgba(225, 29, 72, 0.11);
 	--tone-border: rgba(225, 29, 72, 0.25);
 }
 
 .pg-card-home[data-tone='amber'] {
 	--tone: #b45309;
-	--tone-bg: rgba(180, 83, 9, 0.11);
 	--tone-border: rgba(180, 83, 9, 0.25);
 }
 
 .pg-card-home[data-tone='violet'] {
 	--tone: #7c3aed;
-	--tone-bg: rgba(124, 58, 237, 0.11);
 	--tone-border: rgba(124, 58, 237, 0.25);
 }
 
 .pg-card-home[data-tone='teal'] {
 	--tone: #0d9488;
-	--tone-bg: rgba(13, 148, 136, 0.11);
 	--tone-border: rgba(13, 148, 136, 0.25);
 }
 
