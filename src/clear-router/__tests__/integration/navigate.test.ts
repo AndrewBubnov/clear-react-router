@@ -214,6 +214,111 @@ describe('navigate', () => {
 		expect(location.prevLocation).toEqual({ pathname: '/clients', search: '' });
 	});
 
+	it('does not keep previous data when a pending navigation is superseded by the same route', async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const userLoader = vi.fn(
+			() =>
+				new Promise<string>(resolve => {
+					resolvers.push(resolve);
+				})
+		);
+		const routes = [
+			createMockRouteItem({
+				path: '/products',
+				pattern: '/products',
+				loader: vi.fn(async () => 'Products'),
+			}),
+			createMockRouteItem({
+				path: '/users/:id',
+				pattern: '/users/:id',
+				loader: userLoader,
+				keepPreviousData: true,
+			}),
+		];
+		routerConfig.configure({ routes });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/products' });
+		expect(state.routeDataState.getState().loaderState.data).toBe('Products');
+
+		const first = navigate({ pathname: '/users/1' });
+		await vi.advanceTimersByTimeAsync(0);
+		let current = state.routeDataState.getState();
+		expect(current.status).toBe('pending');
+		expect(current.keepsPreviousData).toBe(false);
+		expect(current.loaderState.data).toBe('Products');
+
+		const second = navigate({ pathname: '/users/2' });
+		await vi.advanceTimersByTimeAsync(0);
+		current = state.routeDataState.getState();
+		expect(current.location.pathname).toBe('/users/2');
+		expect(current.status).toBe('pending');
+		// The pending screen still carries the products payload; the same-route
+		// identity alone must not mark it as this route's previous data.
+		expect(current.keepsPreviousData).toBe(false);
+
+		resolvers.forEach(resolve => resolve('user data'));
+		await Promise.all([first, second]);
+	});
+
+	it('keeps previous data across chained pending hops of the same committed route', async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const userLoader = vi
+			.fn()
+			.mockImplementationOnce(async () => 'user 1')
+			.mockImplementation(
+				() =>
+					new Promise<string>(resolve => {
+						resolvers.push(resolve);
+					})
+			);
+		const routes = [
+			createMockRouteItem({
+				path: '/users/:id',
+				pattern: '/users/:id',
+				loader: userLoader,
+				keepPreviousData: true,
+			}),
+		];
+		routerConfig.configure({ routes });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/users/1' });
+		expect(state.routeDataState.getState().status).toBe('active');
+		expect(state.routeDataState.getState().loaderState.data).toBe('user 1');
+
+		const second = navigate({ pathname: '/users/2' });
+		await vi.advanceTimersByTimeAsync(0);
+		let current = state.routeDataState.getState();
+		expect(current.status).toBe('pending');
+		expect(current.keepsPreviousData).toBe(true);
+		expect(current.loaderState.data).toBe('user 1');
+
+		const third = navigate({ pathname: '/users/3' });
+		await vi.advanceTimersByTimeAsync(0);
+		current = state.routeDataState.getState();
+		expect(current.location.pathname).toBe('/users/3');
+		expect(current.status).toBe('pending');
+		// Chained from a hop that legitimately kept this route's committed data.
+		expect(current.keepsPreviousData).toBe(true);
+		expect(current.loaderState.data).toBe('user 1');
+
+		resolvers.forEach(resolve => resolve('later user'));
+		await Promise.all([second, third]);
+	});
+
 	it('commits the retry attempt result when the first loader attempt fails', async () => {
 		const loader = vi.fn((args: { attempt: number }) =>
 			args.attempt === 1 ? Promise.reject(new Error('flaky')) : Promise.resolve('retry data')
@@ -699,6 +804,132 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().location.pathname).toBe('/target');
 	});
 
+	it('does not let a superseded guard redirect', async () => {
+		let resolveGuard!: () => void;
+		const adminLoader = vi.fn().mockResolvedValue('admin data');
+		const adminRoute = createMockRouteItem({
+			path: '/admin',
+			pattern: '/admin',
+			loader: adminLoader,
+			beforeLoad: async ({ redirect }: { redirect: (loc: Location | string) => Promise<void> }) => {
+				await new Promise<void>(resolve => {
+					resolveGuard = resolve;
+				});
+				await redirect('/login');
+			},
+		});
+		const productsRoute = createMockRouteItem({ path: '/products', pattern: '/products' });
+		const loginRoute = createMockRouteItem({ path: '/login', pattern: '/login' });
+		routerConfig.configure({ routes: [adminRoute, productsRoute, loginRoute], defaultBeforeLoad: undefined });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		const stale = navigate({ pathname: '/admin' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(typeof resolveGuard).toBe('function');
+		await navigate({ pathname: '/products' });
+		expect(state.routeDataState.getState().location.pathname).toBe('/products');
+
+		resolveGuard();
+		await stale;
+
+		expect(state.routeDataState.getState().location.pathname).toBe('/products');
+		expect(state.routeDataState.getState().status).toBe('active');
+		expect(adminLoader).not.toHaveBeenCalled();
+	});
+
+	it('does not run the route guard after a superseded default guard', async () => {
+		let resolveDefault!: () => void;
+		const routeGuard = vi.fn();
+		const adminRoute = createMockRouteItem({
+			path: '/admin',
+			pattern: '/admin',
+			beforeLoad: routeGuard,
+		});
+		const productsRoute = createMockRouteItem({ path: '/products', pattern: '/products' });
+		const loginRoute = createMockRouteItem({ path: '/login', pattern: '/login' });
+		routerConfig.configure({
+			routes: [adminRoute, productsRoute, loginRoute],
+			defaultBeforeLoad: async ({
+				location,
+				redirect,
+			}: {
+				location: Location;
+				redirect: (loc: Location | string) => Promise<void>;
+			}) => {
+				if (location.pathname !== '/admin') return;
+				await new Promise<void>(resolve => {
+					resolveDefault = resolve;
+				});
+				await redirect('/login');
+			},
+		});
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		try {
+			const stale = navigate({ pathname: '/admin' });
+			expect(typeof resolveDefault).toBe('function');
+			await navigate({ pathname: '/products' });
+			expect(state.routeDataState.getState().location.pathname).toBe('/products');
+
+			resolveDefault();
+			await stale;
+
+			expect(routeGuard).not.toHaveBeenCalled();
+			expect(state.routeDataState.getState().location.pathname).toBe('/products');
+		} finally {
+			routerConfig.defaultBeforeLoad = undefined;
+		}
+	});
+
+	it('ignores setContext from a superseded guard', async () => {
+		let resolveGuard!: () => void;
+		const adminRoute = createMockRouteItem({
+			path: '/admin',
+			pattern: '/admin',
+			beforeLoad: async ({ setContext }) => {
+				await new Promise<void>(resolve => {
+					resolveGuard = resolve;
+				});
+				setContext({ test: 'old' });
+			},
+		});
+		const productsRoute = createMockRouteItem({ path: '/products', pattern: '/products' });
+		routerConfig.configure({ routes: [adminRoute, productsRoute], defaultBeforeLoad: undefined });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		const stale = navigate({ pathname: '/admin' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(typeof resolveGuard).toBe('function');
+		await navigate({ pathname: '/products' });
+		state.contextState.setState({ test: 'new' });
+
+		resolveGuard();
+		await stale;
+
+		expect(state.contextState.getState()).toEqual({ test: 'new' });
+	});
+
 	it('sets GC timeout on previous route when navigating away', async () => {
 		const loader = vi.fn().mockResolvedValue('data');
 		const gcRoute = createMockRouteItem({ path: '/gc', pattern: '/gc', loader, gcTime: 5000 });
@@ -876,7 +1107,7 @@ describe('navigate', () => {
 		expect(state.loaderMap.get('/test')?.state.data).toBe('own');
 	});
 
-	it('reuses one cache entry across same-name parameter orderings', async () => {
+	it('keeps separate cache entries across same-name parameter orderings', async () => {
 		const loader = vi.fn().mockResolvedValue('data');
 		routerConfig.configure({
 			routes: [createMockRouteItem({ path: '/items', pattern: '/items', loader, staleTime: 10_000 })],
@@ -893,8 +1124,8 @@ describe('navigate', () => {
 		await navigate({ pathname: '/items', search: '?tag=a&tag=b' });
 		await navigate({ pathname: '/items', search: '?tag=b&tag=a' });
 
-		expect(loader).toHaveBeenCalledTimes(1);
-		expect(state.loaderMap.size).toBe(1);
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(state.loaderMap.size).toBe(2);
 	});
 
 	it('redirects by string with a query', async () => {

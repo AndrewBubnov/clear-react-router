@@ -10,6 +10,7 @@ import {
 	useRouteStatus,
 	useRouterContext,
 	useNavigate,
+	lazy,
 	useSubmitAction,
 	useRouteActionState,
 	useInvalidate,
@@ -529,6 +530,222 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'applies revalidateOnFocus toggles after mount',
+		async () => {
+			const loader = vi.fn(async () => 'focused data');
+			const routes = createRouter([
+				{ path: '/', element: <div>Focus Home</div>, loader },
+			]);
+			const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+			Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+			resetRouterState();
+			window.history.pushState({}, '', '/');
+			const view = render(<Router routes={routes} revalidateOnFocus={false} />);
+			try {
+				await screen.findByText('Focus Home');
+				expect(loader).toHaveBeenCalledTimes(1);
+
+				fireEvent(document, new Event('visibilitychange'));
+				await new Promise(r => setTimeout(r, 200));
+				expect(loader).toHaveBeenCalledTimes(1);
+
+				view.rerender(<Router routes={routes} revalidateOnFocus={true} />);
+				fireEvent(document, new Event('visibilitychange'));
+				await waitFor(() => expect(loader).toHaveBeenCalledTimes(2), { timeout: 5000 });
+
+				view.rerender(<Router routes={routes} revalidateOnFocus={false} />);
+				fireEvent(document, new Event('visibilitychange'));
+				await new Promise(r => setTimeout(r, 200));
+				expect(loader).toHaveBeenCalledTimes(2);
+			} finally {
+				if (visibilityDescriptor) Object.defineProperty(document, 'visibilityState', visibilityDescriptor);
+				else delete (document as { visibilityState?: string }).visibilityState;
+			}
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'applies revalidateOnReconnect toggles after mount',
+		async () => {
+			const loader = vi.fn(async () => 'reconnected data');
+			const routes = createRouter([
+				{ path: '/', element: <div>Reconnect Home</div>, loader },
+			]);
+			resetRouterState();
+			window.history.pushState({}, '', '/');
+			const view = render(<Router routes={routes} revalidateOnReconnect={true} />);
+			await screen.findByText('Reconnect Home');
+			expect(loader).toHaveBeenCalledTimes(1);
+
+			fireEvent(window, new Event('online'));
+			await waitFor(() => expect(loader).toHaveBeenCalledTimes(2), { timeout: 5000 });
+
+			view.rerender(<Router routes={routes} revalidateOnReconnect={false} />);
+			fireEvent(window, new Event('online'));
+			await new Promise(r => setTimeout(r, 200));
+			expect(loader).toHaveBeenCalledTimes(2);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'does not invalidate after a reset landed mid-action',
+		async () => {
+			let resolveSave!: (value: string) => void;
+			const loader = vi.fn(async () => 'loaded data');
+			const save = vi.fn(
+				() =>
+					new Promise<string>(resolve => {
+						resolveSave = resolve;
+					})
+			);
+			function Probe() {
+				const { submit } = useSubmitAction('save');
+				return (
+					<button data-testid="save-run" onClick={() => void submit({})}>
+						Save
+					</button>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <Probe />, loader, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+			await screen.findByTestId('save-run');
+			await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+
+			fireEvent.click(screen.getByTestId('save-run'));
+			await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+			resetRouterState();
+			await act(async () => {
+				resolveSave('ok');
+			});
+			await new Promise(r => setTimeout(r, 50));
+			// The action's automatic invalidation must not refill the cleared
+			// state under the successor's generation.
+			expect(loader).toHaveBeenCalledTimes(1);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'keeps only the latest submit result, pending state and callbacks',
+		async () => {
+			const resolvers = new Map<number, (value: { v: number }) => void>();
+			const save = vi.fn(
+				(input: { v: number }) =>
+					new Promise<{ v: number }>(resolve => {
+						resolvers.set(input.v, resolve);
+					})
+			);
+			const onSuccess = vi.fn();
+			function Probe() {
+				const { submit, isSubmitting, data, error } = useSubmitAction<{ v: number }>('save', { onSuccess });
+				return (
+					<div>
+						<button data-testid="submit-1" onClick={() => void submit({ v: 1 })}>
+							Run 1
+						</button>
+						<button data-testid="submit-2" onClick={() => void submit({ v: 2 })}>
+							Run 2
+						</button>
+						<span data-testid="pending">{String(isSubmitting)}</span>
+						<span data-testid="data">{JSON.stringify(data ?? null)}</span>
+						<span data-testid="error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <Probe />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('submit-1'));
+			fireEvent.click(screen.getByTestId('submit-2'));
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+			expect(resolvers.has(1)).toBe(true);
+			expect(resolvers.has(2)).toBe(true);
+
+			await act(async () => {
+				resolvers.get(2)!({ v: 2 });
+			});
+			await waitFor(() => expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}'));
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+			expect(onSuccess).toHaveBeenCalledWith({ v: 2 });
+			// The older run is still in flight: submitting stays true.
+			expect(screen.getByTestId('pending')).toHaveTextContent('true');
+
+			await act(async () => {
+				resolvers.get(1)!({ v: 1 });
+			});
+			await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('false'));
+			expect(screen.getByTestId('data')).toHaveTextContent('{"v":2}');
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'does not reset the form for a stale successful submit',
+		async () => {
+			const resolvers: Array<(value: string) => void> = [];
+			const save = vi.fn(
+				() =>
+					new Promise<string>(resolve => {
+						resolvers.push(resolve);
+					})
+			);
+			function SettingsForm() {
+				const { onSubmit, isSubmitting } = useSubmitAction('save');
+				return (
+					<form onSubmit={onSubmit} data-testid="race-form">
+						<input name="title" data-testid="race-input" defaultValue="" />
+						<button type="submit">{isSubmitting ? 'Saving…' : 'Save'}</button>
+					</form>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SettingsForm />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+			const form = await screen.findByTestId('race-form');
+			const input = screen.getByTestId('race-input') as HTMLInputElement;
+
+			fireEvent.change(input, { target: { value: 'first' } });
+			fireEvent.submit(form);
+			await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+			fireEvent.change(input, { target: { value: 'second' } });
+			fireEvent.submit(form);
+			await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+
+			// The newer submit settles first and resets the form; the user starts
+			// typing again before the stale one lands.
+			await act(async () => {
+				resolvers[1]('ok');
+			});
+			await waitFor(() => expect(input.value).toBe(''));
+			fireEvent.change(input, { target: { value: 'third' } });
+
+			await act(async () => {
+				resolvers[0]('ok');
+			});
+			expect(input.value).toBe('third');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'exposes action run state through useRouteActionState',
 		async () => {
 			let resolveSave!: (value: string) => void;
@@ -867,6 +1084,54 @@ describe('Router integration', () => {
 				{ timeout: 5000 }
 			);
 			expect(screen.queryByText(/Error Home/i)).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'passes error to a lazy errorElement component',
+		async () => {
+			function LazyError({ error }: { error?: Error }) {
+				return <div>lazy error: {error?.message ?? 'missing'}</div>;
+			}
+			window.history.pushState({}, '', '/boom');
+			const routes = createRouter([
+				{
+					path: '/boom',
+					element: <div>Boom Page</div>,
+					loader: async () => {
+						throw new Error('load failed');
+					},
+					errorElement: lazy(() => Promise.resolve({ default: LazyError })),
+				},
+			]);
+			render(<Router routes={routes} />);
+			expect(await screen.findByText('lazy error: load failed')).toBeInTheDocument();
+			expect(screen.queryByText('Boom Page')).not.toBeInTheDocument();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'passes error to an element errorElement',
+		async () => {
+			function ElementError({ error }: { error?: Error }) {
+				return <div>element error: {error?.message ?? 'missing'}</div>;
+			}
+			window.history.pushState({}, '', '/boom');
+			const routes = createRouter([
+				{
+					path: '/boom',
+					element: <div>Boom Page</div>,
+					loader: async () => {
+						throw new Error('load failed');
+					},
+					errorElement: <ElementError />,
+				},
+			]);
+			render(<Router routes={routes} />);
+			expect(await screen.findByText('element error: load failed')).toBeInTheDocument();
+			expect(screen.queryByText('Boom Page')).not.toBeInTheDocument();
 		},
 		TEST_TIMEOUT
 	);

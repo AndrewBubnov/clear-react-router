@@ -6,6 +6,8 @@ import {
 	parseWindowLocation,
 	isMobile,
 	isDev,
+	resolveDefaultMaxCacheSize,
+	toCacheKey,
 	sleep,
 	getPartialLoaderArgs,
 	interpolatePath,
@@ -225,6 +227,21 @@ describe('utils', () => {
 		});
 	});
 
+	describe('toCacheKey', () => {
+		it('canonicalizes distinct params regardless of order', () => {
+			expect(toCacheKey('/items?b=2&a=1')).toBe(toCacheKey('/items?a=1&b=2'));
+		});
+
+		it('preserves the order of repeated params', () => {
+			expect(toCacheKey('/items?sort=price&sort=name')).not.toBe(toCacheKey('/items?sort=name&sort=price'));
+			expect(toCacheKey('/items?sort=price&sort=name')).toBe('/items?sort=price&sort=name');
+		});
+
+		it('sorts by name while keeping repeated values in their original relative order', () => {
+			expect(toCacheKey('/items?b=2&a=1&b=1')).toBe('/items?a=1&b=2&b=1');
+		});
+	});
+
 	describe('isMobile', () => {
 		beforeEach(() => {
 			vi.restoreAllMocks();
@@ -265,6 +282,29 @@ describe('utils', () => {
 			} finally {
 				window.matchMedia = originalMatchMedia;
 			}
+		});
+	});
+
+	describe('resolveDefaultMaxCacheSize', () => {
+		it('returns the explicit value as-is', () => {
+			expect(resolveDefaultMaxCacheSize(42)).toBe(42);
+			expect(resolveDefaultMaxCacheSize(0)).toBe(0);
+		});
+
+		it('uses the mobile default on small touch devices', () => {
+			window.matchMedia = vi
+				.fn()
+				.mockImplementationOnce(() => ({ matches: true }))
+				.mockImplementationOnce(() => ({ matches: true }));
+			expect(resolveDefaultMaxCacheSize()).toBe(60);
+		});
+
+		it('uses the desktop default otherwise', () => {
+			window.matchMedia = vi
+				.fn()
+				.mockImplementationOnce(() => ({ matches: false }))
+				.mockImplementationOnce(() => ({ matches: true }));
+			expect(resolveDefaultMaxCacheSize()).toBe(150);
 		});
 	});
 

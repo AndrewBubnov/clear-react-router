@@ -51,3 +51,9 @@ class RouterConfig {
 }
 
 export const routerConfig = new RouterConfig();
+
+/** Monotonic navigation generation, bumped by every navigate() and reset.
+ * Background publishers and flight-scoped callbacks capture it when their
+ * work starts; a newer value means a newer navigation owns (or owned) the
+ * screen, even when the URL matches again. */
+export const navigationSeqRef = { current: 0 };

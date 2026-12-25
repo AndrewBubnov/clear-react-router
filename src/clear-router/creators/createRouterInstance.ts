@@ -21,6 +21,8 @@ import { EMPTY_LOADER_STATE, WINDOW_LEFT, WINDOW_TOP } from '../constants';
 import { routerConfig, subscribeCacheSnapshotTracking } from '../config/routerConfig';
 import {
 	BlockerState,
+	BlockedTarget,
+	Breadcrumb,
 	CacheSnapshot,
 	LoaderStateItem,
 	LoadingPromise,
@@ -29,6 +31,7 @@ import {
 	NavigationLocation,
 	Options,
 	RouteData,
+	RouteItem,
 	RouterState,
 	RouterType,
 	ScrollMap,
@@ -51,7 +54,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		scrollMapState: create<ScrollMap>({}),
 		contextState: create<Record<string, unknown>>({}),
 		blockerState: create<BlockerState>('unblocked'),
-		blockedTargetState: create<Location | null>(null),
+		blockedTargetState: create<BlockedTarget | null>(null),
 		lastCommittedLocation: undefined,
 		cacheSnapshotState,
 		loaderMap,
@@ -138,6 +141,41 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		}
 	};
 
+	// Memoized derived snapshots for useParams/useBreadcrumbs: useSyncExternalStore
+	// requires a cached snapshot (Object.is), and both derive fresh objects from
+	// (routeItem, location) on every read. Single-entry caches keyed by their
+	// inputs — every consumer shares the one global location, so one entry
+	// serves all mounted components at any moment.
+	let paramsCache: { key: string; value: Record<string, string> } | undefined;
+	const getParamsSnapshot = (): Record<string, string> => {
+		const { routeItem, location } = routerState.routeDataState.getState();
+		const key = `${routeItem?.pattern ?? ''}\0${location.pathname ?? ''}`;
+		if (paramsCache?.key === key) return paramsCache.value;
+		const value = getParams(location, routeItem);
+		paramsCache = { key, value };
+		return value;
+	};
+	const EMPTY_BREADCRUMBS: Breadcrumb[] = [];
+	let breadcrumbsCache:
+		| { routeItem: RouteItem; params: Record<string, string>; routes: RouteItem[]; value: Breadcrumb[] }
+		| undefined;
+	const getBreadcrumbsSnapshot = (): Breadcrumb[] => {
+		const { routeItem } = routerState.routeDataState.getState();
+		if (!routeItem) return EMPTY_BREADCRUMBS;
+		const params = getParamsSnapshot();
+		const routes = routerConfig.routes;
+		if (
+			breadcrumbsCache &&
+			breadcrumbsCache.routeItem === routeItem &&
+			breadcrumbsCache.params === params &&
+			breadcrumbsCache.routes === routes
+		)
+			return breadcrumbsCache.value;
+		const value = getBreadcrumbs(routeItem.pattern, params, routes);
+		breadcrumbsCache = { routeItem, params, routes, value };
+		return value;
+	};
+
 	return {
 		runtime: {
 			navigate,
@@ -155,16 +193,10 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			useBlockerState: () => useGlobalState<BlockerState>(routerState.blockerState, synchronizer),
 			useScrollMap: () => useGlobalState<ScrollMap>(routerState.scrollMapState, synchronizer),
 			useContextState: () => useGlobalState<Record<string, unknown>>(routerState.contextState, synchronizer),
-			useBlockedTargetState: () => useGlobalState<Location | null>(routerState.blockedTargetState, synchronizer),
-			useParams: <T>() => {
-				const { routeItem, location } = routerState.routeDataState.getState();
-				return getParams(location, routeItem) as T;
-			},
-			useBreadcrumbs: () => {
-				const { routeItem, location } = routerState.routeDataState.getState();
-				if (!routeItem) return [];
-				return getBreadcrumbs(routeItem.pattern, getParams(location, routeItem), routerConfig.routes);
-			},
+			useBlockedTargetState: () =>
+				useGlobalState<BlockedTarget | null>(routerState.blockedTargetState, synchronizer),
+			useParams: <T>() => synchronizer(routerState.routeDataState.subscribe, getParamsSnapshot) as T,
+			useBreadcrumbs: () => synchronizer(routerState.routeDataState.subscribe, getBreadcrumbsSnapshot),
 			useNavigate: () => navigateFromHook,
 			// Same input grammar as useNavigate (string or Location); no list/policy
 			// conveniences — scheduling a warmup belongs to the calling component.
@@ -177,8 +209,11 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 						const path = toCacheKey(`${location.pathname}${location.search ?? ''}`);
 						// The runtime receives the payload through the stringly-typed hook seam;
 						// the ActionHandler slot itself is never callable (`never` parameter).
+						const resetGenerationAtStart = routerConfig.resetGeneration;
 						const data = await (currentAction as (arg: unknown) => unknown)(input);
-						await invalidate(path);
+						// A reset landed while the action ran: its automatic invalidation
+						// must not refill the cleared state under the new generation.
+						if (routerConfig.resetGeneration === resetGenerationAtStart) await invalidate(path);
 						options.onSuccess?.(data);
 						return { data, error: null };
 					} catch (error) {

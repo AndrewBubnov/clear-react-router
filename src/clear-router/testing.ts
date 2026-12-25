@@ -14,7 +14,7 @@
  */
 import { router } from './instance';
 import { routerConfig } from './config/routerConfig';
-import { splitPathAndSearch } from './utils/utils';
+import { resolveDefaultMaxCacheSize, splitPathAndSearch } from './utils/utils';
 import type { RouteData, RouteItem, RouterType, Status } from './types';
 
 export type { RouteData };
@@ -201,6 +201,7 @@ export type SetupTestRouterOptions = {
 	initialUrl?: string;
 	/** Router context applied after the reset (reset restores the prop baseline first). */
 	context?: Record<string, unknown>;
+	/** Cache size for the test; defaults to the device-based size a mounted <Router> applies. */
 	maxCacheSize?: number;
 };
 
@@ -215,7 +216,8 @@ export type TestRouterHandle = {
 	/** Same grammar as `useNavigate()` — string, typed path object, or `-1`. */
 	navigate: ReturnType<RouterType['hooks']['useNavigate']>;
 	invalidate: typeof router.runtime.invalidate;
-	prefetch: typeof router.runtime.prefetch;
+	/** Same grammar as `usePrefetch()` — string path or `Location`. */
+	prefetch: ReturnType<RouterType['hooks']['usePrefetch']>;
 };
 
 /**
@@ -234,7 +236,10 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 	if (options.context) router.runtime.setContextState(options.context);
 	routerConfig.configure({
 		routes: options.routes,
-		...(options.maxCacheSize !== undefined && { maxCacheSize: options.maxCacheSize }),
+		// Same device-based default a mounted <Router> resolves — without it
+		// the config default (0) would evict every entry on write, making
+		// headless tests cache differently from the app.
+		maxCacheSize: resolveDefaultMaxCacheSize(options.maxCacheSize),
 	});
 	const lifetime = new AbortController();
 	let disposed = false;
@@ -245,9 +250,13 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		// Restore the host URL and config before resetting, so the idle
 		// snapshot and the context baseline rebuild from the restored values.
 		window.history.replaceState(previousHistoryState, '', previousUrl);
+		const resetGenerationAtDispose = routerConfig.resetGeneration;
 		const currentConfig = routerConfig as unknown as Record<string, unknown>;
 		for (const key of Object.keys(currentConfig)) if (!(key in previousConfig)) delete currentConfig[key];
 		Object.assign(routerConfig, previousConfig);
+		// resetGeneration is monotonic: restoring the saved config must not
+		// rewind it, or pre-dispose flights captured against it look current.
+		routerConfig.resetGeneration = resetGenerationAtDispose;
 		router.runtime.resetRouterState();
 	};
 	return {
@@ -259,6 +268,8 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		// the string/typed-path grammar identical to the hook's.
 		navigate: router.hooks.useNavigate(),
 		invalidate: router.runtime.invalidate,
-		prefetch: router.runtime.prefetch,
+		// Same reasoning as navigate above: usePrefetch() hands back the stable
+		// prefetchTarget (string | Location), no hooks run inside it.
+		prefetch: router.hooks.usePrefetch(),
 	};
 };

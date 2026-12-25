@@ -7,16 +7,13 @@ import { useSetRouterConfig } from '../hooks/useSetRouterConfig';
 import { useSetInitialContext } from '../hooks/useSetInitialContext';
 import { useReload } from '../hooks/useReload';
 import { renderElement } from '../utils/renderElement';
-import { isMobile } from '../utils/utils';
+import { isMobile, resolveDefaultMaxCacheSize } from '../utils/utils';
 import { STANDARD_PREFETCH_DELAY } from '../constants';
 import { warnIfRawRoutes } from '../utils/warnIfRawRoutes';
 import { warnIfMissingErrorElement } from '../utils/warnMissingErrorElement';
 import { RouterProps } from '../types';
 
 const EmptyBoundary = ({ children }: PropsWithChildren) => children;
-
-const MOBILE_CACHE_SIZE = 60;
-const DESKTOP_CACHE_SIZE = 150;
 
 export const Router = ({
 	routes,
@@ -46,7 +43,7 @@ export const Router = ({
 	warnIfRawRoutes(routes);
 
 	const isMobileDevice = isMobile();
-	const resolvedMaxCacheSize = maxCacheSize ?? (isMobileDevice ? MOBILE_CACHE_SIZE : DESKTOP_CACHE_SIZE);
+	const resolvedMaxCacheSize = resolveDefaultMaxCacheSize(maxCacheSize);
 	const resolvedDefaultPrefetch = defaultPrefetch ?? (isMobileDevice ? 'viewport' : 'hover');
 
 	const { useRouteDataSelector } = router.hooks;

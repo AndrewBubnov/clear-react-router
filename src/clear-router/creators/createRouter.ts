@@ -30,8 +30,8 @@ const parseClientRouteItem = (
 	const pattern = `${parentPattern}/${el.path}`.replace(/\/+/g, '/');
 	if (isDev() && el.loader && el.children?.length) {
 		console.warn(
-			`[clear-router] Route "${pattern}" declares a loader and children — a parent loader never runs: ` +
-				"only the matched leaf's loader loads (the cache is one entry per pathname+search). " +
+			`[clear-router] Route "${pattern}" declares a loader and children — a parent loader runs only when the parent itself is the matched route: ` +
+				"on child navigations only the matched leaf's loader loads (the cache is one entry per pathname+search). " +
 				'Move the loader to the leaf; the layout can read its data via useLoaderState or context.'
 		);
 	}

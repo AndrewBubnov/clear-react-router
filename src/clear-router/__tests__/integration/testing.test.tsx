@@ -9,6 +9,7 @@ import {
 	waitForLocation,
 } from '../../testing';
 import { routerConfig } from '../../config/routerConfig';
+import { router } from '../../instance';
 
 describe('testing subpath', () => {
 	beforeEach(() => {
@@ -165,6 +166,115 @@ describe('testing subpath', () => {
 			expect(nextHandle.getSnapshot().loaderState.data).toBe('new');
 		} finally {
 			nextHandle.dispose();
+		}
+	});
+
+	it('does not run a disposed test invalidation loader in the next test', async () => {
+		const oldLoader = vi.fn(async ({ context }: { context: Record<string, unknown> }) => {
+			return `old:${String(context.user)}`;
+		});
+		const first = setupTestRouter({
+			routes: createRouter([{ path: '/old', element: <div>old</div>, loader: oldLoader }]),
+			initialUrl: '/',
+		});
+		// The invalidation suspends on its first await (no in-flight load to
+		// join); disposing and setting up the next test both land in that gap.
+		const pending = first.invalidate('/old');
+		first.dispose();
+		const second = setupTestRouter({
+			routes: createRouter([
+				{ path: '/new', element: <div>new</div>, loader: async () => 'new data' },
+			]),
+			initialUrl: '/',
+			context: { user: 'new' },
+		});
+		try {
+			await pending;
+			expect(oldLoader).not.toHaveBeenCalled();
+			await second.navigate('/new');
+			expect(second.getSnapshot().loaderState.data).toBe('new data');
+		} finally {
+			second.dispose();
+		}
+	});
+
+	it('never rewinds resetGeneration on dispose, so stale setContext stays ignored', async () => {
+		const ctxLoader = vi.fn(async ({ context }: { context: Record<string, unknown> }) => {
+			return String(context.user ?? 'none');
+		});
+		const ctxRoutes = createRouter([{ path: '/ctx', element: <div>ctx</div>, loader: ctxLoader }]);
+		routerConfig.configure({ routes: ctxRoutes, initialContext: { user: 'baseline' } });
+		let capturedSetContext: ((action: Record<string, unknown>) => void) | undefined;
+		let resolveLoader!: (value: string) => void;
+		const oldLoader = vi.fn(async ({ setContext }) => {
+			capturedSetContext = setContext;
+			await new Promise<string>(resolve => {
+				resolveLoader = resolve;
+			});
+			return 'old data';
+		});
+		const first = setupTestRouter({
+			routes: createRouter([{ path: '/old', element: <div>old</div>, loader: oldLoader }]),
+			initialUrl: '/',
+		});
+		try {
+			const navigating = first.navigate('/old');
+			await vi.waitFor(() => expect(capturedSetContext).toBeDefined());
+			const generationAtCapture = routerConfig.resetGeneration;
+
+			first.dispose();
+			// Monotonic: the dispose reset must move past the captured generation,
+			// never back to it — otherwise the stale flight below looks current.
+			expect(routerConfig.resetGeneration).toBeGreaterThan(generationAtCapture);
+
+			capturedSetContext!({ user: 'old' });
+			resolveLoader('old data');
+			await navigating;
+
+			// Config was restored to the baseline routes/context; a fresh loader
+			// read must see the baseline, not the stale flight's write.
+			await router.runtime.navigate({ pathname: '/ctx' });
+			expect(snapshot().loaderState.data).toBe('baseline');
+		} finally {
+			routerConfig.configure({ routes: [], initialContext: undefined });
+			router.runtime.resetRouterState();
+		}
+	});
+
+	it('keeps prefetched cache by default like a mounted Router', async () => {
+		const loader = vi.fn(async () => 'products data');
+		const routes = createRouter([
+			{ path: '/products', element: <div>products</div>, loader, staleTime: 60000 },
+		]);
+		const handle = setupTestRouter({ routes, initialUrl: '/' });
+		try {
+			// Same device-based default a mounted <Router> would apply
+			// (desktop in jsdom), not a headless-only value.
+			expect(routerConfig.maxCacheSize).toBe(150);
+			await handle.prefetch('/products');
+			expect(loader).toHaveBeenCalledTimes(1);
+			await handle.navigate('/products');
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(handle.getSnapshot().loaderState.data).toBe('products data');
+		} finally {
+			handle.dispose();
+		}
+	});
+
+	it('prefetch accepts a string path like usePrefetch', async () => {
+		const loader = vi.fn(async () => 'warm data');
+		const routes = createRouter([
+			{ path: '/warm', element: <div>warm</div>, loader, staleTime: Infinity },
+		]);
+		const handle = setupTestRouter({ routes, initialUrl: '/' });
+		try {
+			await handle.prefetch('/warm');
+			expect(loader).toHaveBeenCalledTimes(1);
+			await handle.navigate('/warm');
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(handle.getSnapshot().loaderState.data).toBe('warm data');
+		} finally {
+			handle.dispose();
 		}
 	});
 

@@ -14,7 +14,8 @@ Single maintainer project — keep changes small, consistent and verified.
   - `components/` — `Router`, `Link` (+ `ElementProps` lives in `Link.tsx`).
   - `utils/` — `lazy`/`createLazyComponent`/`renderElement` are React-side; the rest is core.
   - `config/routerConfig.ts`, `constants.ts`, `types.ts`, `instance.ts` (singleton wiring).
-  - `index.ts` — the ONLY public entry point. Never import internals from outside the package.
+  - `index.ts` — the public entry point (plus `testing.ts` for the
+    `clear-react-router/testing` subpath). Never import internals from outside the package.
   - `package.json`/`vite.config.ts`/`tsconfig.json` — the publishable npm package; publish from
     master by running `npm publish` inside this dir (see Commands).
   - `skills/getting-started/SKILL.md` (+ `references/`) — the agent-facing usage skill for this
@@ -46,7 +47,9 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Singleton router.** One global instance (`instance.ts`); `RouterType.runtime` = { navigate, invalidate, prefetch }.
 - **Stores, not context.** All state lives in `create()` stores; components subscribe via `Synchronizer`
   (`useSyncExternalStore` for React). New subscriptions: prefer narrow selectors returning
-  primitives — never subscribe to whole state when a slice suffices.
+  primitives — never subscribe to whole state when a slice suffices. Derived-object hooks
+  (`useParams`/`useBreadcrumbs`) subscribe through memoized snapshots (single-entry caches keyed
+  by their inputs) — a fresh object per `getSnapshot` call breaks React's cached-snapshot contract.
 - **Framework-free core is machine-enforced.** `src/clear-router/{create,types,constants}.ts`,
   `runtime/**`, `config/**`, `creators/**` and listed `utils/*` must never import `react`
   (`no-restricted-imports`, fail-closed: ban is package-wide, React side is explicitly allow-listed).
@@ -64,7 +67,10 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Status semantics**: `routeItemData.status` ∈ idle|pending|active|optimistic|error. Element renders only
   with matching `loaderState` — see `prepareNavigation` branches; keep them paired in the same commit.
   Exception: `keepPreviousData: true` on the route keeps the previous loader data on screen during
-  `pending` (same element + previous data exist); `errorElement` still replaces it on failure.
+  `pending` (same element + previous data exist); `errorElement` still replaces it on failure. The
+  kept data must provably belong to that route: previous screen committed (`active`), or itself
+  legitimately kept it (`pending` + `keepsPreviousData`) — a pending hop that never kept it still
+  carries an earlier route's payload under the same routeItem identity and must not hand it over.
   Second exception: a failed background revalidation (invalidate incl. focus/reconnect, polling)
   of a page that already shows data keeps it — `status` stays `active`, `loaderError` is set, the
   cache entry is demoted to stale, `routerConfig.onBackgroundError` fires, dev console warns. Only
@@ -72,6 +78,8 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Loader-less routes** commit `status: 'active'` with `loaderState.data === undefined` (navigate uses
   `result?.data` for them). Invariant: an `element` on a route without `loader` must not read `data` —
   the router cannot guard reading a property off `undefined`.
+- **Link leaves non-SPA clicks to the browser**: modified/non-left clicks, `target` other than
+  `_self`, and `download` links are never intercepted (no `preventDefault`, no `beforeNavigate`).
 - **Route match preference**: `findRoute` prefers a renderable match over an element-less one, and the
   catch-all always loses to a specific match. `element` is optional — an element-less route is a pure
   layout/redirect node: it renders nothing, its index child (`path: ''`) serves the section URL, and
@@ -84,6 +92,15 @@ Single maintainer project — keep changes small, consistent and verified.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
+  `errorElement` receives `{ error }` in every form: component and lazy via forwarded props
+  (`createLazyComponent` wrapper), ready-made element via `cloneElement` in `renderElement`.
+  The publication gate refuses background publishes over a `beforeLoadError` screen outright, and
+  invalidate/polling captures bind to `navigationSeqRef` (bumped per navigate/reset): a refresh
+  that started before a denial landed neither publishes nor leaves its cache entry behind. The
+  same generation guards the guard chain itself: `redirect()` and the step between
+  `defaultBeforeLoad` and the route `beforeLoad` no-op once the navigation is superseded, and
+  flight-scoped `setContext` is ignored after supersede/reset — a stale guard must not steer
+  or mutate the screen its replacement owns.
 - **Dev warnings use the consumer's NODE_ENV**: gate library warnings through the `isDev()` helper
   (`utils/utils.ts`, reads `process.env.NODE_ENV` in try/catch), never `import.meta.env.DEV` (the
   library build replaces it with `false`) and never a bare `process` read — native-ESM/CDN browsers
@@ -100,6 +117,11 @@ Single maintainer project — keep changes small, consistent and verified.
   Prefetch queue/active accounting is generation-scoped and its guards run on a cancel-abortable
   signal, and flight-scoped `setContext` (guards/loaders via `getPartialLoaderArgs`) is ignored
   after a reset — a disposed test's warmup must never mutate the next test's context or budget.
+  `dispose()` must never rewind `resetGeneration` when restoring the saved config: the counter is
+  monotonic, and stale flights compare themselves against the captured value. Cache-size defaults
+  resolve through one helper (`resolveDefaultMaxCacheSize` in `utils/utils.ts`, 60 mobile / 150
+  desktop from `constants.ts`) shared by `<Router>` and `setupTestRouter` — divergent hardcoded
+  values make headless tests cache differently from the app.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.
@@ -107,6 +129,16 @@ Single maintainer project — keep changes small, consistent and verified.
   (`withChildren: false` — the route itself only). Children and `'*'` are cache-only — invalidation
   never starts loads for routes without a cache entry; only explicitly passed concrete paths may be
   force-fetched when uncached (keeps `invalidate()` working on an error page with an empty cache).
+  A pattern target resolves the actual route per concrete cached key (navigate's `findRoute`
+  priorities, catch-all included): `/products/:id` matching a cached `/products/new` runs the
+  static route's loader, never the template's with borrowed params. The item gate itself resolves
+  with `includeAll` too, so `/files/*` and concrete catch-all paths reach their keys instead of
+  misreporting a miss. Invalidate captures
+  `resetGeneration` at the top-level call and checks it after every await boundary — a reset
+  (test dispose) in the `loadingPromises` join or mid-flight stops the call before it can
+  start a loader under the successor's context. The same recheck guards the prefetch ride in
+  `revalidateCache`: a rider whose prefetch settled empty may fall through to its own flight
+  only if it is still current (signal not aborted, generation unchanged).
 - **Invalidate dedupe is per call**: one top-level `invalidate(pathList)` shares a claimed-key set
   across argument branches, `'*'` and child recursion, so each concrete cached key is refreshed once
   even when breadcrumbs or parent/detail arguments overlap. Keep the claim scoped to that call —
@@ -115,7 +147,10 @@ Single maintainer project — keep changes small, consistent and verified.
   GC timer in `clearCurrentGcTimeout`, call `syncCacheSnapshot()` after writing the entry so
   devtools never keep a stale `gcExpiresAt`/`gcDuration` deadline (see `cacheSnapshot.test.ts`).
   The same applies to the in-place prefetch→navigation demotion when a navigation rides another
-  flight (`item.reason`/`staleTime` must sync before returning the ridden result).
+  flight (`item.reason`/`staleTime` must sync before returning the ridden result). A background
+  rewrite of a GC-armed entry re-arms its timer in `revalidateCache` within the same write —
+  dropping `gcTimeout`/`gcExpiresAt`/`gcDuration` leaks the entry until LRU eviction, because
+  the old timer's ownership check skips the replacement.
 - **Cache snapshot flag transitions are live**: `subscribeCacheSnapshotTracking` weakly tracks every
   live instance's syncer and returns an unsubscriber (dead refs are pruned on notification);
   `routerConfig.configure` notifies them when `enableCacheSnapshot` changes. `syncCacheSnapshot`
@@ -125,13 +160,22 @@ Single maintainer project — keep changes small, consistent and verified.
   Unmounting or changing `shouldBlock` on a lower blocker must not release the owner's block; when
   the owner unmounts, fall back to the last remaining mounted blocker (or `unblocked`), clear the
   pending target, and expose that remaining owner's state. Only the current owner's `process()`/`reset()`
-  may settle the block. Keep the one-blocker-per-screen recommendation.
-- **Stateful action runs ignore stale completions**: `useRouteActionState` keeps a monotonic attempt
-  ref; only the latest attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks
-  outside `useAction` for this hook so a stale run cannot emit them. Publish `data`/`error` before
-  firing the callbacks, so a throwing `onSuccess`/`onError` cannot lose the settled result (the
-  throw rejects that `run()`). `isPending` tracks the number of active runs so a slow older run
-  keeps the indicator on until it settles.
+  may settle the block. Keep the one-blocker-per-screen recommendation. The pending target carries
+  the original navigation mode (`replace` included, via `BlockedTarget`), so a confirmed
+  navigation replays exactly the mode that was blocked. A vetoed popstate is
+  compensated by traversing back to the origin entry (`history.go(delta)` from the modelled
+  history stack in `useNavigation` — always-`forward()` only undoes Back and strands a vetoed
+  Forward past the newest entry); the compensation landing is swallowed via an expected-URL queue.
+- **Stateful action runs ignore stale completions**: both stateful action hooks (`useRouteActionState`,
+  `useSubmitAction`) share `useActionAttempts`, which keeps a monotonic attempt ref; only the latest
+  attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks outside `useAction`
+  for these hooks so a stale run cannot emit them. Publish `data`/`error` before firing the
+  callbacks, so a throwing `onSuccess`/`onError` cannot lose the settled result (the throw rejects
+  that `run()`/`submit()`). `isPending`/`isSubmitting` tracks the number of active runs so a slow
+  older run keeps the indicator on until it settles. `useSubmitAction`'s form reset follows the same
+  latest-only rule — a stale successful submit must not wipe a form the user has started typing in again.
+  A reset landing mid-action also suppresses its automatic invalidation (`useAction` captures
+  `resetGeneration` before awaiting the handler).
 - **Reset restores the Router context baseline**: `useSetInitialContext` records the latest
   `<Router context>` prop in `routerConfig.initialContext` and clears it on unmount;
   `resetRouterState` seeds `contextState` from a shallow copy of that baseline (or `{}`), discarding

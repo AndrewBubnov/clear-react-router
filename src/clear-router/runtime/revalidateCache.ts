@@ -124,6 +124,10 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 					}
 					return ridden;
 				}
+				// The prefetch settled empty (aborted/reset): only a still-current
+				// rider may fall through to its own flight — a superseded or reset
+				// rider must not start loading again under the new generation.
+				if (signal?.aborted || gen !== generation) return null;
 			} else if (canTakeOver || ownerWasAborted || !canRide) {
 				if (owner instanceof AbortController) owner.abort();
 				loadingPromises.delete(path);
@@ -160,7 +164,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 			flightReasons.set(path, reason);
 			const isOwner = () => flightOwners.get(path) === ownerToken;
 			try {
-				let loaderResult: Promise<unknown>;
+				let loaderResult: Promise<unknown> | unknown;
 				try {
 					loaderResult = routeItem.loader({
 						...getPartialLoaderArgs(contextState, location, routeItem),
@@ -180,6 +184,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				const resolvedStaleTime = routeItem.staleTime ?? routerConfig.defaultStaleTime ?? 0;
 				// Delete first: set() on an existing key keeps its old position,
 				// which would leave the just-refreshed entry first in line for eviction.
+				const previousEntry = loaderMap.get(path);
 				loaderMap.delete(path);
 				loaderMap.set(path, {
 					state: { data: result, beforeLoadError: null, loaderError: null },
@@ -191,6 +196,26 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 							: routeItem.staleTime,
 					reason,
 				});
+				// The rewrite dropped any armed GC fields, and the old timer's
+				// ownership check would skip the new entry forever. Re-arm it
+				// from the refresh when the route still collects.
+				if (previousEntry?.gcTimeout) {
+					window.clearTimeout(previousEntry.gcTimeout);
+					if (routeItem.gcTime) {
+						const gcExpiresAt = Date.now() + routeItem.gcTime;
+						const gcTimeout = window.setTimeout(() => {
+							if (loaderMap.get(path)?.gcTimeout !== gcTimeout) return;
+							loaderMap.delete(path);
+							syncCacheSnapshot();
+						}, routeItem.gcTime);
+						loaderMap.set(path, {
+							...loaderMap.get(path)!,
+							gcTimeout,
+							gcExpiresAt,
+							gcDuration: routeItem.gcTime,
+						});
+					}
+				}
 				evict();
 				syncCacheSnapshot();
 				return { data: result, error: null };

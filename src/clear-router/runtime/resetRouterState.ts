@@ -1,6 +1,7 @@
 import { routerConfig } from '../config/routerConfig';
 import type { Location, RouterState } from '../types';
 import { resetMissedInvalidationWarnings } from './invalidate';
+import { navigationSeqRef } from './publish';
 
 // Returns every store to its pristine initial value and cancels in-flight
 // work (polling, loader flights, the pending navigation) so nothing started
@@ -29,6 +30,7 @@ export const createResetRouterState =
 	state.cacheSnapshotState.setState([]);
 	resetMissedInvalidationWarnings();
 	routerConfig.resetGeneration++;
+	navigationSeqRef.current++;
 	syncCacheSnapshot();
 	cancelWork();
 };

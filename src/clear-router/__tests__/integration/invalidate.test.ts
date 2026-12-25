@@ -547,6 +547,107 @@ describe('invalidate', () => {
 			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
 			expect(routeData.loaderState.data).toBeNull();
 		});
+
+		it('does not let a late invalidation publish over a guard denial that landed after it started', async () => {
+			let authorized = true;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			let resolveLate!: (value: string) => void;
+			const loader = vi
+				.fn()
+				.mockImplementationOnce(async () => 'vault 1')
+				.mockImplementation(
+					() =>
+						new Promise<string>(resolve => {
+							resolveLate = resolve;
+						})
+				);
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([
+					{ path: '/vault', element: TestElement, loader, beforeLoad, staleTime: Infinity },
+					{ path: '/other', element: TestElement },
+				]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 1');
+
+			const invalidating = instance.runtime.invalidate('/vault');
+			await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+
+			await instance.runtime.navigate({ pathname: '/other' });
+			authorized = false;
+			await instance.runtime.navigate({ pathname: '/vault' });
+			let routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.data).toBeNull();
+
+			resolveLate('late data');
+			await invalidating;
+
+			routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.data).toBeNull();
+
+			// The late result must not linger in the cache either: once authorized
+			// again, the visit refetches instead of serving the stale flight's data.
+			authorized = true;
+			const revisit = instance.runtime.navigate({ pathname: '/vault' });
+			await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(3));
+			resolveLate('vault 2');
+			await revisit;
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 2');
+		});
+
+		it('does not let a late invalidation failure clear a guard denial', async () => {
+			let authorized = true;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			let rejectLate!: (error: Error) => void;
+			const loader = vi
+				.fn()
+				.mockImplementationOnce(async () => 'vault 1')
+				.mockImplementation(
+					() =>
+						new Promise<string>((_, reject) => {
+							rejectLate = reject;
+						})
+				);
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([
+					{ path: '/vault', element: TestElement, loader, beforeLoad },
+					{ path: '/other', element: TestElement },
+				]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('vault 1');
+
+			const invalidating = instance.runtime.invalidate('/vault');
+			await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+
+			await instance.runtime.navigate({ pathname: '/other' });
+			authorized = false;
+			await instance.runtime.navigate({ pathname: '/vault' });
+			expect(instance.hooks.useRouteData().status).toBe('error');
+
+			rejectLate(new Error('late fail'));
+			await invalidating;
+
+			const routeData = instance.hooks.useRouteData();
+			expect(routeData.status).toBe('error');
+			expect(routeData.loaderState.beforeLoadError?.message).toBe('denied');
+			expect(routeData.loaderState.loaderError).toBeNull();
+			expect(routeData.loaderState.data).toBeNull();
+		});
 	});
 
 	it('keeps displayed data when a background revalidation fails', async () => {
@@ -774,6 +875,61 @@ describe('invalidate', () => {
 		const requestedPaths = dynamicLoader.mock.calls.map(([args]) => args.location.pathname);
 		expect(requestedPaths).not.toContain('/users/[id]');
 		expect(requestedPaths).not.toContain('/users/:id');
+	});
+
+	it('runs each cached key through its own route when a pattern also matches a more specific route', async () => {
+		const newProductLoader = vi.fn(async () => 'new product form');
+		const productLoader = vi.fn(async ({ params }: { params: Record<string, string> }) => `product:${params.id}`);
+		const newRoute = createMockRouteItem({
+			path: '/products/new',
+			pattern: '/products/new',
+			loader: newProductLoader,
+		});
+		const productRoute = createMockRouteItem({
+			path: '/products/:id',
+			pattern: '/products/:id',
+			loader: productLoader,
+		});
+		routerConfig.configure({ routes: [newRoute, productRoute], maxCacheSize: 10 });
+		seedCache('/products/new');
+		seedCache('/products/42');
+		state.routeDataState.setState({
+			routeItem: newRoute,
+			location: { pathname: '/products/new', search: '' },
+			status: 'active',
+			loaderState: { data: 'old /products/new', loaderError: null, beforeLoadError: null },
+		});
+
+		const result = await invalidate('/products/:id');
+
+		expect(newProductLoader).toHaveBeenCalledTimes(1);
+		expect(productLoader).toHaveBeenCalledTimes(1);
+		expect(productLoader.mock.calls[0][0].params).toEqual({ id: '42' });
+		expect(state.loaderMap.get('/products/new')?.state.data).toBe('new product form');
+		expect(state.loaderMap.get('/products/42')?.state.data).toBe('product:42');
+		expect(state.routeDataState.getState().loaderState.data).toBe('new product form');
+		expect(result.map(entry => entry.path).sort()).toEqual(['/products/42', '/products/new']);
+	});
+
+	it('invalidates a subtree catch-all route by pattern, wildcard and concrete path', async () => {
+		const loader = vi.fn(async () => 'file data');
+		routerConfig.configure({
+			routes: [createMockRouteItem({ path: '/files/*', pattern: '/files/*', loader })],
+			maxCacheSize: 10,
+		});
+		seedCache('/files/document');
+
+		const byPattern = await invalidate('/files/*');
+		expect(byPattern.map(entry => entry.path)).toEqual(['/files/document']);
+		expect(loader).toHaveBeenCalledTimes(1);
+
+		const byEverything = await invalidate('*');
+		expect(byEverything.map(entry => entry.path)).toEqual(['/files/document']);
+		expect(loader).toHaveBeenCalledTimes(2);
+
+		const byConcrete = await invalidate('/files/document');
+		expect(byConcrete.map(entry => entry.path)).toEqual(['/files/document']);
+		expect(loader).toHaveBeenCalledTimes(3);
 	});
 
 	it('invalidates a cached subtree with a trailing wildcard pattern', async () => {

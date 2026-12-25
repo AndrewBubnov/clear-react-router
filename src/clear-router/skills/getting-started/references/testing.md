@@ -31,6 +31,11 @@ expect(snap.loaderState.data).toBe(/* ... */);
   the saved config (keys added during setup are removed), then resets
   again. Idempotent. Session history itself is not rewound — entries pushed
   during the test stay in the stack; set up the next test's URL explicitly.
+- **Cache size defaults match the app** — without `maxCacheSize`, setup
+  resolves the same device-based default a mounted `<Router>` applies
+  (60 mobile / 150 desktop, one shared resolver), so eviction in headless
+  tests behaves like the app; a mounted `<Router>` re-applies its own
+  `maxCacheSize` prop/default on mount.
 - **Waiters** — `waitForSnapshot(predicate)`, `waitForLocation(path)`,
   `waitForStatus(status)` resolve on the first matching publish (checked
   immediately and on every store write) and reject after `timeout`

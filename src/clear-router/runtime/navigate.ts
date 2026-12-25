@@ -1,5 +1,5 @@
 import { handleBackgroundFailure } from './backgroundError';
-import type { PublishRefresh } from './publish';
+import { navigationSeqRef, type PublishRefresh } from './publish';
 import { createCommitState } from '../utils/commitState';
 import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
@@ -14,7 +14,7 @@ import {
 	toCacheKey,
 	updateScrollMap,
 } from '../utils/utils';
-import { BeforeLoad, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
+import { BeforeLoad, BlockedTarget, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
 
 export const createNavigate = (
 	routerState: RouterState,
@@ -71,8 +71,14 @@ export const createNavigate = (
 		const { defaultBeforeLoad } = routerConfig;
 		// One signal per navigation: the next navigate's createSignal supersedes it.
 		const signal = createSignal();
+		const navigationSeqAtStart = navigationSeqRef.current;
+		// A superseded navigation's guard must not redirect, run the next
+		// guard, or otherwise act — the seq check in navigate() only protects
+		// the final commit, and redirect() launches its own navigation.
+		const isStale = () => signal.aborted || navigationSeqAtStart !== navigationSeqRef.current;
 		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
 			const redirect = async (redirected: Location | string) => {
+				if (isStale()) return;
 				// A redirect inherits the navigation mode: on a push navigation the
 				// target is pushed (the user never saw the intermediate URL, so Back
 				// skips it), while initial load, Back/Forward and replace navigations
@@ -92,6 +98,7 @@ export const createNavigate = (
 		};
 		let error = null;
 		if (defaultBeforeLoad) error = await runBeforeLoad(defaultBeforeLoad);
+		if (isStale()) return null;
 		if (routeItem?.beforeLoad && !error) error = await runBeforeLoad(routeItem?.beforeLoad);
 		return error;
 	};
@@ -144,12 +151,18 @@ export const createNavigate = (
 				location,
 				status: 'pending',
 				// keepPreviousData: same element (identity from the routes config) with data
-				// already on screen — keep showing it while the new variant loads.
+				// already on screen — keep showing it while the new variant loads. The
+				// data must provably belong to this route: either the previous screen
+				// committed it (active), or it legitimately kept it through a pending
+				// hop. A pending screen that never kept it still carries an earlier
+				// route's payload under the same routeItem identity (chained pending
+				// navigations), and must not hand that payload to this element.
 				keepsPreviousData:
 					!!routeItem?.keepPreviousData &&
 					prevState.routeItem === routeItem &&
 					prevState.loaderState.data !== undefined &&
-					prevState.status !== 'error',
+					(prevState.status === 'active' ||
+						(prevState.status === 'pending' && prevState.keepsPreviousData === true)),
 			}));
 		});
 
@@ -178,6 +191,7 @@ export const createNavigate = (
 		pollingController = new AbortController();
 		const signal = pollingController.signal;
 		interval = window.setInterval(async () => {
+			const navigationSeqAtStart = navigationSeqRef.current;
 			const result = await revalidateCache({
 				routeItem,
 				location: nextLocation,
@@ -201,14 +215,18 @@ export const createNavigate = (
 					routeDataState.getState().loaderState.data,
 					syncCacheSnapshot
 				);
-				publish.publish(path, prevState => ({
-					...prevState,
-					loaderState: {
-						data: keptData ?? null,
-						loaderError: result.error as Error | null,
-						beforeLoadError: null,
-					},
-				}));
+				publish.publish(
+					path,
+					prevState => ({
+						...prevState,
+						loaderState: {
+							data: keptData ?? null,
+							loaderError: result.error as Error | null,
+							beforeLoadError: null,
+						},
+					}),
+					navigationSeqAtStart
+				);
 				return;
 			}
 			// The gate checks the screen still shows this route and is not owned by a
@@ -216,15 +234,19 @@ export const createNavigate = (
 			// A successful tick revives an error screen (first load failed, polling
 			// kept retrying): without the status flip the fresh data would sit
 			// under errorElement. Mirrors the invalidate success publish.
-			publish.publish(path, prevState => ({
-				...prevState,
-				status: 'active',
-				loaderState: {
-					data: result.data,
-					loaderError: null,
-					beforeLoadError: null,
-				},
-			}));
+			publish.publish(
+				path,
+				prevState => ({
+					...prevState,
+					status: 'active',
+					loaderState: {
+						data: result.data,
+						loaderError: null,
+						beforeLoadError: null,
+					},
+				}),
+				navigationSeqAtStart
+			);
 		}, routeItem.pollingInterval);
 	};
 
@@ -271,7 +293,7 @@ export const createNavigate = (
 		}
 	};
 
-	const checkBlocked = (nextLocation: Location) => {
+	const checkBlocked = (nextLocation: BlockedTarget) => {
 		const currentState = blockerState.getState();
 		if (currentState === 'charged') {
 			blockerState.setState('blocked');
@@ -306,9 +328,12 @@ export const createNavigate = (
 			search: rawLocation.search ?? '',
 			...(prevLocation !== undefined && { prevLocation }),
 		};
-		if (checkBlocked(nextLocation)) return;
+		// Keep the navigation mode with the blocked target: process() replays it
+		// through navigate() after confirmation and must not lose replace.
+		if (checkBlocked({ ...nextLocation, replace: replaceEntry === true })) return;
 		stopPolling();
 		navigationSeq = navigationSeq + 1;
+		navigationSeqRef.current++;
 		const seq = navigationSeq;
 		const { nextItem, params } = routeResolve(nextLocation);
 		// The history entry for this navigation is not written yet. Only a navigation

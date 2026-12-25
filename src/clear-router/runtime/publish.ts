@@ -1,13 +1,19 @@
+import { navigationSeqRef } from '../config/routerConfig';
 import { toCacheKey } from '../utils/utils';
 import type { RouteData, RouterState } from '../types';
+
+export { navigationSeqRef };
 
 // The single publication gate for background refreshes (invalidate, polling).
 // A pending or optimistic navigation owns the screen: its location already points
 // at the target, so a same-path refresh would flip the status mid-flight and render
-// before the navigation's own commit settles the screen. An active screen takes
-// normal refreshes; an error/idle screen has no owner — a successful refresh
-// revives it back to active. Every routeDataState.setState that happens outside
-// a navigation commit must go through here.
+// before the navigation's own commit settles the screen. A screen showing a
+// beforeLoad error is likewise owned by its denying navigation: a refresh that
+// started before the denial must neither revive it with late data nor replace
+// the guard error with its own failure. An active screen takes normal refreshes;
+// a loader-error/idle screen has no owner — a successful refresh revives it back
+// to active. Every routeDataState.setState that happens outside a navigation
+// commit must go through here.
 export const createPublishRefresh = (routeDataState: RouterState['routeDataState']) => {
 	const isActiveScreen = (path: string) => {
 		const { location } = routeDataState.getState();
@@ -15,9 +21,11 @@ export const createPublishRefresh = (routeDataState: RouterState['routeDataState
 	};
 	return {
 		isActiveScreen,
-		publish: (path: string, update: (prev: RouteData) => RouteData): boolean => {
-			const { status } = routeDataState.getState();
-			if (status === 'pending' || status === 'optimistic' || !isActiveScreen(path)) return false;
+		publish: (path: string, update: (prev: RouteData) => RouteData, navigationSeqAtStart?: number): boolean => {
+			const state = routeDataState.getState();
+			if (state.status === 'pending' || state.status === 'optimistic' || !isActiveScreen(path)) return false;
+			if (state.loaderState.beforeLoadError) return false;
+			if (navigationSeqAtStart !== undefined && navigationSeqAtStart !== navigationSeqRef.current) return false;
 			routeDataState.setState(update);
 			return true;
 		},
