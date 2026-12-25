@@ -174,6 +174,8 @@ Single maintainer project — keep changes small, consistent and verified.
   that `run()`/`submit()`). `isPending`/`isSubmitting` tracks the number of active runs so a slow
   older run keeps the indicator on until it settles. `useSubmitAction`'s form reset follows the same
   latest-only rule — a stale successful submit must not wipe a form the user has started typing in again.
+  A reset landing mid-action also suppresses its automatic invalidation (`useAction` captures
+  `resetGeneration` before awaiting the handler).
 - **Reset restores the Router context baseline**: `useSetInitialContext` records the latest
   `<Router context>` prop in `routerConfig.initialContext` and clears it on unmount;
   `resetRouterState` seeds `contextState` from a shallow copy of that baseline (or `{}`), discarding

@@ -44,7 +44,7 @@ const routes = createRouter([
 		path: '/users',
 		element: lazy(() => import('./UsersPage')),
 		loader: ({ params, searchParams, signal }) => fetchUsers(params, searchParams, signal),
-		staleTime: 10_000, // cache entry lives this long
+		staleTime: 10_000, // data stays fresh for 10s after load (retention is gcTime/LRU, not this)
 		loaderFallback: <PageSkeleton />, // rendered while status is 'pending'
 		layout: UsersLayout, // receives the rendered section as `children`
 		children: [{ path: '/:userId', element: <UserPage /> }], // child paths are relative

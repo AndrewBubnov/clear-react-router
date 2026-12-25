@@ -86,6 +86,14 @@ history lives in the git log and the GitHub release notes.
   dropped before the blocked target was stored, so `process()` replayed it as a
   push — leaving the guarded page in history and turning `beforeLoad` redirects
   into pushes. The pending target now carries the navigation mode.
+- **Parent-loader guidance corrected.** Docs and the loader+children dev
+  warning now say a parent loader runs when the parent itself matches (child
+  navigations load the leaf) instead of claiming it never runs.
+- **`loader` may return plain values, type included.**
+  `ClientRouteItem['loader']` now accepts `unknown | Promise<unknown>`,
+  matching the runtime (sync return and sync throw both handled).
+- **A reset landing mid-action suppresses its invalidation.** A completed
+  action no longer refills the cleared state under the successor's generation.
 
 ## 3.2.0
 
