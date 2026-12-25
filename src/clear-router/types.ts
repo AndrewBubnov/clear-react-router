@@ -153,7 +153,6 @@ export type Retry = number | ObjectRetry | undefined;
 export type RouterProps = {
 	routes: RouteItem[];
 	isAnimated?: boolean;
-	animationDuration?: number;
 	defaultRetry?: Retry;
 	defaultStaleTime?: number;
 	/** `externalCache` fallback for routes that don't declare it. */

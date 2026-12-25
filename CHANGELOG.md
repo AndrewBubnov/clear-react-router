@@ -12,6 +12,14 @@ history lives in the git log and the GitHub release notes.
   (e.g. 401/403/404s are not retried), a throwing predicate counts as
   do-not-retry, and the route/global merge follows the existing fields.
 
+### Removed
+
+- **`animationDuration` and the built-in page transition name removed.**
+  `Router` no longer wraps content in a `viewTransitionName: 'page'` element
+  or injects a duration stylesheet; name your own wrapper and set the
+  `::view-transition-group(page)` duration in CSS. `isAnimated` (the
+  `startViewTransition` wrapping) is unchanged.
+
 ## 3.2.2
 
 ### Fixed

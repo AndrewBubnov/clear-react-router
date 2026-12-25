@@ -51,7 +51,7 @@ const CacheVizSlot = ({ maxSlots }: { maxSlots: number }) => {
 };
 
 const Shell = () => {
-	const { isAnimated, animationDuration, maxCacheSize, defaultPrefetch, minLoaderDuration, showCacheVisualizer } =
+	const { isAnimated, maxCacheSize, defaultPrefetch, minLoaderDuration, showCacheVisualizer } =
 		usePlaygroundSettings();
 	return (
 		<div className="pg-app">
@@ -62,7 +62,6 @@ const Shell = () => {
 				<Router
 					routes={playgroundRoutes}
 					isAnimated={isAnimated}
-					animationDuration={animationDuration}
 					maxCacheSize={maxCacheSize}
 					defaultPrefetch={defaultPrefetch === 'auto' ? undefined : defaultPrefetch}
 					defaultMinLoaderDuration={minLoaderDuration}

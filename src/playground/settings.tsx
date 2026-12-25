@@ -10,7 +10,6 @@ export type PlaygroundSettings = {
 	isAnimated: boolean;
 	showStatusBadge: boolean;
 	showCacheVisualizer: boolean;
-	animationDuration: number | undefined;
 	maxCacheSize: number;
 	defaultPrefetch: PrefetchSetting;
 	minLoaderDuration: number | undefined;
@@ -21,7 +20,6 @@ export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }
 	const [isAnimated, setIsAnimated] = useState(false);
 	const [showStatusBadge, setShowStatusBadge] = useState(true);
 	const [showCacheVisualizer, setShowCacheVisualizer] = useState(true);
-	const [animationDuration, setAnimationDuration] = useState<number | undefined>(undefined);
 	const [maxCacheSize, setMaxCacheSize] = useState(DEFAULT_MAX_CACHE_SIZE);
 	const [defaultPrefetch, setDefaultPrefetch] = useState<PrefetchSetting>('auto');
 	const [minLoaderDuration, setMinLoaderDuration] = useState<number | undefined>(0);
@@ -29,10 +27,8 @@ export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }
 	const value = useMemo(
 		() => ({
 			isAnimated,
-			animationDuration,
 			maxCacheSize,
 			setIsAnimated,
-			setAnimationDuration,
 			setMaxCacheSize,
 			showStatusBadge,
 			setShowStatusBadge,
@@ -47,7 +43,6 @@ export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }
 		}),
 		[
 			isAnimated,
-			animationDuration,
 			maxCacheSize,
 			showStatusBadge,
 			showCacheVisualizer,

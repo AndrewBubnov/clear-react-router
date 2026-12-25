@@ -152,8 +152,9 @@ below):
   route's own `staleTime`, which is `0` by default, so the warmed data is stale before the visit.
 - **Scroll restoration** — `scrollRestoration` (window or named containers),
   `defaultScrollRestorationBehavior` (`'auto' | 'smooth' | 'instant'`), `useRestoreScroll`.
-- **View transitions** — `isAnimated` / `animationDuration` wrap navigations in
-  `startViewTransition`.
+- **View transitions** — `isAnimated` wraps navigations in `startViewTransition`.
+  Name your own wrapper element (`viewTransitionName`) and style the group's
+  duration/easing in CSS — the library imposes no group name.
 - **Cache observability** — `useCacheSnapshot()` + `enableCacheSnapshot` expose live
   cache entries (path, freshness, reason) for devtools UIs. `gcExpiresAt`/`gcDuration`
   exist only while a GC timer is armed; returning before `gcTime` expires clears them.

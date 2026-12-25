@@ -1,7 +1,6 @@
 import { PropsWithChildren, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { router } from '../instance';
 import { useNavigation } from '../hooks/useNavigation';
-import { useApplyCustomAnimation } from '../hooks/useApplyCustomAnimation';
 import { useRestoreRouteScroll } from '../hooks/useRestoreRouteScroll';
 import { useSetRouterConfig } from '../hooks/useSetRouterConfig';
 import { useSetInitialContext } from '../hooks/useSetInitialContext';
@@ -19,7 +18,6 @@ export const Router = ({
 	routes,
 	defaultBeforeLoad,
 	defaultAfterLoad,
-	animationDuration,
 	defaultLoaderFallback,
 	defaultErrorElement,
 	defaultRetry,
@@ -75,7 +73,6 @@ export const Router = ({
 		defaultScrollRestorationBehavior,
 		enableCacheSnapshot,
 	});
-	useApplyCustomAnimation(animationDuration);
 	useSetInitialContext(initialContext);
 	useRestoreRouteScroll(defaultScrollRestorationBehavior);
 	useReload();
@@ -95,11 +92,8 @@ export const Router = ({
 		<Boundary key={location.pathname}>{renderElement(routeItem.element)}</Boundary>
 	);
 
-	return routeItem.layouts.reduceRight<ReactElement>(
-		(acc, Layout) => {
-			const Wrapper = Layout as ComponentType<{ children: ReactNode }>;
-			return <Wrapper>{acc}</Wrapper>;
-		},
-		<div style={{ viewTransitionName: 'page' }}>{content}</div>
-	);
+	return routeItem.layouts.reduceRight<ReactElement>((acc, Layout) => {
+		const Wrapper = Layout as ComponentType<{ children: ReactNode }>;
+		return <Wrapper>{acc}</Wrapper>;
+	}, content as ReactElement);
 };

@@ -9,7 +9,7 @@ describe('probe: loader failure without any errorElement', () => {
 		resetMissingErrorElementWarnings();
 	});
 
-	it('renders the page div empty when no errorElement exists anywhere', async () => {
+	it('renders nothing when no errorElement exists anywhere', async () => {
 		window.history.pushState({}, '', '/invoices/99999');
 		const routes = createRouter([
 			{
@@ -24,7 +24,8 @@ describe('probe: loader failure without any errorElement', () => {
 		render(<Router routes={routes} />);
 
 		await waitFor(() => expect(screen.queryByText('Detail')).not.toBeInTheDocument());
-		expect(document.body.innerHTML).toContain('<div style="view-transition-name: page;"></div>');
+		// No library-imposed page wrapper: the empty error page renders nothing.
+		expect(document.body.innerHTML).not.toContain('view-transition-name');
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('no errorElement is declared'));
 	});
