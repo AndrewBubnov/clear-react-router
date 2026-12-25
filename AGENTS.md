@@ -160,7 +160,9 @@ Single maintainer project — keep changes small, consistent and verified.
   Unmounting or changing `shouldBlock` on a lower blocker must not release the owner's block; when
   the owner unmounts, fall back to the last remaining mounted blocker (or `unblocked`), clear the
   pending target, and expose that remaining owner's state. Only the current owner's `process()`/`reset()`
-  may settle the block. Keep the one-blocker-per-screen recommendation. A vetoed popstate is
+  may settle the block. Keep the one-blocker-per-screen recommendation. The pending target carries
+  the original navigation mode (`replace` included, via `BlockedTarget`), so a confirmed
+  navigation replays exactly the mode that was blocked. A vetoed popstate is
   compensated by traversing back to the origin entry (`history.go(delta)` from the modelled
   history stack in `useNavigation` — always-`forward()` only undoes Back and strands a vetoed
   Forward past the newest entry); the compensation landing is swallowed via an expected-URL queue.
