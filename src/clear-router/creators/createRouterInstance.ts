@@ -209,8 +209,11 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 						const path = toCacheKey(`${location.pathname}${location.search ?? ''}`);
 						// The runtime receives the payload through the stringly-typed hook seam;
 						// the ActionHandler slot itself is never callable (`never` parameter).
+						const resetGenerationAtStart = routerConfig.resetGeneration;
 						const data = await (currentAction as (arg: unknown) => unknown)(input);
-						await invalidate(path);
+						// A reset landed while the action ran: its automatic invalidation
+						// must not refill the cleared state under the new generation.
+						if (routerConfig.resetGeneration === resetGenerationAtStart) await invalidate(path);
 						options.onSuccess?.(data);
 						return { data, error: null };
 					} catch (error) {

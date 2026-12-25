@@ -106,7 +106,7 @@ describe('createRouter', () => {
 
 		createRouter(routes);
 
-		expect(warn).toHaveBeenCalledWith(expect.stringContaining('never runs'));
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('only when the parent itself is the matched route'));
 	});
 
 	it('does not warn when a leaf route declares a loader', () => {

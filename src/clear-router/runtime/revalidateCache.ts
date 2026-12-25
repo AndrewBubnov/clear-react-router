@@ -164,7 +164,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 			flightReasons.set(path, reason);
 			const isOwner = () => flightOwners.get(path) === ownerToken;
 			try {
-				let loaderResult: Promise<unknown>;
+				let loaderResult: Promise<unknown> | unknown;
 				try {
 					loaderResult = routeItem.loader({
 						...getPartialLoaderArgs(contextState, location, routeItem),

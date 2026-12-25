@@ -40,12 +40,13 @@ export type ClientRouteItem = {
 	path: string;
 	/** Optional: a route with only `layout`, `beforeLoad` or `children` acts as a pure layout/redirect node. Its index child (`path: ''`) renders for the section URL. */
 	element?: RenderElement | LazyComponent;
+	/** May return a value or a promise; a synchronous throw is treated like a rejection. */
 	loader?(
 		arg: LoaderArgs & {
 			signal: AbortSignal;
 			attempt: number;
 		}
-	): Promise<unknown>;
+	): unknown | Promise<unknown>;
 	loaderFallback?: RenderElement;
 	/** Rendered on beforeLoad/loader failure. The component receives `{ error }` in props. */
 	errorElement?: ErrorComponent | LazyComponent | ErrorElementLike;

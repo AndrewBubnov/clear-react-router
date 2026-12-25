@@ -590,6 +590,50 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'does not invalidate after a reset landed mid-action',
+		async () => {
+			let resolveSave!: (value: string) => void;
+			const loader = vi.fn(async () => 'loaded data');
+			const save = vi.fn(
+				() =>
+					new Promise<string>(resolve => {
+						resolveSave = resolve;
+					})
+			);
+			function Probe() {
+				const { submit } = useSubmitAction('save');
+				return (
+					<button data-testid="save-run" onClick={() => void submit({})}>
+						Save
+					</button>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <Probe />, loader, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+			await screen.findByTestId('save-run');
+			await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+
+			fireEvent.click(screen.getByTestId('save-run'));
+			await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+			resetRouterState();
+			await act(async () => {
+				resolveSave('ok');
+			});
+			await new Promise(r => setTimeout(r, 50));
+			// The action's automatic invalidation must not refill the cleared
+			// state under the successor's generation.
+			expect(loader).toHaveBeenCalledTimes(1);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'keeps only the latest submit result, pending state and callbacks',
 		async () => {
 			const resolvers = new Map<number, (value: { v: number }) => void>();
@@ -1047,8 +1091,7 @@ describe('Router integration', () => {
 	it(
 		'passes error to a lazy errorElement component',
 		async () => {
-			function LazyError(props: unknown) {
-				const error = (props as { error?: Error }).error;
+			function LazyError({ error }: { error?: Error }) {
 				return <div>lazy error: {error?.message ?? 'missing'}</div>;
 			}
 			window.history.pushState({}, '', '/boom');
