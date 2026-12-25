@@ -15,7 +15,7 @@ import { useNavigate } from '../hooks/useNavigate';
 import { routerConfig } from '../config/routerConfig';
 import { formatSearchObject, interpolatePath, splitPathAndSearch } from '../utils/utils';
 import { warnIfLinkParamsWithoutPath } from '../utils/warnLinkParams';
-import { LinkDestination, RouterProps, Location, SearchObject } from '../types';
+import { PathParams, RouterProps, Location, SearchObject } from '../types';
 
 const VIEWPORT_DWELL_MS = 250;
 
@@ -34,10 +34,15 @@ export type ElementProps<T extends HTMLElement = HTMLElement> = {
 	'aria-busy'?: boolean;
 } & Record<`data-${string}` | `aria-${string}`, unknown>;
 
-export type LinkProps<T extends HTMLElement = HTMLAnchorElement, TPath extends string = string> = Omit<
+export type LinkProps<T extends HTMLElement = HTMLAnchorElement> = Omit<
 	AnchorHTMLAttributes<HTMLAnchorElement>,
 	'href' | 'onClick' | 'style' | 'className'
 > & {
+	/** URL to navigate to. Mutually exclusive with `path` at runtime — `path` wins when given. */
+	to?: string;
+	/** Route pattern to interpolate `params` into (runtime form, untyped). */
+	path?: string;
+	params?: PathParams;
 	search?: string | SearchObject;
 	state?: unknown;
 	/** Rewrite the current history entry instead of pushing a new one. */
@@ -52,7 +57,7 @@ export type LinkProps<T extends HTMLElement = HTMLAnchorElement, TPath extends s
 	beforeNavigate?(): Promise<void>;
 	style?: CSSProperties | ((arg: ElementState) => CSSProperties);
 	exact?: boolean;
-} & LinkDestination<TPath> &
+} &
 	Record<`data-${string}` | `aria-${string}`, unknown>;
 
 const defaultAs = (props: ElementProps<HTMLAnchorElement>) => <a {...props} />;
@@ -60,7 +65,7 @@ const defaultAs = (props: ElementProps<HTMLAnchorElement>) => <a {...props} />;
 const comparator = (to: string, pathname: string, exact: boolean) =>
 	to === '/' ? pathname === '/' : exact ? pathname === to : pathname === to || pathname?.startsWith(`${to}/`);
 
-export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath extends string = string>({
+export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	children,
 	to,
 	path,
@@ -80,7 +85,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement, const TPath exte
 	onMouseEnter: onMouseEnterProp,
 	onMouseLeave: onMouseLeaveProp,
 	...rest
-}: LinkProps<T, TPath>): ReactElement => {
+}: LinkProps<T>): ReactElement => {
 	// A query may ride in `to` ('/items?filter=x'); the `search` prop, when
 	// given, takes precedence over the query embedded in `to`.
 	const [toPathname, toSearch] = splitPathAndSearch(to ?? '');

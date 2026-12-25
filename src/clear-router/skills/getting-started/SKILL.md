@@ -63,7 +63,7 @@ import { useLoaderState, useNavigate, Link } from 'clear-react-router';
 const { data, loaderError, beforeLoadError } = useLoaderState<User[]>();
 const navigate = useNavigate();
 navigate({ pathname: '/users', search: '?sort=asc' });
-navigate({ path: '/users/:userId', params: { userId: '42' } }); // typed template
+navigate({ path: '/users/:userId', params: { userId: '42' } }); // untyped pattern interpolation
 <Link to="/users" prefetch="hover">Users</Link>;
 ```
 
@@ -79,7 +79,7 @@ below):
   `layouts` nesting (outermost-first, inherited), lazy `element`s, catch-all `*` (top-level or
   subtree `/section/*`), bracket params `[name]` (= `:name`),
   layout-only parents with an index child (`element` optional, `path: ''` serves the
-  section URL), typed path templates in `Link` (`path` + `params`) and `useNavigate`,
+  section URL), untyped path templates in `Link` (`path` + `params`) and `useNavigate`,
   `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`.
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),

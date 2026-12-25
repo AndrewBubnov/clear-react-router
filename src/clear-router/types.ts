@@ -248,11 +248,8 @@ export type RouterType = {
 		useContextState(): ReturnType<typeof useGlobalState<Record<string, unknown>>>;
 		useBlockedTargetState(): ReturnType<typeof useGlobalState<BlockedTarget | null>>;
 		useParams<T>(): T;
-		useNavigate(): {
-			(arg: NavigationLocation | string | -1): Promise<void>;
-			<const TPath extends string>(arg: NavigatePathArg<TPath>): Promise<void>;
-		};
-		/** Warms a route without navigation: runs its lazy preload and loader (reason 'prefetch', 30s grace). Same input grammar as useNavigate minus back/typed-path. Invalid targets resolve quietly — prefetch is best-effort, not navigation. */
+		useNavigate(): (arg: NavigationLocation | NavigatePathInput | string | -1) => Promise<void>;
+		/** Warms a route without navigation: runs its lazy preload and loader (reason 'prefetch', 30s grace). Same input grammar as useNavigate minus back. Invalid targets resolve quietly — prefetch is best-effort, not navigation. */
 		usePrefetch(): (arg: string | Location, signal?: AbortSignal) => Promise<void>;
 		/** The matched branch of the route graph for the current URL: declared ancestor routes plus the leaf, concrete paths, leaf last. Static segments carry a label; param segments leave it to the caller (e.g. from loader data). Pure derivation from the current route — no state. */
 		useBreadcrumbs(): Breadcrumb[];
@@ -289,64 +286,6 @@ export type NavigationLocation = Omit<Location, 'search'> & {
 };
 
 export type PathParams = Record<string, string | number>;
-
-type ParamName<TSegment extends string> = TSegment extends `:${infer Name}`
-	? Name
-	: TSegment extends `[${infer Name}]`
-		? Name extends ''
-			? never
-			: Name
-		: never;
-
-type ParamNames<TPath extends string> = TPath extends `${infer Segment}/${infer Rest}`
-	? ParamName<Segment> | ParamNames<Rest>
-	: ParamName<TPath>;
-
-// Distributive over union paths: ParamsFor<'/a/:id' | '/b/:slug'> stays
-// { id: string } | { slug: string } instead of merging every path's params.
-export type ParamsFor<TPath extends string> = TPath extends string
-	? [ParamNames<TPath>] extends [never]
-		? Record<string, never>
-		: { [K in ParamNames<TPath> & string]: string }
-	: never;
-
-export type ParamsInput<TPath extends string> = { [K in keyof ParamsFor<TPath>]: string | number };
-
-export type HasPathSegments<TPath extends string> = [ParamNames<TPath>] extends [never] ? false : true;
-
-type StrictLinkDestination<TPath extends string> = TPath extends unknown
-	? HasPathSegments<TPath> extends true
-		? { to?: never; path: TPath; params: ParamsInput<TPath> }
-		: { to?: never; path: TPath; params?: never }
-	: never;
-
-export type LinkDestination<TPath extends string> =
-	| { to: string; path?: never; params?: never }
-	| (string extends TPath ? { to?: never; path: string; params?: PathParams } : StrictLinkDestination<TPath>);
-
-type StrictNavigateArg<TPath extends string> = TPath extends unknown
-	? HasPathSegments<TPath> extends true
-		? {
-				path: TPath;
-				params: ParamsInput<TPath>;
-				pathname?: never;
-				search?: string | SearchObject;
-				state?: unknown;
-				replace?: boolean;
-			}
-		: {
-				path: TPath;
-				params?: never;
-				pathname?: never;
-				search?: string | SearchObject;
-				state?: unknown;
-				replace?: boolean;
-			}
-	: never;
-
-export type NavigatePathArg<TPath extends string> = string extends TPath
-	? { path: string; params?: PathParams; search?: string | SearchObject; state?: unknown; replace?: boolean }
-	: StrictNavigateArg<TPath>;
 
 export type NavigatePathInput = {
 	path: string;

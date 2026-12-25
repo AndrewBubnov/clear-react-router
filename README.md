@@ -331,19 +331,18 @@ Component for client-side navigation with prefetch support, active state detecti
 
 `Link` (like every router hook) works outside `<Router>` — all state lives in a global store, there is no React context. Only back/forward-button handling needs a mounted `<Router>`.
 
-Rule of thumb: `to` for plain URLs, `path` + `params` when you want the pattern checked and segments URL-encoded.
+Rule of thumb: `to` for plain URLs, `path` + `params` when you want segments interpolated and URL-encoded (untyped — no compile-time checking).
 
 > The `params` prop applies only with `path` — with a bare `to` it is ignored and the href keeps the
-> raw pattern (`/tasks/:taskId`). The type system already rejects the mix (and a dev warning fires
-> once for untyped/JS usage), so do not silence the TS error with a cast; switch to `path`.
+> raw pattern (`/tasks/:taskId`), and a dev warning fires once; switch to `path`.
 
 Active matching: `'/'` matches only exactly `'/'`; any other target is active on exact match or — with the default `exact={false}` — on nested URLs too (`/settings` is active at `/settings/profile`). Pass `exact` on contextual links (for example a back-link to `/settings`) when a child URL should not keep the link active.
 
 | Prop                 | Type                                                                                         | Default                            | Description                                                                                                                                                                                                                                                                                                                                            |
 | -------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `to`                 | `string`                                                                                     | required (unless `path` is set)    | Target path as a raw URL. Mutually exclusive with `path`                                                                                                                                                                                                                                                                                               |
-| `path`               | `string` (route pattern)                                                                     | required (unless `to` is set)      | Route pattern with `:segments`, e.g. `/product/:productId`. Segments are filled from `params`                                                                                                                                                                                                                                                          |
-| `params`             | `Record<string, string \| number>`                                                           | required if `path` has `:segments` | Values for the pattern segments (URL-encoded). A missing param throws at runtime                                                                                                                                                                                                                                                                       |
+| `to`                 | `string`                                                                                     | `undefined`                        | Target path as a raw URL. Ignored when `path` is set                                                                                                                                                                                                                                                                                               |
+| `path`               | `string` (route pattern)                                                                     | `undefined`                        | Route pattern with `:segments`, e.g. `/product/:productId`. Segments are filled from `params` (untyped; wins over `to`)                                                                                                                                                                                                                                                          |
+| `params`             | `Record<string, string \| number>`                                                           | `undefined` | Values for the pattern segments (URL-encoded). A missing param throws at runtime                                                                                                                                                                                                                                                                       |
 | `search`             | `string \| Record<string, string \| number \| boolean \| null \| undefined> \| undefined`    | `undefined`                        | Query string or object appended to the target path                                                                                                                                                                                                                                                                                                     |
 | `state`              | `unknown`                                                                                    | `undefined`                        | Arbitrary value attached to the navigation entry                                                                                                                                                                                                                                                                                                       |
 | `replace` | `boolean` | `false` | Rewrite the current history entry instead of pushing a new one (same semantics as `navigate({ replace: true })`) |
@@ -626,7 +625,7 @@ Note also that `errorElement` replaces only the route's element (rendered inside
 
 ### `useNavigate()`
 
-Returns a function to navigate programmatically. Accepts a string (pathname, optionally with a `?query`), a `NavigationLocation` object (`pathname`, or typed `path` + `params` — see below), or `-1` to go back. The function keeps a stable identity between renders, so it is safe in effect dependency arrays.
+Returns a function to navigate programmatically. Accepts a string (pathname, optionally with a `?query`), a `NavigationLocation` object (`pathname`, or untyped `path` + `params` — see below), or `-1` to go back. The function keeps a stable identity between renders, so it is safe in effect dependency arrays.
 
 ```tsx
 type NavigationLocation = {
@@ -648,11 +647,11 @@ Redirects declared in `beforeLoad` (`redirect(...)`) inherit the navigation mode
 
 ### `useParams<T>()`
 
-Returns the route parameters object (`useParams<{ userId: string }>()` on `/user/123` → `{ userId: '123' }`). Pass a path pattern instead of a shape to infer it — `useParams<'/product/:productId'>()` gives `{ productId: string }` with no manual type.
+Returns the route parameters object (`useParams<{ userId: string }>()` on `/user/123` → `{ userId: '123' }`). Declare the shape yourself — there is no pattern inference.
 
-### Typed paths with `path` + `params`
+### Paths with `path` + `params`
 
-`Link` and `useNavigate` accept raw URLs via `to` / `pathname` as usual. For type-checked navigation, pass a route pattern via `path` with matching `params` instead — the router interpolates the segments (values are URL-encoded, a missing param throws):
+`Link` and `useNavigate` accept raw URLs via `to` / `pathname` as usual. Passing a route pattern via `path` with `params` interpolates the segments at runtime (values are URL-encoded, a missing param throws) — convenient when building URLs from params, but **not type-checked**: neither param names/presence nor path existence are verified at compile time. For compile-time route safety, use [Clear Safe Router](https://github.com/AndrewBubnov/clear-safe-router), the typed sibling package built on this runtime.
 
 ```tsx
 <Link path="/product/:productId" params={{ productId: '7' }} />;
@@ -660,27 +659,7 @@ navigate({ path: '/product/:productId', params: { productId: '7' } });
 navigate({ path: '/product/[productId]', params: { productId: '7' }, replace: true });
 ```
 
-Parameter names and presence are checked from the literal itself: a missing `params` or a wrong param name is a compile error. `:param` and `[param]` spellings are equivalent in `path` types, matching, `params` and interpolation; `replace` is accepted on typed navigate targets. `params` values accept `string | number`. Declarative and imperative forms are equivalent (a `<Link path=... params=...>` and a button calling `navigate({ path, params })` do the same) — use links for navigation, buttons with `navigate` for actions that end in navigation (submit-then-go, confirm dialogs).
-
-The library's part ends here: generic types (`LinkProps<T, TPath>`, `NavigatePathArg`, `ParamsFor`) that pick up whatever union you give them. Adopt userland patterns ladder-style, each rung optional:
-
-- **Rung 0 — nothing.** Plain `<Link to="...">` works exactly as before, no unions, no imports, no files.
-- **Rung 1 — `path` + `params` on plain `Link`.** TypeScript infers the pattern from the `path` literal and checks `params` against it (`<Link path="/product/:productId" />` → error: params missing; wrong param name → error). Path *existence* is unchecked — `<Link path="/playgroud/cache" />` compiles silently (typo, no union knows the routes). Rung 1 checks internal consistency (`path` ↔ `params`), not the outside world (path ↔ app routes).
-- **Rung 2 — thin wrapper, no union.** `export const AppLink = <T extends HTMLElement = HTMLAnchorElement>(props: LinkProps<T>) => <Link {...props} />;` — gives the pattern a name without any type file.
-- **Rung 3 — wrapper + union.** Binds one union for existence checking:
-
-```tsx
-type AppPaths = '/cache' | '/product/:productId';
-
-export const AppLink = <T extends HTMLElement = HTMLAnchorElement>(props: LinkProps<T, AppPaths>) => (
-	<Link {...props} />
-);
-
-<AppLink path="/product/:productId" params={{ productId: '7' }} /> // ok
-<AppLink path="/playgroud/cache" /> // error: not in AppPaths
-```
-
-The union is generated by script or hand-written. Keep it next to the routes so drift is visible in review; a forgotten path fails compilation at usage (fail-closed), a leftover entry is harmless.
+`:param` and `[param]` spellings are equivalent in matching, `params` and interpolation; `replace` is accepted on path navigate targets too. `params` values accept `string | number`. Declarative and imperative forms are equivalent (a `<Link path=... params=...>` and a button calling `navigate({ path, params })` do the same) — use links for navigation, buttons with `navigate` for actions that end in navigation (submit-then-go, confirm dialogs).
 
 ### `useLocation()`
 

@@ -19,6 +19,10 @@ history lives in the git log and the GitHub release notes.
   or injects a duration stylesheet; name your own wrapper and set the
   `::view-transition-group(page)` duration in CSS. `isAnimated` (the
   `startViewTransition` wrapping) is unchanged.
+- **Typed path checking removed (types only).** `ParamsFor` and the strict
+  `Link`/`navigate` path inference (including `useParams<'...'>()`) are gone;
+  `path` + `params` keep working at runtime untyped. For compile-time route
+  safety use Clear Safe Router.
 
 ## 3.2.2
 
