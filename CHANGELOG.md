@@ -3,27 +3,10 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
-## 3.2.0
-
-### Added
-
-- **Testing subpath (`clear-react-router/testing`).** `setupTestRouter()` owns the
-  history-seeding/reset-order/config-restore boilerplate of consumer test suites
-  (dispose restores config and URL and cancels queued prefetches via the reset);
-  `snapshot()` / `subscribe()` and the `waitForSnapshot` / `waitForLocation` /
-  `waitForStatus` waiters observe the singleton without probe components, and
-  `createMemoryHistory()` wraps `window.history` for history-level tests.
+## 3.2.1
 
 ### Fixed
 
-- **Prefetch work is discarded on reset instead of leaking into the next test.**
-  Cancel aborts in-flight guards, resolves queued attempts, and isolates the
-  queue/concurrency budget per generation, so a disposed test's warmup cannot
-  block, load for, or `setContext`-overwrite its successor.
-- **Testing handle accepts hook grammars and preserves the hash on
-  dispose.** `handle.navigate('/products/42')` and `handle.prefetch('/products/42')`
-  work like `useNavigate()`/`usePrefetch()`; `dispose()` restores the full
-  previous URL including `#hash`.
 - **A late invalidation cannot undo a guard denial.** Background publishes are
   refused over a `beforeLoadError` screen and bound to the navigation
   generation captured at start; when a guard denies mid-invalidation, its
@@ -33,6 +16,9 @@ history lives in the git log and the GitHub release notes.
   between `defaultBeforeLoad` and the route `beforeLoad` check navigation
   currency (generation/signal) first, and flight-scoped `setContext` is
   ignored once a newer navigation (or a reset) has superseded the flight.
+- **`handle.prefetch` accepts string paths.** Same grammar as `usePrefetch()`
+  (`handle.prefetch('/products/42')`); before, a string silently resolved
+  without loading anything.
 - **`keepPreviousData` no longer hands over another route's data on chained
   pending navigations.** Kept data must provably belong to the route (previous
   screen committed it, or legitimately kept it through a pending hop); a
@@ -54,14 +40,14 @@ history lives in the git log and the GitHub release notes.
   router config preserves the monotonic `resetGeneration` counter, so a stale
   flight's deferred `setContext` stays ignored instead of becoming current
   again after the restore-plus-reset round trip.
+- **Headless test setups resolve cache size like the app.** `setupTestRouter`
+  and `<Router>` share one device-based default (60 mobile / 150 desktop)
+  instead of divergent hardcoded values, so prefetched entries survive into
+  navigation in tests exactly as in the app.
 - **A superseded navigation no longer reloads after a cancelled prefetch.**
   When a navigation riding an in-flight prefetch settles empty, currency
   (signal/generation) is rechecked before falling through to a fresh flight —
   a reset or newer navigation during the ride cannot restart its loader.
-- **`<Link target="_blank">` and `download` links are left to the browser.**
-  The click handler no longer `preventDefault()`s non-SPA navigations
-  (alternative `target`, `download`), so they open/download as the platform
-  intends instead of navigating the current tab.
 - **Background refresh re-arms garbage collection.** Rewriting an entry whose
   GC timer was armed (an inactive route refreshed via `invalidate()`) arms a
   fresh timer from the refresh instead of dropping
@@ -70,6 +56,24 @@ history lives in the git log and the GitHub release notes.
 - **Catch-all routes invalidate and prefetch like navigation resolves them.**
   `invalidate('/files/*')`, concrete catch-all paths and prefetch now fall
   back to the catch-all route instead of missing it entirely.
+- **Repeated query params keep their order in the cache key.** Canonicalization
+  now sorts by name only (stable), so `?sort=price&sort=name` and
+  `?sort=name&sort=price` are distinct entries — loaders observing `getAll`
+  order (or the last-wins record) no longer receive each other's results.
+  Distinct-name reordering still shares one entry.
+- **`useParams()` and `useBreadcrumbs()` are reactive.** Both now subscribe to
+  the route-data store through memoized derived snapshots, so provider-free
+  components outside `<Router>` update on navigation instead of showing stale
+  params/crumbs until a parent re-renders.
+- **`useSubmitAction` ignores stale completions like `useRouteActionState`.**
+  Both hooks now share one attempt tracker: only the latest submit publishes
+  `data`/`error` and fires callbacks, `isSubmitting` stays true until every
+  in-flight submit settles, and a stale success no longer resets a form the
+  user has started typing in again.
+- **`<Link target="_blank">` and `download` links are left to the browser.**
+  The click handler no longer `preventDefault()`s non-SPA navigations
+  (alternative `target`, `download`), so they open/download as the platform
+  intends instead of navigating the current tab.
 - **Lazy and element `errorElement` receive the `error` prop.** The lazy
   wrapper forwards props instead of dropping them, and `renderElement` clones
   ready-made elements with caller props — both forms now honor the documented
@@ -78,33 +82,36 @@ history lives in the git log and the GitHub release notes.
   The reload listeners consult the live config at fire time instead of
   registering once from the mount-time value, so flipping the props
   starts/stops revalidation without a remount.
-- **Repeated query params keep their order in the cache key.** Canonicalization
-  now sorts by name only (stable), so `?sort=price&sort=name` and
-  `?sort=name&sort=price` are distinct entries — loaders observing `getAll`
-  order (or the last-wins record) no longer receive each other's results.
-  Distinct-name reordering still shares one entry.
-- **`useSubmitAction` ignores stale completions like `useRouteActionState`.**
-  Both hooks now share one attempt tracker: only the latest submit publishes
-  `data`/`error` and fires callbacks, `isSubmitting` stays true until every
-  in-flight submit settles, and a stale success no longer resets a form the
-  user has started typing in again.
-- **`useParams()` and `useBreadcrumbs()` are reactive.** Both now subscribe to
-  the route-data store through memoized derived snapshots, so provider-free
-  components outside `<Router>` update on navigation instead of showing stale
-  params/crumbs until a parent re-renders.
-- **Headless test setups resolve cache size like the app.** `setupTestRouter`
-  and `<Router>` share one device-based default (60 mobile / 150 desktop)
-  instead of divergent hardcoded values, so prefetched entries survive into
-  navigation in tests exactly as in the app.
+- **A confirmed blocked `replace` navigation still replaces.** `replace` was
+  dropped before the blocked target was stored, so `process()` replayed it as a
+  push — leaving the guarded page in history and turning `beforeLoad` redirects
+  into pushes. The pending target now carries the navigation mode.
+
+## 3.2.0
+
+### Added
+
+- **Testing subpath (`clear-react-router/testing`).** `setupTestRouter()` owns the
+  history-seeding/reset-order/config-restore boilerplate of consumer test suites
+  (dispose restores config and URL and cancels queued prefetches via the reset);
+  `snapshot()` / `subscribe()` and the `waitForSnapshot` / `waitForLocation` /
+  `waitForStatus` waiters observe the singleton without probe components, and
+  `createMemoryHistory()` wraps `window.history` for history-level tests.
+
+### Fixed
+
+- **Prefetch work is discarded on reset instead of leaking into the next test.**
+  Cancel aborts in-flight guards, resolves queued attempts, and isolates the
+  queue/concurrency budget per generation, so a disposed test's warmup cannot
+  block, load for, or `setContext`-overwrite its successor.
+- **Testing handle accepts `useNavigate` grammar and preserves the hash on
+  dispose.** `handle.navigate('/products/42')` works like the hook;
+  `dispose()` restores the full previous URL including `#hash`.
 - **Dev-warning gates tolerate a missing `process` global.** The `NODE_ENV`
   check runs through a guarded helper, so unbundled native-ESM/CDN browsers —
   where `process` is not declared — no longer throw `ReferenceError` from
   `createRouter`. Bundled apps are unaffected: the consumer's
   replacement still decides development vs production.
-- **A confirmed blocked `replace` navigation still replaces.** `replace` was
-  dropped before the blocked target was stored, so `process()` replayed it as a
-  push — leaving the guarded page in history and turning `beforeLoad` redirects
-  into pushes. The pending target now carries the navigation mode.
 
 ## 3.1.3
 
