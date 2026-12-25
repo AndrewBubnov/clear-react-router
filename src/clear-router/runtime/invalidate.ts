@@ -2,7 +2,7 @@ import { handleBackgroundFailure } from './backgroundError';
 import { navigationSeqRef, type PublishRefresh } from './publish';
 import { routerConfig } from '../config/routerConfig';
 import { findAllRoutes, findRoute } from '../utils/findRoute';
-import { isDev, isParamSegment, matchPathPattern, splitPathAndSearch, toCacheKey } from '../utils/utils';
+import { isDev, isParamSegment, matchPathSegments, splitPathAndSearch, toCacheKey } from '../utils/utils';
 import { type InvalidateOptions, InvalidateResult, Location, RevalidateCache, RouteItem, RouterState } from '../types';
 
 // A miss is legal (unknown/pattern paths), so the dev hint fires once per path.
@@ -177,9 +177,12 @@ export const createInvalidate = (
 			.some(segment => isParamSegment(segment) || segment === '*');
 
 		const pathnameSet = new Set<string>();
+		const targetSegments = targetPathname.split('/').filter(Boolean);
 		for (const [key] of loaderMap) {
 			const keyPathname = separatePathname(key);
-			const matches = isPattern ? matchPathPattern(targetPathname, keyPathname) : keyPathname === targetPathname;
+			const matches = isPattern
+				? matchPathSegments(targetSegments, keyPathname.split('/').filter(Boolean))
+				: keyPathname === targetPathname;
 			if (matches) pathnameSet.add(key);
 		}
 		// Only explicitly requested concrete paths may fetch uncached entries;

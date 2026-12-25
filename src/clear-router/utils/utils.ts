@@ -55,9 +55,7 @@ export const parseWindowLocation = (location: typeof window.location): Location 
  * none) and is the only wildcard — an embedded `*` is a literal segment.
  * Static and param segments otherwise require an equal segment count.
  */
-export const matchPathPattern = (pattern: string, pathname: string) => {
-	const patternSegments = pattern.split('/').filter(Boolean);
-	const pathSegments = pathname.split('/').filter(Boolean);
+export const matchPathSegments = (patternSegments: string[], pathSegments: string[]) => {
 	for (let index = 0; index < patternSegments.length; index += 1) {
 		const segment = patternSegments[index];
 		if (segment === '*' && index === patternSegments.length - 1) return true;
@@ -66,6 +64,12 @@ export const matchPathPattern = (pattern: string, pathname: string) => {
 	}
 	return patternSegments.length === pathSegments.length;
 };
+
+export const matchPathPattern = (pattern: string, pathname: string) =>
+	matchPathSegments(
+		pattern.split('/').filter(Boolean),
+		pathname.split('/').filter(Boolean)
+	);
 
 /** Splits a path-with-query string; the search part keeps its leading '?' (or is ''). */
 export const splitPathAndSearch = (value: string): [string, string] => {
@@ -96,8 +100,8 @@ export const comparePaths = (route: RouteItem, pathname: string) => matchPathPat
 
 export const isMobile = () => {
 	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-	const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-	const isSmallScreen = window.matchMedia('(max-width: 768px)').matches;
+	const hasCoarsePointer = window.matchMedia('(pointer: coarse)')?.matches;
+	const isSmallScreen = window.matchMedia('(max-width: 768px)')?.matches;
 	return hasCoarsePointer && isSmallScreen;
 };
 
@@ -169,26 +173,36 @@ export const updateScrollMap = (routeDataState: Store<RouteData>, scrollMapState
 		routeItem,
 		location: { pathname },
 	} = routeDataState.getState();
+	// Opted-out routes (and the pristine idle location) never accumulate entries.
+	if (!pathname || routeItem?.scrollRestoration === false) return;
 	scrollMapState.setState(prevState => {
-		if (Array.isArray(routeItem?.scrollRestoration)) {
-			return {
-				...prevState,
-				[pathname]: routeItem.scrollRestoration.map(key => {
+		const entries: [string, number][] = Array.isArray(routeItem?.scrollRestoration)
+			? routeItem.scrollRestoration.map(key => {
 					const el = document.getElementById(key);
 					return [key, isVerticalScroll(el) ? el?.scrollTop || 0 : el?.scrollLeft || 0];
-				}),
-			};
-		}
-		const scrollingElement = document.scrollingElement;
-		// Both axes always recorded, zeros included: skipping a 0 entry would
-		// keep the previous visit's offset and resurrect it on the next restore.
-		const entries: [string, number][] = [
-			[WINDOW_TOP, scrollingElement?.scrollTop ?? 0],
-			[WINDOW_LEFT, scrollingElement?.scrollLeft ?? 0],
-		];
+				})
+			: [
+					// Both axes always recorded, zeros included: skipping a 0 entry would
+					// keep the previous visit's offset and resurrect it on the next restore.
+					[WINDOW_TOP, document.scrollingElement?.scrollTop ?? 0],
+					[WINDOW_LEFT, document.scrollingElement?.scrollLeft ?? 0],
+				];
 		const prevEntries = prevState[pathname];
-		if (prevEntries && JSON.stringify(prevEntries) === JSON.stringify(entries)) return prevState;
-		return { ...prevState, [pathname]: entries };
+		if (
+			!Array.isArray(routeItem?.scrollRestoration) &&
+			prevEntries &&
+			JSON.stringify(prevEntries) === JSON.stringify(entries)
+		)
+			return prevState;
+		const next = { ...prevState };
+		// Re-insert at the end (most recently touched) and bound the map like
+		// the loader cache: unbounded path-keyed growth makes every copy dearer.
+		delete next[pathname];
+		next[pathname] = entries;
+		const cap = routerConfig.maxCacheSize > 0 ? routerConfig.maxCacheSize : resolveDefaultMaxCacheSize();
+		const keys = Object.keys(next);
+		for (let i = 0; keys.length > cap && i < keys.length - cap; i++) delete next[keys[i]];
+		return next;
 	});
 };
 

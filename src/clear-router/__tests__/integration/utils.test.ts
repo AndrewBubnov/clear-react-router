@@ -493,5 +493,50 @@ describe('utils', () => {
 				['__window_left__', 0],
 			]);
 		});
+
+		it('skips routes with scrollRestoration opted out', () => {
+			const routeDataState = create<RouteData>({
+				routeItem: { scrollRestoration: false } as RouteItem,
+				location: { pathname: '/test' },
+				status: 'idle',
+				loaderState: EMPTY_LOADER_STATE,
+			});
+			const scrollMapState = create<ScrollMap>({});
+
+			updateScrollMap(routeDataState, scrollMapState);
+
+			expect(scrollMapState.getState()).toEqual({});
+		});
+
+		it('bounds the map, evicting the oldest entries beyond the cache size', () => {
+			const previousMaxCacheSize = routerConfig.maxCacheSize;
+			routerConfig.configure({ maxCacheSize: 2 });
+			try {
+				const routeDataState = create<RouteData>({
+					routeItem: { scrollRestoration: true } as RouteItem,
+					location: { pathname: '/c' },
+					status: 'idle',
+					loaderState: EMPTY_LOADER_STATE,
+				});
+				const scrollMapState = create<ScrollMap>({
+					'/a': [['__window_top__', 1]],
+					'/b': [['__window_top__', 2]],
+				});
+				Object.defineProperty(document, 'scrollingElement', {
+					value: { scrollTop: 3, scrollLeft: 0 },
+					writable: true,
+				});
+
+				updateScrollMap(routeDataState, scrollMapState);
+
+				expect(Object.keys(scrollMapState.getState())).toEqual(['/b', '/c']);
+				expect(scrollMapState.getState()['/c']).toEqual([
+					['__window_top__', 3],
+					['__window_left__', 0],
+				]);
+			} finally {
+				routerConfig.configure({ maxCacheSize: previousMaxCacheSize });
+			}
+		});
 	});
 });

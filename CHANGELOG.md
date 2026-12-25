@@ -61,6 +61,11 @@ history lives in the git log and the GitHub release notes.
   `?sort=name&sort=price` are distinct entries — loaders observing `getAll`
   order (or the last-wins record) no longer receive each other's results.
   Distinct-name reordering still shares one entry.
+- **Route matching and scroll storage are bounded.** Pattern segments are
+  split once per route instead of per comparison (mass invalidation over 500
+  routes is ~5× faster), the scroll map stops recording opted-out routes and
+  evicts oldest entries past the cache size instead of growing without limit,
+  and LRU eviction finds its victim without materializing all keys.
 - **`useParams()` and `useBreadcrumbs()` are reactive.** Both now subscribe to
   the route-data store through memoized derived snapshots, so provider-free
   components outside `<Router>` update on navigation instead of showing stale
