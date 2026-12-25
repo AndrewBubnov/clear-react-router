@@ -141,7 +141,12 @@ export type RouteData = {
 	keepsPreviousData?: boolean;
 };
 
-type ObjectRetry = { count: number; delay: number };
+type ObjectRetry = {
+	count: number;
+	delay?: number;
+	/** Decides per failure whether another attempt runs; `attempt` is the 1-based attempt that just failed. A throwing predicate counts as do-not-retry. */
+	shouldRetry?: (error: Error, attempt: number) => boolean;
+};
 
 export type Retry = number | ObjectRetry | undefined;
 

@@ -976,6 +976,69 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledTimes(2);
 	});
 
+	it('does not retry when shouldRetry rejects the error', async () => {
+		const error = new Error('forbidden');
+		const loader = vi.fn().mockRejectedValue(error);
+		const shouldRetry = vi.fn(() => false);
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, retry: { count: 3, delay: 0, shouldRetry } });
+
+		const result = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+		});
+
+		expect(result).toEqual({ data: null, error });
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(shouldRetry).toHaveBeenCalledWith(error, 1);
+	});
+
+	it('retries while shouldRetry accepts, with the failed attempt number', async () => {
+		const error = new Error('fail');
+		const shouldRetry = vi.fn((_error: Error, attempt: number) => attempt < 2);
+		routerConfig.configure({ defaultRetry: { count: 5, delay: 0, shouldRetry } });
+		const loader = vi.fn().mockRejectedValue(error);
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		// Number-form route retry inherits the global predicate.
+		const routeItem = createMockRouteItem({ loader, retry: 4 });
+
+		const result = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+		});
+
+		expect(result).toEqual({ data: null, error });
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(shouldRetry.mock.calls).toEqual([
+			[error, 1],
+			[error, 2],
+		]);
+	});
+
+	it('treats a throwing shouldRetry as do-not-retry', async () => {
+		const error = new Error('fail');
+		const loader = vi.fn().mockRejectedValue(error);
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({
+			loader,
+			retry: {
+				count: 2,
+				delay: 0,
+				shouldRetry: () => {
+					throw new Error('predicate bug');
+				},
+			},
+		});
+
+		const result = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+		});
+
+		expect(result).toEqual({ data: null, error });
+		expect(loader).toHaveBeenCalledTimes(1);
+	});
+
 	it('navigation cancels in-flight prefetch for the same path', async () => {
 		const loader = vi
 			.fn()

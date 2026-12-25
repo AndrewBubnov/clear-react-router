@@ -3,6 +3,15 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## Unreleased
+
+### Added
+
+- **Retry policies can decline per failure.** The object retry form accepts
+  `shouldRetry(error, attempt)`; returning `false` stops retrying that failure
+  (e.g. 401/403/404s are not retried), a throwing predicate counts as
+  do-not-retry, and the route/global merge follows the existing fields.
+
 ## 3.2.2
 
 ### Fixed

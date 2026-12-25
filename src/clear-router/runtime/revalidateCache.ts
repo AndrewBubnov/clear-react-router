@@ -10,7 +10,8 @@ const createRetry = (arg: Retry) => {
 	if (arg === undefined) return null;
 	return {
 		count: isObjectRetry(arg) ? arg.count : arg,
-		delay: isObjectRetry(arg) ? arg.delay : 0,
+		delay: isObjectRetry(arg) ? (arg.delay ?? 0) : 0,
+		shouldRetry: isObjectRetry(arg) ? arg.shouldRetry : undefined,
 	};
 };
 const getRetry = (routeItem: RouteItem | undefined) => {
@@ -20,6 +21,7 @@ const getRetry = (routeItem: RouteItem | undefined) => {
 	return {
 		count: routeRetry ? routeRetry.count : globalRetry?.count || 0,
 		delay: routeRetry ? routeRetry.delay : globalRetry?.delay || 0,
+		shouldRetry: routeRetry?.shouldRetry ?? globalRetry?.shouldRetry,
 	};
 };
 
@@ -228,7 +230,15 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 			} catch (error) {
 				if (effectiveSignal.aborted || !isOwner() || gen !== generation) return null;
 				const retry = getRetry(routeItem);
-				if (retry && retry.count > retried) {
+				let shouldRetry = true;
+				if (retry?.shouldRetry) {
+					try {
+						shouldRetry = retry.shouldRetry(error as Error, retried + 1);
+					} catch {
+						shouldRetry = false;
+					}
+				}
+				if (retry && retry.count > retried && shouldRetry) {
 					if (isOwner()) {
 						loadingPromises.delete(path);
 						flightOwners.delete(path);
