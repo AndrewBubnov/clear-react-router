@@ -1,12 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { router } from '../instance';
-import { parseWindowLocation } from '../utils/utils';
-import type { Location } from '../types';
+import type { Location, RouterHistory } from '../types';
 
 const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
 	`${location.pathname ?? ''}${location.search ?? ''}`;
 
-export const useNavigation = () => {
+export const useNavigation = (history: RouterHistory) => {
 	const { navigate, cancelInFlight } = router.runtime;
 	const { useRouteDataSelector, useBlockerState } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
@@ -22,16 +21,21 @@ export const useNavigation = () => {
 	const suppressRef = useRef<string[]>([]);
 	// URL a popstate-driven navigation is expected to commit next.
 	const popstateLandingRef = useRef<string | null>(null);
+	const seededHistoryRef = useRef<RouterHistory | null>(null);
 
 	const [blockerState] = useBlockerState();
 
-	// Seed the model from wherever the browser currently is.
+	// Seed (or re-seed on history swap) the model from wherever the active
+	// history currently is.
 	useEffect(() => {
-		if (!historyStackRef.current.length) {
-			historyStackRef.current = [urlOf(parseWindowLocation(window.location))];
+		if (seededHistoryRef.current !== history) {
+			seededHistoryRef.current = history;
+			historyStackRef.current = [urlOf(history.location())];
 			historyIndexRef.current = 0;
+			suppressRef.current = [];
+			popstateLandingRef.current = null;
 		}
-	}, []);
+	}, [history]);
 
 	// Keep the model in sync with committed locations: popstate landings move
 	// the index to the matched entry; everything else is a push (replace-to a
@@ -62,8 +66,8 @@ export const useNavigation = () => {
 	}, [location.pathname, location.search, location.state]);
 
 	useEffect(() => {
-		const handler = async (event: PopStateEvent) => {
-			const newLocation = parseWindowLocation((event.target as Window).location);
+		const handler = async () => {
+			const newLocation = history.location();
 			const newUrl = urlOf(newLocation);
 			// A compensating traversal landing back on the origin is not a user
 			// navigation — swallow it. A different URL means the revert raced a
@@ -107,12 +111,11 @@ export const useNavigation = () => {
 			popstateLandingRef.current = newUrl;
 			await navigate({ ...newLocation, prevLocation });
 		};
-		window.addEventListener('popstate', handler);
-		return () => window.removeEventListener('popstate', handler);
-	}, [blockerState, location.pathname, location.search, location.state, navigate]);
+		return history.listen(handler);
+	}, [blockerState, location.pathname, location.search, location.state, navigate, history]);
 
 	useEffect(() => {
-		navigate(parseWindowLocation(window.location));
+		navigate(history.location());
 		return cancelInFlight;
-	}, [navigate, cancelInFlight]);
+	}, [navigate, cancelInFlight, history]);
 };

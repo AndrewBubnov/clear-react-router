@@ -1,4 +1,5 @@
 import { create, useGlobalState } from '../create';
+import { browserHistory } from '../utils/history';
 import { createNavigate } from '../runtime/navigate';
 import { createInvalidate } from '../runtime/invalidate';
 import { createPublishRefresh } from '../runtime/publish';
@@ -55,6 +56,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		contextState: create<Record<string, unknown>>({}),
 		blockerState: create<BlockerState>('unblocked'),
 		blockedTargetState: create<BlockedTarget | null>(null),
+		history: browserHistory,
 		lastCommittedLocation: undefined,
 		cacheSnapshotState,
 		loaderMap,
@@ -119,7 +121,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		const { location } = routerState.routeDataState.getState();
 		const committedLocation = routerState.lastCommittedLocation;
 		const prevLocation = committedLocation && { ...committedLocation };
-		if (arg === -1) return history.go(arg);
+		if (arg === -1) return routerState.history.go(arg);
 		if (typeof arg === 'string') {
 			// The search part keeps its leading '?' - Location.search carries
 			// it everywhere (Link, window.location, cache keys).
@@ -188,6 +190,10 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			getRouteDataSnapshot: () => routerState.routeDataState.getState(),
 			subscribeRouteData: listener => routerState.routeDataState.subscribe(listener),
 			setContextState: context => routerState.contextState.setState({ ...context }),
+			getHistory: () => routerState.history,
+			setHistory: nextHistory => {
+				routerState.history = nextHistory;
+			},
 		},
 		hooks: {
 			useBlockerState: () => useGlobalState<BlockerState>(routerState.blockerState, synchronizer),

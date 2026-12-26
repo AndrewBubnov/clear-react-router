@@ -122,6 +122,11 @@ Single maintainer project — keep changes small, consistent and verified.
   resolve through one helper (`resolveDefaultMaxCacheSize` in `utils/utils.ts`, 60 mobile / 150
   desktop from `constants.ts`) shared by `<Router>` and `setupTestRouter` — divergent hardcoded
   values make headless tests cache differently from the app.
+- **History seam**: core reads/writes the location only through `RouterState.history`
+  (`browserHistory` default; `<Router history>` installs it via layout effect before
+  `useNavigation` subscribes). Memory implementations notify listeners synchronously on
+  traversal; the window-backed testing helper is a separate, jsdom-specific tool — don't
+  confuse the two memory names.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.

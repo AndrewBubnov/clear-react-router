@@ -11,6 +11,11 @@ history lives in the git log and the GitHub release notes.
   `shouldRetry(error, attempt)`; returning `false` stops retrying that failure
   (e.g. 401/403/404s are not retried), a throwing predicate counts as
   do-not-retry, and the route/global merge follows the existing fields.
+- **Memory history for `<Router>`.** New `history` prop (`RouterHistory`
+  seam; `browserHistory` default, `createMemoryHistory()` in-memory stack
+  with entries/index/log introspection) — navigation, Back/Forward and
+  blocker compensation run without touching the URL bar, for tests and
+  embedded hosts.
 
 ### Removed
 

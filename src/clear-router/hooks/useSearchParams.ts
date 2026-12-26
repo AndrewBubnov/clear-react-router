@@ -34,7 +34,7 @@ let searchParamsChainGeneration = routerConfig.resetGeneration;
 export const useSearchParams = (): UseSearchParamsReturn => {
 	const { useRouteDataSelector, useNavigate } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
-	const { search = window.location.search } = location;
+	const { search = router.runtime.getHistory().location().search ?? '' } = location;
 	const navigate = useNavigate();
 
 	const searchParams = useMemo(() => new URLSearchParams(search), [search]);

@@ -80,7 +80,9 @@ below):
   subtree `/section/*`), bracket params `[name]` (= `:name`),
   layout-only parents with an index child (`element` optional, `path: ''` serves the
   section URL), untyped path templates in `Link` (`path` + `params`) and `useNavigate`,
-  `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`.
+  `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`,
+  and an injectable session history (`<Router history={createMemoryHistory()}>` for in-memory
+  stacks in tests/embedded hosts; browser history by default).
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
   `revalidateOnFocus` / `revalidateOnReconnect` background revalidation,

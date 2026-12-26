@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
+import { browserHistory } from '../../utils/history';
 import { createPrefetch } from '../../runtime/prefetch';
 import { create } from '../../create';
 import { routerConfig } from '../../config/routerConfig';
@@ -28,6 +29,7 @@ const createMockRouterState = (): RouterState => ({
 	contextState: create<Record<string, unknown>>({}),
 	blockerState: create<BlockerState>('unblocked'),
 	blockedTargetState: create<Location | null>(null),
+	history: browserHistory,
 	lastCommittedLocation: undefined,
 	cacheSnapshotState: create<CacheSnapshot>([]),
 	loaderMap: new Map<string, LoaderStateItem>(),

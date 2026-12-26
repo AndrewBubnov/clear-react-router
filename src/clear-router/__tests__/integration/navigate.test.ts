@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useSyncExternalStore } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
+import { browserHistory } from '../../utils/history';
 import { createNavigate } from '../../runtime/navigate';
 import { createPublishRefresh } from '../../runtime/publish';
 import { createResetRouterState } from '../../runtime/resetRouterState';
@@ -33,6 +34,7 @@ const createMockRouterState = (): RouterState => ({
 	contextState: create<Record<string, unknown>>({}),
 	blockerState: create<BlockerState>('unblocked'),
 	blockedTargetState: create<Location | null>(null),
+	history: browserHistory,
 	lastCommittedLocation: undefined,
 	cacheSnapshotState: create<CacheSnapshot>([]),
 	loaderMap: new Map<string, LoaderStateItem>(),

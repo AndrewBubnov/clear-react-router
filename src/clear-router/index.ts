@@ -18,6 +18,7 @@ export { resetRouterState } from './hooks/resetRouterState';
 export { useRestoreScroll } from './hooks/useRestoreScroll';
 export { useCacheSnapshot } from './hooks/useCacheSnapshot';
 export { createRouter } from './creators/createRouter';
+export { browserHistory, createMemoryHistory } from './utils/history';
 export { lazy } from './utils/lazy';
 export type {
 	RouteItem,
@@ -26,7 +27,10 @@ export type {
 	Location,
 	RouterProps,
 	NavigationLocation,
+	MemoryHistory,
+	MemoryHistoryEntry,
 	PathParams,
+	RouterHistory,
 	Status,
 	CacheSnapshot,
 	CacheSnapshotEntry,

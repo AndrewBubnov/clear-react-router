@@ -1,5 +1,6 @@
-import { PropsWithChildren, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { PropsWithChildren, useLayoutEffect, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { router } from '../instance';
+import { browserHistory } from '../utils/history';
 import { useNavigation } from '../hooks/useNavigation';
 import { useRestoreRouteScroll } from '../hooks/useRestoreRouteScroll';
 import { useSetRouterConfig } from '../hooks/useSetRouterConfig';
@@ -25,6 +26,7 @@ export const Router = ({
 	defaultExternalCache,
 	context: initialContext,
 	isAnimated = false,
+	history,
 	defaultMinLoaderDuration = 0,
 	revalidateOnFocus = false,
 	revalidateOnReconnect = false,
@@ -76,7 +78,14 @@ export const Router = ({
 	useSetInitialContext(initialContext);
 	useRestoreRouteScroll(defaultScrollRestorationBehavior);
 	useReload();
-	useNavigation();
+	// Install the session history before useNavigation subscribes/navigates
+	// (layout effect: core commits read routerState.history from the first
+	// passive effect on).
+	const resolvedHistory = history ?? browserHistory;
+	useLayoutEffect(() => {
+		router.runtime.setHistory(resolvedHistory);
+	}, [resolvedHistory]);
+	useNavigation(resolvedHistory);
 
 	if (!routeItem) return renderElement(loadingContent ? defaultLoaderFallback : undefined);
 

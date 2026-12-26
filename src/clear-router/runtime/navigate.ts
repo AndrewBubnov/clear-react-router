@@ -340,8 +340,10 @@ export const createNavigate = (
 		// that already points at the current URL (initial load, Back/Forward) or an
 		// explicit replace may rewrite it; a push navigation must let the redirect
 		// push instead of overwriting the page the user came from.
+		const currentHistoryLocation = routerState.history.location();
 		const alreadyAtNextLocation =
-			window.location.pathname === nextLocation.pathname && window.location.search === nextLocation.search;
+			currentHistoryLocation.pathname === nextLocation.pathname &&
+			(currentHistoryLocation.search ?? '') === nextLocation.search;
 		const beforeLoadError = await beforeLoad(
 			nextItem,
 			nextLocation,

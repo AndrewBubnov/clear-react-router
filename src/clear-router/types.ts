@@ -104,6 +104,29 @@ export type Location = {
 
 export type CommittedLocation = { pathname: string; search: string };
 
+/** Session-history seam: the router reads/writes the location only through
+ * this object (browser default; memory implementation for tests/embedded). */
+export type RouterHistory = {
+	location(): Location;
+	push(url: string, state?: unknown): void;
+	replace(url: string, state?: unknown): void;
+	go(delta: number): void;
+	back?(): void;
+	forward?(): void;
+	listen(callback: () => void): () => void;
+};
+
+export type MemoryHistoryEntry = { pathname: string; search: string; state: unknown };
+
+/** In-memory `RouterHistory` with introspection for tests/devtools. */
+export type MemoryHistory = RouterHistory & {
+	back(): void;
+	forward(): void;
+	entries(): readonly MemoryHistoryEntry[];
+	index(): number;
+	log(): readonly string[];
+};
+
 export type BlockerState = 'blocked' | 'unblocked' | 'charged';
 
 export type BlockedTarget = Location & { replace?: boolean };
@@ -153,6 +176,8 @@ export type Retry = number | ObjectRetry | undefined;
 export type RouterProps = {
 	routes: RouteItem[];
 	isAnimated?: boolean;
+	/** Session-history implementation; defaults to the browser history. */
+	history?: RouterHistory;
 	defaultRetry?: Retry;
 	defaultStaleTime?: number;
 	/** `externalCache` fallback for routes that don't declare it. */
@@ -216,6 +241,7 @@ export type RouterState = {
 	contextState: Store<Record<string, unknown>>;
 	blockerState: Store<BlockerState>;
 	blockedTargetState: Store<BlockedTarget | null>;
+	history: RouterHistory;
 	lastCommittedLocation: CommittedLocation | undefined;
 	cacheSnapshotState: Store<CacheSnapshot>;
 	loaderMap: Map<string, LoaderStateItem>;
@@ -241,6 +267,10 @@ export type RouterType = {
 		subscribeRouteData(listener: (state: RouteData, prevState: RouteData) => void): () => void;
 		/** Internal: replace the router context object (testing utilities seed it after reset). */
 		setContextState(context: Record<string, unknown>): void;
+		/** Internal: the active session-history implementation. */
+		getHistory(): RouterHistory;
+		/** Internal: install the session-history implementation (`<Router history>` prop / testing setups). */
+		setHistory(history: RouterHistory): void;
 	};
 	hooks: {
 		useBlockerState(): ReturnType<typeof useGlobalState<BlockerState>>;
