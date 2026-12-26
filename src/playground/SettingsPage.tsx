@@ -108,7 +108,7 @@ const SettingsPage = () => {
 					</div>
 					<p className="pg-hint">
 						Switch on animated route transitions. The slider sets the duration for the next navigation
-						via a CSS variable on the page wrapper; reset returns to the browser default.
+						via a CSS variable on the root element; reset returns to the browser default.
 					</p>
 				</div>
 				<div className="pg-card">

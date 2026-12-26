@@ -1,4 +1,4 @@
-import { lazy, Suspense, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MantineProvider, type MantineTheme } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,22 +53,23 @@ const CacheVizSlot = ({ maxSlots }: { maxSlots: number }) => {
 const Shell = () => {
 	const { isAnimated, animationDuration, maxCacheSize, defaultPrefetch, minLoaderDuration, showCacheVisualizer } =
 		usePlaygroundSettings();
+	// The VT pseudo tree inherits custom properties from the root element, not
+	// from the named element — the duration variable must live on <html>.
+	useEffect(() => {
+		const rootStyle = document.documentElement.style;
+		if (animationDuration !== undefined) rootStyle.setProperty('--page-transition-duration', `${animationDuration}ms`);
+		else rootStyle.removeProperty('--page-transition-duration');
+		return () => {
+			rootStyle.removeProperty('--page-transition-duration');
+		};
+	}, [animationDuration]);
 	return (
 		<div className="pg-app">
 			{/* Remount on strategy change: Link's viewport/render effects attach at mount time only. */}
 			<PlaygroundNav key={defaultPrefetch} />
 			<main className="pg-content">
 				{showCacheVisualizer && <CacheVizSlot maxSlots={maxCacheSize} />}
-				<div
-					style={
-						{
-							viewTransitionName: 'page',
-							...(animationDuration !== undefined
-								? { '--page-transition-duration': `${animationDuration}ms` }
-								: {}),
-						} as CSSProperties
-					}
-				>
+				<div style={{ viewTransitionName: 'page' }}>
 					<Router
 						routes={playgroundRoutes}
 						isAnimated={isAnimated}
