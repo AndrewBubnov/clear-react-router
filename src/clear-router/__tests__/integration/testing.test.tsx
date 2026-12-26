@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { Router, createRouter, useLoaderState } from '../../index';
+import { Router, createRouter, createMemoryHistory, browserHistory, useLoaderState } from '../../index';
 import {
 	setupTestRouter,
-	createMemoryHistory,
+	createWindowHistory,
 	snapshot,
 	subscribe,
 	waitForLocation,
@@ -278,9 +278,9 @@ describe('testing subpath', () => {
 		}
 	});
 
-	it('memory history wraps window.history with an operation log', () => {
+	it('window history wraps window.history with an operation log', () => {
 		window.history.pushState({}, '', '/start');
-		const history = createMemoryHistory();
+		const history = createWindowHistory();
 		history.push('/next', { v: 1 });
 		expect(history.current()).toEqual({ pathname: '/next', search: '', state: { v: 1 } });
 		expect(history.length()).toBeGreaterThan(1);
@@ -289,5 +289,21 @@ describe('testing subpath', () => {
 		history.setCurrent('/elsewhere');
 		expect(window.location.pathname).toBe('/elsewhere');
 		expect(history.log()).toEqual(['push:/next', 'replace:/next?x=1']);
+	});
+
+	it('setupTestRouter installs a provided memory history and restores it on dispose', async () => {
+		const memory = createMemoryHistory('/start');
+		const routes = createRouter([{ path: '/about', element: <div>About</div> }]);
+		const handle = setupTestRouter({ routes, history: memory, initialUrl: '/seeded' });
+		try {
+			expect(router.runtime.getHistory()).toBe(memory);
+			expect(memory.location().pathname).toBe('/seeded');
+			await handle.navigate('/about');
+			expect(memory.location().pathname).toBe('/about');
+			expect(window.location.pathname).toBe('/');
+		} finally {
+			handle.dispose();
+		}
+		expect(router.runtime.getHistory()).toBe(browserHistory);
 	});
 });

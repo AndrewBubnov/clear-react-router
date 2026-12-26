@@ -6,16 +6,19 @@
  * the `waitFor*` helpers read the same store the hooks render from.
  *
  * This entry targets DOM test environments (jsdom, happy-dom, real
- * browsers): there is no env seam in this library, so memory history is
- * backed by `window.history`, and popstate handling still lives in a
- * mounted <Router>. Headless handles drive `navigate`/`invalidate`/
- * `prefetch` directly; rendered setups mount <Router> as usual on top of
- * the same singleton. This entry is never imported by the main bundle.
+ * browsers). `createWindowHistory` wraps `window.history` for suites driving
+ * a mounted <Router>; stack-based memory histories for the router itself
+ * come from the main entry (`createMemoryHistory`) and can be installed here
+ * via `setupTestRouter({ history })`. Headless handles drive
+ * `navigate`/`invalidate`/`prefetch` directly; rendered setups mount
+ * <Router> as usual on top of the same singleton. This entry is never
+ * imported by the main bundle.
  */
 import { router } from './instance';
 import { routerConfig } from './config/routerConfig';
+import { browserHistory } from './utils/history';
 import { resolveDefaultMaxCacheSize, splitPathAndSearch } from './utils/utils';
-import type { RouteData, RouteItem, RouterType, Status } from './types';
+import type { RouteData, RouteItem, RouterHistory, RouterType, Status } from './types';
 
 export type { RouteData };
 
@@ -125,7 +128,7 @@ const createSnapshotWaiters = (signal?: AbortSignal) => {
 /** Snapshot subscriptions that resolve on a matching publish or reject on timeout. */
 export const { waitForSnapshot, waitForLocation, waitForStatus } = createSnapshotWaiters();
 
-export type MemoryHistoryEntry = {
+export type WindowHistoryEntry = {
 	pathname: string;
 	search: string;
 	state: unknown;
@@ -138,9 +141,12 @@ export type MemoryHistoryEntry = {
  * (router-driven pushes are observed via `waitForLocation` instead).
  * `back`/`forward` traverse asynchronously like the real thing — await a
  * waiter (or a mounted <Router>'s popstate handling) for the result.
+ * (For a stack-based `RouterHistory` the router drives itself, use
+ * `createMemoryHistory` from the main entry under the same name this helper
+ * used to have — the rename keeps the two from being confused.)
  */
-export type MemoryHistory = {
-	current(): MemoryHistoryEntry;
+export type WindowHistory = {
+	current(): WindowHistoryEntry;
 	length(): number;
 	/** Operation log: `push:<url>` / `replace:<url>` / `back` / `forward`
 	 * for calls made through this helper. */
@@ -155,7 +161,7 @@ export type MemoryHistory = {
 	emitPopState(): void;
 };
 
-export const createMemoryHistory = (initialUrl?: string): MemoryHistory => {
+export const createWindowHistory = (initialUrl?: string): WindowHistory => {
 	const logArr: string[] = [];
 	if (initialUrl !== undefined) {
 		window.history.pushState(null, '', initialUrl);
@@ -197,8 +203,10 @@ export const createMemoryHistory = (initialUrl?: string): MemoryHistory => {
 export type SetupTestRouterOptions = {
 	/** Normalized routes (`createRouter([...])` result) registered for the test. */
 	routes: RouteItem[];
-	/** URL pushed before the reset; the current URL is kept when omitted. */
+	/** URL seeded before the reset; the current URL is kept when omitted. */
 	initialUrl?: string;
+	/** Session history installed for the test (e.g. `createMemoryHistory()` from the main entry); the previous history is restored on dispose. */
+	history?: RouterHistory;
 	/** Router context applied after the reset (reset restores the prop baseline first). */
 	context?: Record<string, unknown>;
 	/** Cache size for the test; defaults to the device-based size a mounted <Router> applies. */
@@ -229,9 +237,14 @@ export type TestRouterHandle = {
  */
 export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHandle => {
 	const previousConfig = { ...routerConfig };
+	const previousHistory = router.runtime.getHistory();
 	const previousUrl = window.location.href;
 	const previousHistoryState = window.history.state ?? null;
-	if (options.initialUrl !== undefined) window.history.pushState(null, '', options.initialUrl);
+	if (options.history) router.runtime.setHistory(options.history);
+	if (options.initialUrl !== undefined) {
+		if (options.history) options.history.replace(options.initialUrl, null);
+		else window.history.pushState(null, '', options.initialUrl);
+	}
 	router.runtime.resetRouterState();
 	if (options.context) router.runtime.setContextState(options.context);
 	routerConfig.configure({
@@ -249,7 +262,8 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		lifetime.abort();
 		// Restore the host URL and config before resetting, so the idle
 		// snapshot and the context baseline rebuild from the restored values.
-		window.history.replaceState(previousHistoryState, '', previousUrl);
+		router.runtime.setHistory(previousHistory);
+		if (previousHistory === browserHistory) window.history.replaceState(previousHistoryState, '', previousUrl);
 		const resetGenerationAtDispose = routerConfig.resetGeneration;
 		const currentConfig = routerConfig as unknown as Record<string, unknown>;
 		for (const key of Object.keys(currentConfig)) if (!(key in previousConfig)) delete currentConfig[key];

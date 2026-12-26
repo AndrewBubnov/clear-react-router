@@ -28,6 +28,10 @@ history lives in the git log and the GitHub release notes.
   `Link`/`navigate` path inference (including `useParams<'...'>()`) are gone;
   `path` + `params` keep working at runtime untyped. For compile-time route
   safety use Clear Safe Router.
+- **`createMemoryHistory` from `clear-react-router/testing` renamed to
+  `createWindowHistory`.** The name now belongs to the stack-based
+  `RouterHistory` implementation exported from the main entry; the
+  window-backed helper keeps its behavior under the new name.
 
 ## 3.2.2
 

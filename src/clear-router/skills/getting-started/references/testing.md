@@ -45,15 +45,21 @@ expect(snap.loaderState.data).toBe(/* ... */);
   `handle.prefetch` call the runtime directly; no React render needed.
   Global `snapshot()` / `subscribe(listener)` / `waitFor*` (same names,
   no handle) observe the same singleton.
+- **Custom history** — pass `history: createMemoryHistory()` (from the main
+  entry) to run the test on an in-memory stack instead of `window.history`
+  (`initialUrl` seeds it via replace); the previous history is restored on
+  dispose.
 
 ## Caveats
 
-- A **DOM test environment is required** (jsdom/happy-dom/browser): memory
-  history is backed by `window.history`. Session-history entries are not
-  enumerable through the History API, so `createMemoryHistory()` offers
+- A **DOM test environment is required** (jsdom/happy-dom/browser):
+  `createWindowHistory()` is backed by `window.history`. Session-history
+  entries are not enumerable through the History API, so it offers
   `current()` / `length()` / an own-operations `log()` instead of an entry
   list. `back()`/`forward()` traverse asynchronously like the real thing —
-  await a waiter for the result.
+  await a waiter for the result. (The stack-based `createMemoryHistory()`
+  from the main entry is the `RouterHistory` implementation for
+  `<Router history>` / `setupTestRouter({ history })` — different tool.)
 - **Popstate handling lives in a mounted `<Router>`** (`useNavigation`).
   Headless handles navigate imperatively; rendered setups mount `<Router>`
   as usual — both drive the same singleton, so mixing is fine.
