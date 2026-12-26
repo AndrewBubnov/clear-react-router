@@ -1586,3 +1586,9 @@ div[class*='inline-flex'] {
 	display: block;
 }
 
+/* Duration for the app-owned named page transition (Shell wrapper sets the
+   variable from Settings; unset falls back to the browser default). */
+::view-transition-group(page) {
+	animation-duration: var(--page-transition-duration, 0.25s);
+}
+

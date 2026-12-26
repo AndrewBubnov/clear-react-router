@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Skeleton, Slider, Switch, SegmentedControl } from '@mantine/core';
+import { Skeleton, Slider, Switch, Tooltip, Button, SegmentedControl } from '@mantine/core';
 import { Link } from '../clear-router/index';
 import { usePlaygroundSettings } from './usePlaygroundSettings';
 import NavLinkPresets from './NavLinkPresets';
@@ -32,6 +32,8 @@ const SettingsPage = () => {
 	const {
 		isAnimated,
 		setIsAnimated,
+		animationDuration,
+		setAnimationDuration,
 		maxCacheSize,
 		setMaxCacheSize,
 		showStatusBadge,
@@ -85,8 +87,29 @@ const SettingsPage = () => {
 							checked={isAnimated}
 							onChange={e => setIsAnimated(e.currentTarget.checked)}
 						/>
+						<div className="pg-inner-row">
+							<Tooltip label="Enable animated transitions to use this slider" disabled={isAnimated}>
+								<Slider
+									min={100}
+									max={2000}
+									step={10}
+									value={animationDuration ?? 500}
+									disabled={!isAnimated}
+									onChange={setAnimationDuration}
+									label={v => `${v}ms`}
+									labelAlwaysOn
+									thumbLabel="Animation duration in milliseconds"
+								/>
+							</Tooltip>
+							<Button onClick={() => setAnimationDuration(undefined)} disabled={!isAnimated} size="xs">
+								Reset
+							</Button>
+						</div>
 					</div>
-					<p className="pg-hint">Switch on animated route transitions.</p>
+					<p className="pg-hint">
+						Switch on animated route transitions. The slider sets the duration for the next navigation
+						via a CSS variable on the page wrapper; reset returns to the browser default.
+					</p>
 				</div>
 				<div className="pg-card">
 					<h2>Loader cache size</h2>

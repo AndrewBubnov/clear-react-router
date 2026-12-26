@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MantineProvider, type MantineTheme } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -51,7 +51,7 @@ const CacheVizSlot = ({ maxSlots }: { maxSlots: number }) => {
 };
 
 const Shell = () => {
-	const { isAnimated, maxCacheSize, defaultPrefetch, minLoaderDuration, showCacheVisualizer } =
+	const { isAnimated, animationDuration, maxCacheSize, defaultPrefetch, minLoaderDuration, showCacheVisualizer } =
 		usePlaygroundSettings();
 	return (
 		<div className="pg-app">
@@ -59,15 +59,26 @@ const Shell = () => {
 			<PlaygroundNav key={defaultPrefetch} />
 			<main className="pg-content">
 				{showCacheVisualizer && <CacheVizSlot maxSlots={maxCacheSize} />}
-				<Router
-					routes={playgroundRoutes}
-					isAnimated={isAnimated}
-					maxCacheSize={maxCacheSize}
-					defaultPrefetch={defaultPrefetch === 'auto' ? undefined : defaultPrefetch}
-					defaultMinLoaderDuration={minLoaderDuration}
-					enableCacheSnapshot={showCacheVisualizer}
-					context={{ queryClient }}
-				/>
+				<div
+					style={
+						{
+							viewTransitionName: 'page',
+							...(animationDuration !== undefined
+								? { '--page-transition-duration': `${animationDuration}ms` }
+								: {}),
+						} as CSSProperties
+					}
+				>
+					<Router
+						routes={playgroundRoutes}
+						isAnimated={isAnimated}
+						maxCacheSize={maxCacheSize}
+						defaultPrefetch={defaultPrefetch === 'auto' ? undefined : defaultPrefetch}
+						defaultMinLoaderDuration={minLoaderDuration}
+						enableCacheSnapshot={showCacheVisualizer}
+						context={{ queryClient }}
+					/>
+				</div>
 			</main>
 		</div>
 	);
