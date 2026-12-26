@@ -6,7 +6,7 @@ export type SettingsContextValue = PlaygroundSettings & {
 	setIsAnimated(value: boolean): void;
 	setAnimationDuration(value: number | undefined): void;
 	setMaxCacheSize(value: number): void;
-	setShowStatusBadge(value: boolean): void;
+	setUseMemoryHistory(value: boolean): void;
 	setShowCacheVisualizer(value: boolean): void;
 	setDefaultPrefetch(value: PrefetchSetting): void;
 	setMinLoaderDuration(value: number | undefined): void;

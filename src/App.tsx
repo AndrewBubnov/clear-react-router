@@ -51,8 +51,16 @@ const CacheVizSlot = ({ maxSlots }: { maxSlots: number }) => {
 };
 
 const Shell = () => {
-	const { isAnimated, animationDuration, maxCacheSize, defaultPrefetch, minLoaderDuration, showCacheVisualizer } =
-		usePlaygroundSettings();
+	const {
+		isAnimated,
+		animationDuration,
+		useMemoryHistory,
+		memoryHistory,
+		maxCacheSize,
+		defaultPrefetch,
+		minLoaderDuration,
+		showCacheVisualizer,
+	} = usePlaygroundSettings();
 	// The VT pseudo tree inherits custom properties from the root element, not
 	// from the named element — the duration variable must live on <html>.
 	useEffect(() => {
@@ -72,6 +80,7 @@ const Shell = () => {
 				<div style={{ viewTransitionName: 'page' }}>
 					<Router
 						routes={playgroundRoutes}
+						history={useMemoryHistory ? memoryHistory : undefined}
 						isAnimated={isAnimated}
 						maxCacheSize={maxCacheSize}
 						defaultPrefetch={defaultPrefetch === 'auto' ? undefined : defaultPrefetch}
@@ -87,8 +96,6 @@ const Shell = () => {
 
 const Status = () => {
 	const status = useRouteStatus();
-	const { showStatusBadge } = usePlaygroundSettings();
-	if (!showStatusBadge) return null;
 	return <span className={`status-badge pg-status-${status}`}>{status}</span>;
 };
 

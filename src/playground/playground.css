@@ -1592,3 +1592,10 @@ div[class*='inline-flex'] {
 	animation-duration: var(--page-transition-duration, 0.25s);
 }
 
+.pg-history-stack {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 10px 0;
+}
+

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { RouterProps } from '../clear-router/index';
+import { createMemoryHistory, type MemoryHistory, type RouterProps } from '../clear-router/index';
 import { SettingsContext } from './settings-context';
 import type { NavLinkAs } from './NavLinkAs';
 import { DEFAULT_MAX_CACHE_SIZE } from './constants';
@@ -8,7 +8,8 @@ export type PrefetchSetting = 'auto' | NonNullable<RouterProps['defaultPrefetch'
 
 export type PlaygroundSettings = {
 	isAnimated: boolean;
-	showStatusBadge: boolean;
+	useMemoryHistory: boolean;
+	memoryHistory: MemoryHistory;
 	showCacheVisualizer: boolean;
 	animationDuration: number | undefined;
 	maxCacheSize: number;
@@ -19,7 +20,10 @@ export type PlaygroundSettings = {
 
 export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }) => {
 	const [isAnimated, setIsAnimated] = useState(false);
-	const [showStatusBadge, setShowStatusBadge] = useState(true);
+	const [useMemoryHistory, setUseMemoryHistory] = useState(false);
+	const [memoryHistory] = useState(() =>
+		createMemoryHistory(`${window.location.pathname}${window.location.search}`)
+	);
 	const [showCacheVisualizer, setShowCacheVisualizer] = useState(true);
 	const [animationDuration, setAnimationDuration] = useState<number | undefined>(undefined);
 	const [maxCacheSize, setMaxCacheSize] = useState(DEFAULT_MAX_CACHE_SIZE);
@@ -29,13 +33,14 @@ export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }
 	const value = useMemo(
 		() => ({
 			isAnimated,
+			useMemoryHistory,
+			memoryHistory,
 			animationDuration,
 			maxCacheSize,
 			setIsAnimated,
+			setUseMemoryHistory,
 			setAnimationDuration,
 			setMaxCacheSize,
-			showStatusBadge,
-			setShowStatusBadge,
 			showCacheVisualizer,
 			setShowCacheVisualizer,
 			defaultPrefetch,
@@ -47,9 +52,10 @@ export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }
 		}),
 		[
 			isAnimated,
+			useMemoryHistory,
+			memoryHistory,
 			animationDuration,
 			maxCacheSize,
-			showStatusBadge,
 			showCacheVisualizer,
 			defaultPrefetch,
 			minLoaderDuration,
