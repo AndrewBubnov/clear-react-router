@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Router, Link, createRouter, createMemoryHistory, useBlocker } from '../../index';
+import { Router, Link, createRouter, createMemoryHistory, browserHistory, useBlocker } from '../../index';
+import { setupTestRouter } from '../../testing';
+import { router } from '../../instance';
 
 const routes = () =>
 	createRouter([
@@ -108,5 +110,61 @@ describe('memory history', () => {
 		await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 		expect(screen.getByText('Memory Form')).toBeInTheDocument();
 		expect(memory.location().pathname).toBe('/form');
+	});
+
+	it('restores the previous history on unmount so headless setups write to window again', async () => {
+		const memory = createMemoryHistory('/');
+		const { unmount } = render(<Router routes={routes()} history={memory} />);
+		await screen.findByText('Memory Home');
+
+		unmount();
+		router.runtime.resetRouterState();
+		expect(router.runtime.getHistory()).toBe(browserHistory);
+
+		const handle = setupTestRouter({
+			routes: createRouter([
+				{ path: '/a', element: <div>A</div> },
+				{ path: '/form', element: <div>Form</div> },
+			]),
+			initialUrl: '/a',
+		});
+		try {
+			await handle.navigate('/form');
+			expect(window.location.pathname).toBe('/form');
+			expect(memory.location().pathname).toBe('/');
+			expect(memory.log()).not.toContain('push:/form');
+		} finally {
+			handle.dispose();
+		}
+		// dispose restores the pre-setup URL (setup pushed /a, navigation pushed /form).
+		expect(window.location.pathname).toBe('/');
+	});
+
+	it('swaps histories when the prop changes and restores the browser one on unmount', async () => {
+		const first = createMemoryHistory('/');
+		const second = createMemoryHistory('/');
+		const { rerender, unmount } = render(<Router routes={routes()} history={first} />);
+		await screen.findByText('Memory Home');
+
+		rerender(<Router routes={routes()} history={second} />);
+		expect(router.runtime.getHistory()).toBe(second);
+
+		unmount();
+		expect(router.runtime.getHistory()).toBe(browserHistory);
+	});
+
+	it('does not clobber a history installed by a newer owner on unmount', async () => {
+		const memory = createMemoryHistory('/');
+		const replacement = createMemoryHistory('/');
+		const { unmount } = render(<Router routes={routes()} history={memory} />);
+		await screen.findByText('Memory Home');
+
+		// A newer owner (e.g. a test setup) replaced the installation while mounted.
+		router.runtime.setHistory(replacement);
+		unmount();
+		expect(router.runtime.getHistory()).toBe(replacement);
+
+		// Leave the singleton clean for the next test.
+		router.runtime.setHistory(browserHistory);
 	});
 });

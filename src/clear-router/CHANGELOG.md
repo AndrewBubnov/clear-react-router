@@ -15,7 +15,8 @@ history lives in the git log and the GitHub release notes.
   seam; `browserHistory` default, `createMemoryHistory()` in-memory stack
   with entries/index/log introspection) — navigation, Back/Forward and
   blocker compensation run without touching the URL bar, for tests and
-  embedded hosts.
+  embedded hosts. Unmounting `<Router>` restores the history it replaced, so
+  a disposed test app cannot keep swallowing headless navigations.
 
 ### Removed
 

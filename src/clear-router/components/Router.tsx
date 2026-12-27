@@ -83,7 +83,18 @@ export const Router = ({
 	// passive effect on).
 	const resolvedHistory = history ?? browserHistory;
 	useLayoutEffect(() => {
+		const previousHistory = router.runtime.getHistory();
 		router.runtime.setHistory(resolvedHistory);
+		return () => {
+			// The router is a singleton: an installation left behind on unmount
+			// would keep swallowing headless writes (navigate/setupTestRouter)
+			// long after this <Router> is gone. Restore the previous history —
+			// but only if ours is still active; a newer owner (remount, test
+			// setup) that replaced it must not be clobbered by this teardown.
+			if (router.runtime.getHistory() === resolvedHistory) {
+				router.runtime.setHistory(previousHistory);
+			}
+		};
 	}, [resolvedHistory]);
 	useNavigation(resolvedHistory);
 

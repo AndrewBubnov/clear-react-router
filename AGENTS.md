@@ -124,9 +124,13 @@ Single maintainer project — keep changes small, consistent and verified.
   values make headless tests cache differently from the app.
 - **History seam**: core reads/writes the location only through `RouterState.history`
   (`browserHistory` default; `<Router history>` installs it via layout effect before
-  `useNavigation` subscribes). Memory implementations notify listeners synchronously on
-  traversal; the window-backed testing helper is a separate, jsdom-specific tool — don't
-  confuse the two memory names.
+  `useNavigation` subscribes). Unmount restores the history the effect replaced — only
+  if its own installation is still active (a newer owner is never clobbered) — so a
+  disposed memory history cannot keep swallowing headless `setupTestRouter` writes;
+  `resetRouterState()` deliberately does not touch the installation (a mounted Router
+  owns it). Memory implementations notify listeners synchronously on traversal; the
+  window-backed testing helper is a separate, jsdom-specific tool — don't confuse the
+  two memory names.
 - **Abortable waits**: `minLoaderDuration` and retry backoff waits take the flight/navigation
   signal. Abort clears the timeout and resolves early so superseded navigation promises settle
   immediately with no orphaned timers.
