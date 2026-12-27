@@ -37,10 +37,16 @@ const { state, process, reset } = useBlocker(() => dirty);
 ```
 
 The callback receives `{ location, nextLocation, context }` and returns whether navigation
-should be blocked — re-evaluated on every render, so plain booleans work. When armed,
-the next navigation (links, programmatic, browser Back) suspends; show a dialog on
-`state === 'blocked'`, then `process()` to continue to the target or `reset()` to stay
-armed. Use for dirty forms. Prefer one armed blocker per screen (shared singleton state).
+should be blocked. It is evaluated on render to arm (`charged`, with `nextLocation` null),
+and again at every navigation attempt with the candidate target — so destination-aware
+predicates work: `nextLocation?.pathname === '/checkout'` blocks only that target, and
+`dirty && nextLocation?.pathname !== '/safe'` lets the escape through untouched. Once
+blocked, the attempt stays blocked until `process()`/`reset()` (re-evaluation against the
+known target does not release it), and `process()` completes the original navigation
+without re-blocking it. When armed, the next navigation (links, programmatic, browser
+Back) suspends; show a dialog on `state === 'blocked'`, then `process()` to continue to
+the target or `reset()` to stay armed. Use for dirty forms. Prefer one armed blocker per
+screen (shared singleton state).
 If several are mounted, the last-mounted one owns the shared state; unmounting it clears
 its pending target and falls back to the last remaining mounted blocker. Unmounting a
 lower blocker or changing its callback never releases the owner's block, and only the

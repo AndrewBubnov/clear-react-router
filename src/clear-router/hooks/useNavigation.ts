@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router } from '../instance';
+import { evaluateBlocker } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
 
 const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
@@ -112,8 +113,17 @@ export const useNavigation = (history: RouterHistory) => {
 			const committedLocation = router.runtime.getLastCommittedLocation();
 			const prevLocation = committedLocation && { ...committedLocation };
 
-			if (blockerState === 'charged' || blockerState === 'blocked') {
-				if (blockerState === 'charged') await navigate({ ...newLocation, prevLocation });
+			// Attempt-time verdict for this candidate — destination-aware
+			// predicates (block only /checkout, allow /safe) are invisible to
+			// the render-time armed state; fall back to it when no owner is
+			// mounted. A confirmed (bypassed) navigation passes here too.
+			const verdict = blockerState === 'blocked' ? null : evaluateBlocker(newLocation);
+			const shouldBlockAttempt = blockerState === 'blocked' || (verdict ?? blockerState === 'charged');
+			if (shouldBlockAttempt) {
+				// Let navigate() register the block + target (it re-evaluates
+				// and refuses) — unless already blocked, where it keeps the
+				// first target untouched.
+				if (blockerState !== 'blocked') await navigate({ ...newLocation, prevLocation });
 				// The history already moved; traverse back to the origin entry.
 				// When the implementation exposes its actual index (memory),
 				// the compensation delta is exact — origin index minus

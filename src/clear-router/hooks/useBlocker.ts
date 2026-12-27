@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
 import { useLocation } from './useLocation';
-import { BlockerState, Location, SetStateFn } from '../types';
+import { blockerBypassRef, blockerEvaluatorRef } from '../config/routerConfig';
+import { BlockerCallback, BlockerState, Location, SetStateFn } from '../types';
 
 type UseBlockerReturnValue = {
 	state: BlockerState;
@@ -9,13 +10,17 @@ type UseBlockerReturnValue = {
 	reset(): void;
 };
 
-type BlockerCallback = {
-	location: Location;
-	nextLocation: Location | null;
-	context: Record<string, unknown>;
+type BlockerOwner = {
+	shouldBlock: boolean;
+	/** Attempt-time evaluation: this owner's latest callback against a candidate target. */
+	evaluate: (nextLocation: Location) => boolean;
 };
 
-type BlockerOwner = { shouldBlock: boolean };
+/** Point the core's attempt-time registry at the topmost owner (or clear it). */
+const syncTopBlockerEvaluator = () => {
+	const top = blockerOwners[blockerOwners.length - 1];
+	blockerEvaluatorRef.current = top ? nextLocation => top.evaluate(nextLocation) : null;
+};
 
 // The last-mounted blocker owns the shared state ("last mounted wins"). Keep the
 // mounted instances in order so removing or updating a lower one cannot release
@@ -29,7 +34,7 @@ const applyTopBlocker = (setBlockerState: SetStateFn<BlockerState>, setNextLocat
 	setNextLocation(null);
 };
 
-export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBlockerReturnValue => {
+export const useBlocker = (blockerFn: BlockerCallback): UseBlockerReturnValue => {
 	const {
 		hooks: { useBlockerState, useContextState, useBlockedTargetState },
 		runtime: { navigate },
@@ -45,34 +50,59 @@ export const useBlocker = (blockerFn: (args: BlockerCallback) => boolean): UseBl
 	const shouldBlock = blockerFn(args);
 	// The owner object is stable for the component's lifetime; effects update its
 	// latest decision after commit so an aborted render never mutates the stack.
-	const ownerRef = useRef<BlockerOwner>({ shouldBlock });
+	// `evaluate` starts from this render's values and is refreshed by the update
+	// effect below — the core only ever reads it through the registry that the
+	// same effects maintain for the topmost owner.
+	const ownerRef = useRef<BlockerOwner>({
+		shouldBlock,
+		evaluate: nextLocation => blockerFn({ location, nextLocation, context }),
+	});
 
 	useEffect(() => {
 		const owner = ownerRef.current;
 		blockerOwners.push(owner);
 		applyTopBlocker(setBlockerState, setNextLocation);
+		syncTopBlockerEvaluator();
 		return () => {
 			const index = blockerOwners.lastIndexOf(owner);
 			if (index === -1) return;
 			const wasTop = index === blockerOwners.length - 1;
 			blockerOwners.splice(index, 1);
-			if (wasTop) applyTopBlocker(setBlockerState, setNextLocation);
+			if (wasTop) {
+				applyTopBlocker(setBlockerState, setNextLocation);
+				syncTopBlockerEvaluator();
+			}
 		};
 	}, [setBlockerState, setNextLocation]);
 
 	useEffect(() => {
 		const owner = ownerRef.current;
 		owner.shouldBlock = shouldBlock;
-		if (blockerOwners[blockerOwners.length - 1] === owner) applyTopBlocker(setBlockerState, setNextLocation);
-	}, [setBlockerState, setNextLocation, shouldBlock]);
+		owner.evaluate = nextLocation => blockerFn({ location, nextLocation, context });
+		if (blockerOwners[blockerOwners.length - 1] === owner) {
+			syncTopBlockerEvaluator();
+			// A blocked attempt is sticky: re-evaluating the predicate against
+			// the now-known target (destination predicates flip exactly here)
+			// must not release it — only process()/reset() settle a block.
+			if (blockerState !== 'blocked') applyTopBlocker(setBlockerState, setNextLocation);
+		}
+	}, [setBlockerState, setNextLocation, shouldBlock, blockerState, blockerFn, location, context]);
 
 	const processHandler = useCallback(async () => {
 		if (blockerOwners[blockerOwners.length - 1] !== ownerRef.current) return;
 		if (!nextLocation) return;
 		const target = nextLocation;
 		setBlockerState('unblocked');
-		await navigate(target);
-		setNextLocation(null);
+		// The confirmed navigation bypasses attempt-time re-evaluation (the
+		// predicate would block it all over again) — including any redirect
+		// the confirmed target itself launches while it settles.
+		blockerBypassRef.current = true;
+		try {
+			await navigate(target);
+		} finally {
+			blockerBypassRef.current = false;
+			setNextLocation(null);
+		}
 	}, [navigate, nextLocation, setBlockerState, setNextLocation]);
 
 	const resetHandler = useCallback(() => {

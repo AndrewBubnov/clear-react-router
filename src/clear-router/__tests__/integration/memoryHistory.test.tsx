@@ -170,6 +170,55 @@ describe('memory history', () => {
 		expect(screen.getByTestId('repeated-form-input')).toHaveValue('unsaved');
 	});
 
+	it('blocks a destination-matched traversal and compensates back to the origin', async () => {
+		function DestinationHome() {
+			const { state, process, reset } = useBlocker(({ nextLocation }) => nextLocation?.pathname === '/checkout');
+			return (
+				<div>
+					<h1>Dest Home</h1>
+					<span data-testid="dest-pop-state">{state}</span>
+					<button data-testid="dest-pop-process" onClick={process}>
+						Process
+					</button>
+					<button data-testid="dest-pop-reset" onClick={reset}>
+						Reset
+					</button>
+				</div>
+			);
+		}
+		const destRoutes = createRouter([
+			{ path: '/', element: <DestinationHome /> },
+			{
+				path: '/checkout',
+				element: (
+					<div>
+						<h1>Checkout Page</h1>
+						<Link to="/">Home</Link>
+					</div>
+				),
+			},
+		]);
+		const memory = createMemoryHistory('/checkout');
+		render(<Router routes={destRoutes} history={memory} />);
+		await screen.findByText('Checkout Page');
+
+		fireEvent.click(screen.getByText('Home'));
+		await screen.findByText('Dest Home');
+		expect(memory.index()).toBe(1);
+
+		// Back traverses onto /checkout — the destination predicate must
+		// intercept at attempt time and compensate back to the origin entry.
+		memory.back();
+		expect(await screen.findByTestId('dest-pop-state')).toHaveTextContent('blocked');
+		await waitFor(() => expect(memory.location().pathname).toBe('/'));
+		expect(memory.index()).toBe(1);
+		expect(screen.getByText('Dest Home')).toBeInTheDocument();
+
+		fireEvent.click(screen.getByTestId('dest-pop-process'));
+		expect(await screen.findByText('Checkout Page')).toBeInTheDocument();
+		expect(memory.location().pathname).toBe('/checkout');
+	});
+
 	it('restores the previous history on unmount so headless setups write to window again', async () => {
 		const memory = createMemoryHistory('/');
 		const { unmount } = render(<Router routes={routes()} history={memory} />);

@@ -133,6 +133,14 @@ export type MemoryHistory = RouterHistory & {
 
 export type BlockerState = 'blocked' | 'unblocked' | 'charged';
 
+export type BlockerCallbackArgs = {
+	location: Location;
+	nextLocation: Location | null;
+	context: Record<string, unknown>;
+};
+
+export type BlockerCallback = (args: BlockerCallbackArgs) => boolean;
+
 export type BlockedTarget = Location & { replace?: boolean };
 
 export type CacheReason = 'navigation' | 'prefetch' | 'invalidate' | 'polling';

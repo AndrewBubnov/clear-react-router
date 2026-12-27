@@ -138,6 +138,66 @@ const multiBlockerRoutes = () =>
 		{ path: '/other', element: <div>Other page</div> },
 	]);
 
+const DestinationBlockerPage = () => {
+	const { state, process, reset } = useBlocker(({ nextLocation }) => nextLocation?.pathname === '/checkout');
+	return (
+		<div>
+			<span data-testid="dest-state">{state}</span>
+			<Link to="/checkout" data-testid="to-checkout">
+				Checkout
+			</Link>
+			<Link to="/other" data-testid="dest-to-other">
+				Other
+			</Link>
+			<button data-testid="dest-process" onClick={process}>
+				Process
+			</button>
+			<button data-testid="dest-reset" onClick={reset}>
+				Reset
+			</button>
+		</div>
+	);
+};
+
+const destinationRoutes = () =>
+	createRouter([
+		{ path: '/', element: <DestinationBlockerPage /> },
+		{ path: '/checkout', element: <div>Checkout page</div> },
+		{ path: '/other', element: <div>Other page</div> },
+	]);
+
+const SafeBlockerPage = () => {
+	const [dirty, setDirty] = useState(false);
+	const { state, process, reset } = useBlocker(
+		({ nextLocation }) => dirty && nextLocation?.pathname !== '/safe'
+	);
+	return (
+		<div>
+			<span data-testid="safe-state">{state}</span>
+			<input data-testid="safe-input" value={dirty ? 'x' : ''} onChange={e => setDirty(e.target.value.length > 0)} />
+			<Link to="/safe" data-testid="to-safe">
+				Safe
+			</Link>
+			<Link to="/other" data-testid="safe-to-other">
+				Other
+			</Link>
+			<button data-testid="safe-process" onClick={process}>
+				Process
+			</button>
+			<button data-testid="safe-reset" onClick={reset}>
+				Reset
+			</button>
+		</div>
+	);
+};
+
+const safeRoutes = () =>
+	createRouter([
+		{ path: '/', element: <SafeBlockerPage /> },
+		{ path: '/safe', element: <div>Safe page</div> },
+		{ path: '/other', element: <div>Other page</div> },
+	]);
+
 describe('useBlocker', () => {
 	beforeEach(() => {
 		resetRouterState();
@@ -318,6 +378,72 @@ describe('useBlocker', () => {
 
 			expect(window.location.pathname).toBe('/login');
 			expect(window.history.length).toBe(lengthBefore);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'blocks by destination only when the target matches',
+		async () => {
+			render(<Router routes={destinationRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('dest-state')).toHaveTextContent('unblocked'));
+
+			// A non-matching target is not intercepted.
+			fireEvent.click(screen.getByTestId('dest-to-other'));
+			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'intercepts navigation to the blocked destination and process() completes it',
+		async () => {
+			render(<Router routes={destinationRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('dest-state')).toHaveTextContent('unblocked'));
+
+			fireEvent.click(screen.getByTestId('to-checkout'));
+			await waitFor(() => expect(screen.getByTestId('dest-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('Checkout page')).not.toBeInTheDocument();
+			expect(window.location.pathname).toBe('/');
+
+			fireEvent.click(screen.getByTestId('dest-process'));
+			await waitFor(() => expect(screen.getByText('Checkout page')).toBeInTheDocument());
+			expect(window.location.pathname).toBe('/checkout');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'lets an allowed destination through a dirty blocker without a spurious block',
+		async () => {
+			render(<Router routes={safeRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('safe-state')).toHaveTextContent('unblocked'));
+
+			fireEvent.change(screen.getByTestId('safe-input'), { target: { value: 'x' } });
+			await waitFor(() => expect(screen.getByTestId('safe-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('to-safe'));
+			await waitFor(() => expect(screen.getByText('Safe page')).toBeInTheDocument());
+			expect(window.location.pathname).toBe('/safe');
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'still blocks other destinations from a dirty blocker with an allowed escape',
+		async () => {
+			render(<Router routes={safeRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('safe-state')).toHaveTextContent('unblocked'));
+
+			fireEvent.change(screen.getByTestId('safe-input'), { target: { value: 'x' } });
+			await waitFor(() => expect(screen.getByTestId('safe-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('safe-to-other'));
+			await waitFor(() => expect(screen.getByTestId('safe-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('Other page')).not.toBeInTheDocument();
+
+			fireEvent.click(screen.getByTestId('safe-process'));
+			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
 		},
 		TEST_TIMEOUT
 	);

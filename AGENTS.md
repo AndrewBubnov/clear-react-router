@@ -177,7 +177,15 @@ Single maintainer project — keep changes small, consistent and verified.
   landing is swallowed via an expected-URL queue. When the history exposes its actual
   `index()` (memory), the delta is origin-minus-destination from the real indices —
   the modelled URL stack (`useNavigation`) is only the fallback, because it cannot tell
-  a Forward to `/a` from a Back to `/a` when both neighbours share a URL.
+  a Forward to `/a` from a Back to `/a` when both neighbours share a URL. The owner's
+  callback is also evaluated at attempt time (`evaluateBlocker`/`blockerEvaluatorRef` in
+  `routerConfig`, registered by `useBlocker` effects for the topmost owner): render-time
+  evaluation only arms (`nextLocation` is null there), so destination-aware predicates
+  decide in `navigate()`/the popstate handler against the candidate. A blocked attempt is
+  sticky until `process()`/`reset()`/owner-unmount — predicate flips caused by the
+  now-known target must not release it (the update effect skips `applyTopBlocker` while
+  `blocked`); `process()` sets `blockerBypassRef` while its navigation settles so the
+  confirmed target (and its redirects) are not re-blocked.
 - **Stateful action runs ignore stale completions**: both stateful action hooks (`useRouteActionState`,
   `useSubmitAction`) share `useActionAttempts`, which keeps a monotonic attempt ref; only the latest
   attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks outside `useAction`

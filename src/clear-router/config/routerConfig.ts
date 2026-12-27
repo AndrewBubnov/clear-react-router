@@ -1,5 +1,5 @@
 import { STANDARD_PREFETCH_DELAY } from '../constants';
-import { ClientRouteItem, RouterProps } from '../types';
+import { ClientRouteItem, Location, RouterProps } from '../types';
 
 type CacheSnapshotTrackingListener = () => void;
 // Weak refs keep test-created router instances collectable: a dead instance
@@ -51,6 +51,35 @@ class RouterConfig {
 }
 
 export const routerConfig = new RouterConfig();
+
+/** @internal Attempt-time blocker check registered by the topmost mounted
+ * `useBlocker` owner (effects only, so aborted renders never register).
+ * Render-time evaluation can only arm the blocker generically
+ * (`nextLocation` is null then), so destination-aware predicates —
+ * block only `/checkout`, allow `/safe` — are decided here, per attempt,
+ * with the candidate target. `null` means no owner is mounted. */
+export const blockerEvaluatorRef: { current: ((nextLocation: Location) => boolean) | null } = { current: null };
+
+/** @internal Set while a confirmed blocked navigation (`process()`) is in
+ * flight: attempt checks pass for it and for redirects it launches, instead
+ * of re-evaluating the predicate and blocking the confirmed target again. */
+export const blockerBypassRef = { current: false };
+
+/** @internal The attempt-time decision shared by `navigate()` and the
+ * popstate handler: `null` when no owner is mounted (callers fall back to
+ * the armed state), `false` under bypass, otherwise the owner's verdict
+ * for this candidate. A throwing predicate fails closed (blocks) —
+ * silently letting a dirty form navigate away would be worse. */
+export const evaluateBlocker = (nextLocation: Location): boolean | null => {
+	if (blockerBypassRef.current) return false;
+	const evaluate = blockerEvaluatorRef.current;
+	if (!evaluate) return null;
+	try {
+		return evaluate(nextLocation);
+	} catch {
+		return true;
+	}
+};
 
 /** Monotonic navigation generation, bumped by every navigate() and reset.
  * Background publishers and flight-scoped callbacks capture it when their

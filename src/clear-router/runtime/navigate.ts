@@ -3,7 +3,7 @@ import { navigationSeqRef, type PublishRefresh } from './publish';
 import { createCommitState } from '../utils/commitState';
 import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
-import { routerConfig } from '../config/routerConfig';
+import { evaluateBlocker, routerConfig } from '../config/routerConfig';
 import { findRoute } from '../utils/findRoute';
 import {
 	getParams,
@@ -298,12 +298,17 @@ export const createNavigate = (
 
 	const checkBlocked = (nextLocation: BlockedTarget) => {
 		const currentState = blockerState.getState();
-		if (currentState === 'charged') {
-			blockerState.setState('blocked');
-			blockedTargetState.setState(nextLocation);
-			return true;
-		}
-		return currentState === 'blocked';
+		// A blocked attempt is sticky until process()/reset(): every further
+		// attempt is refused and the first target is kept.
+		if (currentState === 'blocked') return true;
+		// Attempt-time verdict from the mounted owner's callback (destination-
+		// aware predicates are invisible at render time, where nextLocation
+		// is still null). No owner mounted: fall back to the armed state.
+		const verdict = evaluateBlocker(nextLocation);
+		if (!(verdict ?? currentState === 'charged')) return false;
+		blockerState.setState('blocked');
+		blockedTargetState.setState(nextLocation);
+		return true;
 	};
 
 	const clearCurrentGcTimeout = (routeItem: RouteItem | undefined, location: Location) => {

@@ -50,6 +50,14 @@ history lives in the git log and the GitHub release notes.
   values are now normalized to `Error` at the guard, loader and action
   boundaries (real `Error`s pass through by identity); `shouldRetry` also
   receives the normalized error.
+- **Blockers can decide by destination.** The `useBlocker` callback used to
+  be evaluated only at render time, when `nextLocation` is still `null` —
+  block-only-`/checkout` could never arm, and an allowed escape target was
+  stopped before the predicate could allow it. The topmost owner's callback
+  is now also evaluated at every navigation attempt (links, programmatic
+  and Back/Forward alike) with the candidate target; a blocked attempt
+  stays blocked until `process()`/`reset()`, and `process()` completes the
+  confirmed navigation (redirects included) without re-blocking it.
 
 ## 3.2.2
 
