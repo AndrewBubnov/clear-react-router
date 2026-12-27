@@ -908,6 +908,25 @@ describe('path params', () => {
 		TEST_TIMEOUT
 	);
 
+	it('ignores to entirely — including its query — when path is given', () => {
+		// The types forbid passing both (see components.check.ts); the cast
+		// simulates an untyped (JS) consumer. `path` wins wholesale: the
+		// query embedded in `to` must not leak into the href, while an
+		// explicit `search` prop still applies.
+		const bothProps = ({ path: '/form', to: '/a?foo=1', 'data-testid': 'both-link' }) as unknown as LinkProps;
+		const view = render(<Link {...bothProps}>Both</Link>);
+		expect(screen.getByTestId('both-link')).toHaveAttribute('href', '/form');
+
+		const bothPropsWithSearch = ({
+			path: '/form',
+			to: '/a?foo=1',
+			search: '?bar=2',
+			'data-testid': 'both-link',
+		}) as unknown as LinkProps;
+		view.rerender(<Link {...bothPropsWithSearch}>Both</Link>);
+		expect(screen.getByTestId('both-link')).toHaveAttribute('href', '/form?bar=2');
+	});
+
 });
 });
 

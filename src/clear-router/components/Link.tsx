@@ -34,15 +34,10 @@ export type ElementProps<T extends HTMLElement = HTMLElement> = {
 	'aria-busy'?: boolean;
 } & Record<`data-${string}` | `aria-${string}`, unknown>;
 
-export type LinkProps<T extends HTMLElement = HTMLAnchorElement> = Omit<
+type LinkCommonProps<T extends HTMLElement> = Omit<
 	AnchorHTMLAttributes<HTMLAnchorElement>,
 	'href' | 'onClick' | 'style' | 'className'
 > & {
-	/** URL to navigate to. Mutually exclusive with `path` at runtime — `path` wins when given. */
-	to?: string;
-	/** Route pattern to interpolate `params` into (runtime form, untyped). */
-	path?: string;
-	params?: PathParams;
 	search?: string | SearchObject;
 	state?: unknown;
 	/** Rewrite the current history entry instead of pushing a new one. */
@@ -57,8 +52,20 @@ export type LinkProps<T extends HTMLElement = HTMLAnchorElement> = Omit<
 	beforeNavigate?(): Promise<void>;
 	style?: CSSProperties | ((arg: ElementState) => CSSProperties);
 	exact?: boolean;
-} &
-	Record<`data-${string}` | `aria-${string}`, unknown>;
+} & Record<`data-${string}` | `aria-${string}`, unknown>;
+
+/**
+ * Destination is either-or: a raw URL in `to`, or a route pattern in `path`
+ * (with `params` to interpolate into it, runtime form, untyped). The
+ * counterpart fields are `never` in each branch, so passing both — or
+ * `params` with `to` — is a compile error, not a silent half-merge where
+ * `path` takes the pathname but `to` still contributes its query.
+ */
+type LinkDestinationProps =
+	| { to?: string; path?: never; params?: never }
+	| { path?: string; to?: never; params?: PathParams };
+
+export type LinkProps<T extends HTMLElement = HTMLAnchorElement> = LinkCommonProps<T> & LinkDestinationProps;
 
 const defaultAs = (props: ElementProps<HTMLAnchorElement>) => <a {...props} />;
 
@@ -87,13 +94,17 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	...rest
 }: LinkProps<T>): ReactElement => {
 	// A query may ride in `to` ('/items?filter=x'); the `search` prop, when
-	// given, takes precedence over the query embedded in `to`.
+	// given, takes precedence over the query embedded in `to`. With `path`
+	// given, `to` is ignored wholesale (the types forbid the combination;
+	// untyped consumers get the same rule): its embedded query does not leak
+	// into the href either — only an explicit `search` prop applies.
 	const [toPathname, toSearch] = splitPathAndSearch(to ?? '');
 
 	warnIfLinkParamsWithoutPath(to ?? '', path !== undefined, params !== undefined);
 	const pathname = path !== undefined ? interpolatePath(path, params ?? {}) : toPathname;
+	const embeddedSearch = path === undefined ? toSearch : '';
 	const searchString =
-		search === undefined ? toSearch : typeof search === 'object' ? formatSearchObject(search) : search;
+		search === undefined ? embeddedSearch : typeof search === 'object' ? formatSearchObject(search) : search;
 
 	const { useRouteDataSelector } = router.hooks;
 

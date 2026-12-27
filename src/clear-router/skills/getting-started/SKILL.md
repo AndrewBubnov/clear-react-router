@@ -191,10 +191,11 @@ below):
 - **Aborts are automatic.** Each navigation has one signal, passed to the loader;
   superseding a navigation cancels the previous flight. Do not create your own
   `AbortController` for loaders.
-- **`Link` params ride on `path`, not `to`.** With a bare `to` the `params` prop is
-  ignored and the href keeps the raw pattern (`/tasks/:taskId`); the type system
-  rejects the mix, and a dev warning fires once for untyped usage. Never silence
-  that error with a cast — switch to `path`.
+- **`Link` params ride on `path`, not `to`.** Destinations are either-or
+  (`to` XOR `path` + `params`; the types reject every mix). With a bare `to`
+  the `params` prop is ignored and the href keeps the raw pattern
+  (`/tasks/:taskId`); a dev warning fires once for untyped usage. Never
+  silence that error with a cast — switch to `path`.
 - **`<Router routes={...}>` takes the output of `createRouter`.** Raw route objects
   lack `pattern`, so nothing ever matches — a blank first render, and the first
   navigation throws. The type system rejects them; a dev warning fires once for

@@ -32,7 +32,10 @@ history lives in the git log and the GitHub release notes.
   `Link`/`navigate` path inference are gone; `path` + `params` keep working
   at runtime untyped, and `useParams<T>` now requires `T` to be an object
   shape, so the old `useParams<'...'>()` path-literal form is a compile
-  error at migration rather than a runtime crash. For compile-time route
+  error at migration rather than a runtime crash. `Link`'s `to`/`path`/
+  `params` are mutually exclusive at the type level again (passing both
+  is a compile error; untyped consumers keep the runtime rule — `path`
+  wins and `to`, query included, is ignored). For compile-time route
   safety use Clear Safe Router.
 - **`createMemoryHistory` from `clear-react-router/testing` renamed to
   `createWindowHistory`.** The name now belongs to the stack-based
