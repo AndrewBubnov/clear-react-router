@@ -1,5 +1,5 @@
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
-import { getPartialLoaderArgs, sleep, toCacheKey } from '../utils/utils';
+import { getPartialLoaderArgs, sleep, toCacheKey, toError } from '../utils/utils';
 import { routerConfig } from '../config/routerConfig';
 import { LoadingPromise, Retry, RevalidateCacheArgs, RouteItem, RouterState } from '../types';
 
@@ -229,11 +229,16 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				return { data: result, error: null };
 			} catch (error) {
 				if (effectiveSignal.aborted || !isOwner() || gen !== generation) return null;
+				// Normalize at the boundary: callers (and shouldRetry) decide
+				// failure by truthiness/instanceof, so a falsy throw must
+				// become a real Error here — the one place loader failures
+				// are minted for navigation, invalidate and polling alike.
+				const loaderError = toError(error);
 				const retry = getRetry(routeItem);
 				let shouldRetry = true;
 				if (retry?.shouldRetry) {
 					try {
-						shouldRetry = retry.shouldRetry(error as Error, retried + 1);
+						shouldRetry = retry.shouldRetry(loaderError, retried + 1);
 					} catch {
 						shouldRetry = false;
 					}
@@ -253,7 +258,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 					// would then be discarded as 'not owner'. Await keeps the finally after the chain.
 					return await revalidateCache({ routeItem, location, signal, force, reason }, retried + 1, gen);
 				} else {
-					return { data: null, error };
+					return { data: null, error: loaderError };
 				}
 			} finally {
 				if (isOwner()) {

@@ -126,6 +126,25 @@ export const isDev = () => {
 	}
 };
 
+/**
+ * Normalize an arbitrary thrown value at a user-code boundary (guard,
+ * loader, action) into a real Error. JavaScript allows throwing anything —
+ * `Promise.reject()`, `throw null/false/''` — and downstream code decides
+ * "did it fail?" by truthiness, so a falsy throw would otherwise read as
+ * success (a denied guard letting the navigation through). Errors pass
+ * through by identity; everything else is wrapped by its String() form.
+ * Never throws itself: a hostile toString falls back to a generic message.
+ */
+export const toError = (error: unknown): Error => {
+	if (error instanceof Error) return error;
+	if (typeof error === 'string') return new Error(error);
+	try {
+		return new Error(String(error));
+	} catch {
+		return new Error('Unknown error');
+	}
+};
+
 // Resolves early on abort; callers re-check their signal or sequence before continuing.
 export const sleep = (ms: number, signal?: AbortSignal) =>
 	new Promise<void>(resolve => {

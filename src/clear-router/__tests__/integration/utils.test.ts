@@ -15,6 +15,7 @@ import {
 	updateScrollMap,
 	isParamSegment,
 	matchPathPattern,
+	toError,
 } from '../../utils/utils';
 import { findRoute } from '../../utils/findRoute';
 import { routerConfig } from '../../config/routerConfig';
@@ -333,6 +334,45 @@ describe('utils', () => {
 			} finally {
 				globalThis.process = realProcess;
 			}
+		});
+	});
+
+	describe('toError', () => {
+		it('preserves Error instances by identity', () => {
+			const error = new Error('boom');
+			expect(toError(error)).toBe(error);
+		});
+
+		it('wraps strings keeping the message', () => {
+			const wrapped = toError('boom');
+			expect(wrapped).toBeInstanceOf(Error);
+			expect(wrapped.message).toBe('boom');
+			expect(toError('').message).toBe('');
+		});
+
+		it('normalizes falsy thrown values to truthy Errors', () => {
+			// Promise.reject(), throw null/false/'' — every falsy throw must
+			// become a real Error or downstream truthiness checks read it as
+			// success (a guard denial that lets the navigation through).
+			for (const [thrown, message] of [
+				[undefined, 'undefined'],
+				[null, 'null'],
+				[false, 'false'],
+				[0, '0'],
+			] as const) {
+				const wrapped = toError(thrown);
+				expect(wrapped).toBeInstanceOf(Error);
+				expect(wrapped.message).toBe(message);
+			}
+		});
+
+		it('never throws, even for values whose String() throws', () => {
+			const hostile = {
+				toString: () => {
+					throw new Error('nope');
+				},
+			};
+			expect(toError(hostile)).toBeInstanceOf(Error);
 		});
 	});
 

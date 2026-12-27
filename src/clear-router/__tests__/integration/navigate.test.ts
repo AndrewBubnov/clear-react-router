@@ -494,6 +494,52 @@ describe('navigate', () => {
 		expect(state.routeDataState.getState().location.pathname).toBe('/test');
 	});
 
+	it('treats a falsy beforeLoad rejection as a denial, not a pass', async () => {
+		// Promise.reject() with no reason: the thrown value is undefined.
+		// Normalized to an Error at the guard boundary — otherwise the
+		// truthiness check reads it as success and the loader runs.
+		const beforeLoad = vi.fn().mockRejectedValue(undefined);
+		const loader = vi.fn().mockResolvedValue('data');
+		const routeItem = createMockRouteItem({ loader, beforeLoad });
+		routerConfig.configure({ routes: [routeItem] });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/test' });
+
+		expect(loader).not.toHaveBeenCalled();
+		const routeData = state.routeDataState.getState();
+		expect(routeData.status).toBe('error');
+		expect(routeData.loaderState.beforeLoadError).toBeInstanceOf(Error);
+	});
+
+	it('treats a falsy loader rejection as a loader error', async () => {
+		const loader = vi.fn().mockRejectedValue(false);
+		const routeItem = createMockRouteItem({ loader });
+		routerConfig.configure({ routes: [routeItem] });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/test' });
+
+		const routeData = state.routeDataState.getState();
+		expect(routeData.status).toBe('error');
+		expect(routeData.loaderState.loaderError).toBeInstanceOf(Error);
+		expect(routeData.loaderState.loaderError?.message).toBe('false');
+	});
+
 	it('shows error state of the target route when leaving an active page', async () => {
 		const beforeLoadError = new Error('auth failed');
 		const routeA = createMockRouteItem({ path: '/a', pattern: '/a' });

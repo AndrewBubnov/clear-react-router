@@ -214,7 +214,7 @@ Normalizes route configuration. Extracts dynamic params, builds nested paths.
 > element — table filters, sort and pagination) → `loaderFallback`. An error always replaces the
 > content with `errorElement`.
 
-The `errorElement` component receives the failure as an `error` prop — both loader and beforeLoad errors. If no fallback is declared anywhere — neither `errorElement` on the route nor `defaultErrorElement` on `<Router>` — a failed load renders an empty page; in development the router warns once per route and points at the missing declaration.
+The `errorElement` component receives the failure as an `error` prop — both loader and beforeLoad errors. If no fallback is declared anywhere — neither `errorElement` on the route nor `defaultErrorElement` on `<Router>` — a failed load renders an empty page; in development the router warns once per route and points at the missing declaration. Any thrown value is normalized to an `Error` at the guard/loader/action boundary — including falsy ones (`Promise.reject()`, `throw null/false/''`), which always count as failure (a denied guard never lets the navigation through to the loader).
 
 `beforeLoad`, `loader` and `actions` receive:
 

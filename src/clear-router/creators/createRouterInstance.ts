@@ -17,6 +17,7 @@ import {
 	isVerticalScroll,
 	splitPathAndSearch,
 	toCacheKey,
+	toError,
 } from '../utils/utils';
 import { EMPTY_LOADER_STATE, WINDOW_LEFT, WINDOW_TOP } from '../constants';
 import { routerConfig, subscribeCacheSnapshotTracking } from '../config/routerConfig';
@@ -224,8 +225,12 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 						options.onSuccess?.(data);
 						return { data, error: null };
 					} catch (error) {
-						options.onError?.(error);
-						return { data: null, error: error as Error };
+						// Same boundary rule as guards/loaders: normalize so a
+						// falsy throw reads as failure to the attempt tracker
+						// (its onError/onSuccess split is truthiness-based).
+						const actionError = toError(error);
+						options.onError?.(actionError);
+						return { data: null, error: actionError };
 					}
 				};
 			},

@@ -12,6 +12,7 @@ import {
 	sleep,
 	splitPathAndSearch,
 	toCacheKey,
+	toError,
 	updateScrollMap,
 } from '../utils/utils';
 import { BeforeLoad, BlockedTarget, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
@@ -93,7 +94,9 @@ export const createNavigate = (
 				await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, nextLocation, routeItem), signal });
 				return null;
 			} catch (error) {
-				return error as Error;
+				// Normalize at the boundary: a falsy throw (Promise.reject(),
+				// throw null/false/'') must read as denial below, not as a pass.
+				return toError(error);
 			}
 		};
 		let error = null;

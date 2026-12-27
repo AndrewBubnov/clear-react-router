@@ -42,6 +42,15 @@ history lives in the git log and the GitHub release notes.
   `RouterHistory` implementation exported from the main entry; the
   window-backed helper keeps its behavior under the new name.
 
+### Fixed
+
+- **Falsy throws no longer pass guards.** A `beforeLoad` that rejects with
+  no reason (or throws `null`/`false`/`''`) was read as success by the
+  truthiness check and let the navigation through to the loader. Thrown
+  values are now normalized to `Error` at the guard, loader and action
+  boundaries (real `Error`s pass through by identity); `shouldRetry` also
+  receives the normalized error.
+
 ## 3.2.2
 
 ### Fixed

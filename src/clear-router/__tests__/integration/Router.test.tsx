@@ -998,6 +998,43 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'treats a falsy action throw as an error, not a success',
+		async () => {
+			const onSuccess = vi.fn();
+			const onError = vi.fn();
+			const save = vi.fn(() => {
+				// Deliberate falsy throw: must normalize to an Error, not read as success.
+				throw false;
+			});
+			function SaveButton() {
+				const { run, error } = useRouteActionState<{ v: number }>('save', { onSuccess, onError });
+				return (
+					<div>
+						<button data-testid="run-falsy" onClick={() => void run({ v: 1 })}>
+							Run
+						</button>
+						<span data-testid="error">{error?.message ?? 'none'}</span>
+					</div>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-falsy'));
+			await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('false'));
+			expect(onError).toHaveBeenCalledTimes(1);
+			expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
+			expect(onSuccess).not.toHaveBeenCalled();
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'publishes the result even when onSuccess throws',
 		async () => {
 			const save = vi.fn(async () => ({ v: 1 }));

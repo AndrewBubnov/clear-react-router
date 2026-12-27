@@ -197,6 +197,13 @@ Single maintainer project — keep changes small, consistent and verified.
   suspends and `loadingPromises.set` runs before catch/finally cleanup. Preserve synchronous loader
   invocation (existing prefetch-supersede tests depend on it); never leak a settled flight as a
   permanent `isLoading: true` entry.
+- **Thrown values normalize at user-code boundaries**: guards (`navigate`'s `runBeforeLoad`),
+  loaders (`revalidateCache`'s catch — the single mint for navigation/invalidate/polling,
+  `shouldRetry` included) and actions (`useAction`) pass failures through `toError`
+  (`utils/utils.ts`): real Errors by identity, anything else (incl. falsy `Promise.reject()`/
+  `throw null/false/''`) wrapped. Downstream failure checks are truthiness-based, so a raw
+  falsy throw reaching them would read as success — a denied guard would let the navigation
+  through to the loader.
 - **Fix scope rule.** Can the symptom corrupt user-visible state? (route/data tearing — yes) → treat the cause
   structurally, the cost is justified (united store). Is it only a perf/behavioral nuance? (prefetch strategy
   staleness — yes) → a minimal local read at the right moment suffices, don't touch the architecture.
