@@ -201,7 +201,8 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			useContextState: () => useGlobalState<Record<string, unknown>>(routerState.contextState, synchronizer),
 			useBlockedTargetState: () =>
 				useGlobalState<BlockedTarget | null>(routerState.blockedTargetState, synchronizer),
-			useParams: <T>() => synchronizer(routerState.routeDataState.subscribe, getParamsSnapshot) as T,
+			useParams: <T extends object = Record<string, string>>() =>
+				synchronizer(routerState.routeDataState.subscribe, getParamsSnapshot) as T,
 			useBreadcrumbs: () => synchronizer(routerState.routeDataState.subscribe, getBreadcrumbsSnapshot),
 			useNavigate: () => navigateFromHook,
 			// Same input grammar as useNavigate (string or Location); no list/policy

@@ -29,8 +29,10 @@ history lives in the git log and the GitHub release notes.
   `::view-transition-group(page)` duration in CSS. `isAnimated` (the
   `startViewTransition` wrapping) is unchanged.
 - **Typed path checking removed (types only).** `ParamsFor` and the strict
-  `Link`/`navigate` path inference (including `useParams<'...'>()`) are gone;
-  `path` + `params` keep working at runtime untyped. For compile-time route
+  `Link`/`navigate` path inference are gone; `path` + `params` keep working
+  at runtime untyped, and `useParams<T>` now requires `T` to be an object
+  shape, so the old `useParams<'...'>()` path-literal form is a compile
+  error at migration rather than a runtime crash. For compile-time route
   safety use Clear Safe Router.
 - **`createMemoryHistory` from `clear-react-router/testing` renamed to
   `createWindowHistory`.** The name now belongs to the stack-based

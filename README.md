@@ -648,7 +648,7 @@ Redirects declared in `beforeLoad` (`redirect(...)`) inherit the navigation mode
 
 ### `useParams<T>()`
 
-Returns the route parameters object (`useParams<{ userId: string }>()` on `/user/123` → `{ userId: '123' }`). Declare the shape yourself — there is no pattern inference.
+Returns the route parameters object (`useParams<{ userId: string }>()` on `/user/123` → `{ userId: '123' }`). Declare the shape yourself — there is no pattern inference. The shape must be an object type (`T extends object`): the old path-literal form (`useParams<'/user/:userId'>()`) is a compile error, so stale code fails at migration instead of at runtime.
 
 ### Paths with `path` + `params`
 

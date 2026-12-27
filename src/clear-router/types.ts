@@ -281,7 +281,7 @@ export type RouterType = {
 		useScrollMap(): ReturnType<typeof useGlobalState<ScrollMap>>;
 		useContextState(): ReturnType<typeof useGlobalState<Record<string, unknown>>>;
 		useBlockedTargetState(): ReturnType<typeof useGlobalState<BlockedTarget | null>>;
-		useParams<T>(): T;
+		useParams<T extends object = Record<string, string>>(): T;
 		useNavigate(): (arg: NavigationLocation | NavigatePathInput | string | -1) => Promise<void>;
 		/** Warms a route without navigation: runs its lazy preload and loader (reason 'prefetch', 30s grace). Same input grammar as useNavigate minus back. Invalid targets resolve quietly — prefetch is best-effort, not navigation. */
 		usePrefetch(): (arg: string | Location, signal?: AbortSignal) => Promise<void>;
