@@ -172,9 +172,12 @@ Single maintainer project — keep changes small, consistent and verified.
   may settle the block. Keep the one-blocker-per-screen recommendation. The pending target carries
   the original navigation mode (`replace` included, via `BlockedTarget`), so a confirmed
   navigation replays exactly the mode that was blocked. A vetoed popstate is
-  compensated by traversing back to the origin entry (`history.go(delta)` from the modelled
-  history stack in `useNavigation` — always-`forward()` only undoes Back and strands a vetoed
-  Forward past the newest entry); the compensation landing is swallowed via an expected-URL queue.
+  compensated by traversing back to the origin entry (`history.go(delta)` — always-`forward()`
+  only undoes Back and strands a vetoed Forward past the newest entry); the compensation
+  landing is swallowed via an expected-URL queue. When the history exposes its actual
+  `index()` (memory), the delta is origin-minus-destination from the real indices —
+  the modelled URL stack (`useNavigation`) is only the fallback, because it cannot tell
+  a Forward to `/a` from a Back to `/a` when both neighbours share a URL.
 - **Stateful action runs ignore stale completions**: both stateful action hooks (`useRouteActionState`,
   `useSubmitAction`) share `useActionAttempts`, which keeps a monotonic attempt ref; only the latest
   attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks outside `useAction`

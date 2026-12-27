@@ -17,6 +17,12 @@ export const useNavigation = (history: RouterHistory) => {
 	// model; traversals to them rebase it on landing.
 	const historyStackRef = useRef<string[]>([]);
 	const historyIndexRef = useRef(0);
+	// Last known index inside the history implementation itself (memory
+	// histories expose one; the browser API does not). Synced at every
+	// commit, it makes traversal deltas exact even when URLs repeat —
+	// the URL model alone cannot tell a Forward to /a from a Back to /a
+	// when both neighbours of the origin entry are /a.
+	const actualIndexRef = useRef<number | null>(null);
 	// URLs the pending compensating traversals are expected to land on.
 	const suppressRef = useRef<string[]>([]);
 	// URL a popstate-driven navigation is expected to commit next.
@@ -32,6 +38,7 @@ export const useNavigation = (history: RouterHistory) => {
 			seededHistoryRef.current = history;
 			historyStackRef.current = [urlOf(history.location())];
 			historyIndexRef.current = 0;
+			actualIndexRef.current = history.index?.() ?? null;
 			suppressRef.current = [];
 			popstateLandingRef.current = null;
 		}
@@ -47,6 +54,18 @@ export const useNavigation = (history: RouterHistory) => {
 		const index = historyIndexRef.current;
 		if (popstateLandingRef.current === url) {
 			popstateLandingRef.current = null;
+			const actualNow = history.index?.();
+			const actualBefore = actualIndexRef.current;
+			if (actualNow !== undefined && actualBefore !== null) {
+				actualIndexRef.current = actualNow;
+				const nextIndex = index + (actualNow - actualBefore);
+				if (stack[nextIndex] === url) {
+					historyIndexRef.current = nextIndex;
+					return;
+				}
+				// The model drifted from the implementation stack — fall
+				// through to the URL heuristic/rebase below.
+			}
 			if (stack[index - 1] === url) historyIndexRef.current = index - 1;
 			else if (stack[index + 1] === url) historyIndexRef.current = index + 1;
 			else {
@@ -59,11 +78,17 @@ export const useNavigation = (history: RouterHistory) => {
 			}
 			return;
 		}
-		if (stack[index] === url) return;
+		if (stack[index] === url) {
+			const actualNow = history.index?.();
+			if (actualNow !== undefined) actualIndexRef.current = actualNow;
+			return;
+		}
 		stack.length = index + 1;
 		stack.push(url);
 		historyIndexRef.current = index + 1;
-	}, [location.pathname, location.search, location.state]);
+		const actualNow = history.index?.();
+		if (actualNow !== undefined) actualIndexRef.current = actualNow;
+	}, [location.pathname, location.search, location.state, history]);
 
 	useEffect(() => {
 		const handler = async () => {
@@ -76,6 +101,8 @@ export const useNavigation = (history: RouterHistory) => {
 				const expected = suppressRef.current[0]!;
 				if (newUrl === expected) {
 					suppressRef.current.shift();
+					const actualNow = history.index?.();
+					if (actualNow !== undefined) actualIndexRef.current = actualNow;
 					return;
 				}
 				suppressRef.current = [];
@@ -87,18 +114,31 @@ export const useNavigation = (history: RouterHistory) => {
 
 			if (blockerState === 'charged' || blockerState === 'blocked') {
 				if (blockerState === 'charged') await navigate({ ...newLocation, prevLocation });
-				// The browser already moved; traverse back to the origin entry.
-				// Direction/magnitude come from the model (Back: +N, Forward: −N),
-				// defaulting to the legacy single forward step when the target
-				// entry is not in the model.
-				const stack = historyStackRef.current;
-				const index = historyIndexRef.current;
+				// The history already moved; traverse back to the origin entry.
+				// When the implementation exposes its actual index (memory),
+				// the compensation delta is exact — origin index minus
+				// destination index — even when neighbouring entries share a
+				// URL and direction is ambiguous from the URL alone. The URL
+				// model is only the fallback for implementations without an
+				// index (browser), defaulting to the legacy single forward
+				// step when the target entry is not in the model.
+				// actualIndexRef is deliberately not updated here: it still
+				// names the origin, so a raced second move recomputes from
+				// the same origin; the suppressed landing syncs it.
 				let delta = 0;
-				if (stack[index - 1] === newUrl) delta = 1;
-				else if (stack[index + 1] === newUrl) delta = -1;
-				else {
-					const found = stack.indexOf(newUrl);
-					if (found >= 0 && found !== index) delta = index - found;
+				const actualNow = history.index?.();
+				if (actualNow !== undefined && actualIndexRef.current !== null) {
+					delta = actualIndexRef.current - actualNow;
+				}
+				if (delta === 0) {
+					const stack = historyStackRef.current;
+					const index = historyIndexRef.current;
+					if (stack[index - 1] === newUrl) delta = 1;
+					else if (stack[index + 1] === newUrl) delta = -1;
+					else {
+						const found = stack.indexOf(newUrl);
+						if (found >= 0 && found !== index) delta = index - found;
+					}
 				}
 				if (delta === 0) delta = 1;
 				suppressRef.current.push(

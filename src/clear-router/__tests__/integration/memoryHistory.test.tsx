@@ -53,6 +53,38 @@ const blockerRoutes = () =>
 		{ path: '/other', element: <div>Memory Other</div> },
 	]);
 
+function RepeatedFormPage() {
+	const [value, setValue] = useState('');
+	const { state, process, reset } = useBlocker(() => value.length > 0);
+	return (
+		<div>
+			<h1>Repeated Form</h1>
+			<input data-testid="repeated-form-input" value={value} onChange={e => setValue(e.target.value)} />
+			<Link to="/a">To a</Link>
+			{state === 'blocked' && (
+				<div role="alertdialog">
+					<button onClick={process}>Confirm</button>
+					<button onClick={reset}>Cancel</button>
+				</div>
+			)}
+		</div>
+	);
+}
+
+const repeatedRoutes = () =>
+	createRouter([
+		{
+			path: '/a',
+			element: (
+				<div>
+					<h1>Page A</h1>
+					<Link to="/form">To form</Link>
+				</div>
+			),
+		},
+		{ path: '/form', element: <RepeatedFormPage /> },
+	]);
+
 describe('memory history', () => {
 	beforeEach(() => {
 		window.history.pushState({}, '', '/');
@@ -110,6 +142,32 @@ describe('memory history', () => {
 		await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 		expect(screen.getByText('Memory Form')).toBeInTheDocument();
 		expect(memory.location().pathname).toBe('/form');
+	});
+
+	it('compensates a blocked forward over a repeated URL back to the form entry', async () => {
+		const memory = createMemoryHistory('/a');
+		render(<Router routes={repeatedRoutes()} history={memory} />);
+		await screen.findByText('Page A');
+
+		// /a → /form → /a: both neighbours of the /form entry share its URL
+		// relation ambiguously — direction cannot be guessed from the URL.
+		fireEvent.click(screen.getByText('To form'));
+		await screen.findByText('Repeated Form');
+		fireEvent.click(screen.getByText('To a'));
+		await screen.findByText('Page A');
+		expect(memory.index()).toBe(2);
+		expect(memory.entries().map(entry => entry.pathname)).toEqual(['/a', '/form', '/a']);
+
+		memory.back();
+		const input = await screen.findByTestId('repeated-form-input');
+		fireEvent.change(input, { target: { value: 'unsaved' } });
+
+		memory.forward();
+		expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+		await waitFor(() => expect(memory.location().pathname).toBe('/form'));
+		expect(memory.index()).toBe(1);
+		expect(screen.getByText('Repeated Form')).toBeInTheDocument();
+		expect(screen.getByTestId('repeated-form-input')).toHaveValue('unsaved');
 	});
 
 	it('restores the previous history on unmount so headless setups write to window again', async () => {

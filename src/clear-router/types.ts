@@ -114,6 +114,10 @@ export type RouterHistory = {
 	back?(): void;
 	forward?(): void;
 	listen(callback: () => void): () => void;
+	/** Actual entry index, for stacks that expose one (memory does; the
+	 * browser History API does not). Lets blocked-traversal compensation
+	 * compute its delta exactly when URLs repeat. */
+	index?(): number;
 };
 
 export type MemoryHistoryEntry = { pathname: string; search: string; state: unknown };

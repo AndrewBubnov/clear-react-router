@@ -16,7 +16,10 @@ history lives in the git log and the GitHub release notes.
   with entries/index/log introspection) — navigation, Back/Forward and
   blocker compensation run without touching the URL bar, for tests and
   embedded hosts. Unmounting `<Router>` restores the history it replaced, so
-  a disposed test app cannot keep swallowing headless navigations.
+  a disposed test app cannot keep swallowing headless navigations. Blocked-traversal
+  compensation uses the memory stack's real index, so a vetoed Forward/Back over a
+  repeated URL (`/a → /form → /a`) lands back on the origin entry instead of guessing
+  direction from neighbouring URLs.
 
 ### Removed
 
