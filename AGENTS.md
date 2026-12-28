@@ -91,7 +91,10 @@ Single maintainer project — keep changes small, consistent and verified.
   as navigation (explicit target value, else `lastCommittedLocation`) — read it at run time.
   Every `Link` strategy passes the memoized location (state included) — a rebuilt
   `{pathname, search}` location warms the cache with the wrong variant and the fresh
-  grace window then serves it to the real navigation.
+  grace window then serves it to the real navigation. The generation/signal is rechecked
+  between `defaultBeforeLoad` and the route guard: a cancel landing while the first guard
+  was suspended must not start the second under the successor's context (the gen-guarded
+  `setContext` cannot stop user guard code itself from running).
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.

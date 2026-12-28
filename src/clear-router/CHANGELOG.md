@@ -84,6 +84,11 @@ history lives in the git log and the GitHub release notes.
   `gcTime`. The entry now survives until the refresh rewrites it (timer
   paused during the flight, re-armed from the refresh); failure paths
   still drop or demote it explicitly.
+- **A cancelled prefetch no longer starts the route guard.** If a reset
+  (test dispose) or abort landed while `defaultBeforeLoad` was suspended,
+  the route's `beforeLoad` still ran afterwards — under the successor
+  test's context, with all its side effects. The generation/signal is now
+  rechecked between the two guards, mirroring navigation.
 
 ## 3.2.2
 

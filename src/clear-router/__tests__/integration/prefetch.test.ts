@@ -191,6 +191,57 @@ describe('prefetch', () => {
 		expect(state.contextState.getState()).toEqual({ test: 'new' });
 	});
 
+	it('does not start the route guard after cancel during defaultBeforeLoad', async () => {
+		let resolveDefault!: () => void;
+		const seenContextIds: unknown[] = [];
+		const defaultBeforeLoad = vi.fn(async () => {
+			await new Promise<void>(resolve => (resolveDefault = resolve));
+		});
+		const routeBeforeLoad = vi.fn(async ({ context }) => {
+			seenContextIds.push(context.id);
+		});
+		const loader = vi.fn().mockResolvedValue('secret');
+		const routeItem = createMockRouteItem({ loader, beforeLoad: routeBeforeLoad });
+		routerConfig.configure({ routes: [routeItem], defaultBeforeLoad });
+		state.contextState.setState({ id: 1 });
+
+		const pending = prefetch({ pathname: '/test' });
+		await vi.waitFor(() => expect(resolveDefault).toBeDefined());
+
+		// Dispose (cancel) and a successor setup land while the default guard
+		// is suspended: the route guard must never start under the new context.
+		prefetch.cancel();
+		state.contextState.setState({ id: 2 });
+		resolveDefault();
+		await pending;
+
+		expect(routeBeforeLoad).not.toHaveBeenCalled();
+		expect(seenContextIds).toEqual([]);
+		expect(loader).not.toHaveBeenCalled();
+	});
+
+	it('does not start the route guard after the caller signal aborts during defaultBeforeLoad', async () => {
+		let resolveDefault!: () => void;
+		const defaultBeforeLoad = vi.fn(async () => {
+			await new Promise<void>(resolve => (resolveDefault = resolve));
+		});
+		const routeBeforeLoad = vi.fn(async () => {});
+		const loader = vi.fn().mockResolvedValue('secret');
+		const routeItem = createMockRouteItem({ loader, beforeLoad: routeBeforeLoad });
+		routerConfig.configure({ routes: [routeItem], defaultBeforeLoad });
+
+		const controller = new AbortController();
+		const pending = prefetch({ pathname: '/test' }, controller.signal);
+		await vi.waitFor(() => expect(resolveDefault).toBeDefined());
+
+		controller.abort();
+		resolveDefault();
+		await pending;
+
+		expect(routeBeforeLoad).not.toHaveBeenCalled();
+		expect(loader).not.toHaveBeenCalled();
+	});
+
 	it('cancel frees the concurrency budget for the next generation', async () => {
 		const resolvers: Array<() => void> = [];
 		const loader = vi.fn().mockResolvedValue('data');

@@ -63,6 +63,11 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 			try {
 				const { defaultBeforeLoad } = routerConfig;
 				if (defaultBeforeLoad) await runBeforeLoad(defaultBeforeLoad);
+				// A cancel/abort that landed while defaultBeforeLoad was suspended
+				// must not start the route guard under the successor generation's
+				// context — the stale setContext guard cannot stop a user guard
+				// from reading context or causing other side effects itself.
+				if (gen !== generation || signal?.aborted) return;
 				if (!redirected && item.beforeLoad) await runBeforeLoad(item.beforeLoad);
 			} catch {
 				return;
