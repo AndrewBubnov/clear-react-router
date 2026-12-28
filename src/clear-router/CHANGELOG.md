@@ -94,6 +94,12 @@ history lives in the git log and the GitHub release notes.
   "something is displayed" — a failed `invalidate()` swapped the live page
   to `errorElement`. Displayed-ness is now derived from the screen state
   (`status === 'active'`), and the kept data passes through as-is.
+- **`invalidate()` results always carry `data`/`error`.** A loaderless
+  route (or a discarded flight) returned only `{ path, matched }`,
+  violating the declared `InvalidateResult` shape; the fields are now
+  spelled out (`null` when nothing ran). The unknown-path dev warning
+  also no longer claims concrete URLs are unsupported — they are valid
+  targets; it now just points at the declared routes.
 - **`hoverPrefetchDelay={0}` is instant, not disabled.** The hover
   handlers treated a falsy delay as "no prefetch", so an explicit `0`
   (per-link or via the Router default) silently turned hover prefetch

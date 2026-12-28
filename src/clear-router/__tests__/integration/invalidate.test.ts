@@ -294,6 +294,17 @@ describe('invalidate', () => {
 		expect(result).toEqual([{ path: '/nonexistent', matched: false, data: null, error: null }]);
 	});
 
+	it('returns the full result shape for a route without a loader', async () => {
+		routerConfig.configure({
+			routes: [createMockRouteItem({ path: '/about', pattern: '/about' })],
+			maxCacheSize: 10,
+		});
+
+		const result = await invalidate('/about');
+
+		expect(result).toEqual([{ path: '/about', matched: true, data: null, error: null }]);
+	});
+
 	it('warns in dev when a path matches no route, once per path', async () => {
 		resetMissedInvalidationWarnings();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -311,6 +322,8 @@ describe('invalidate', () => {
 		expect(warn).toHaveBeenCalledTimes(2);
 		expect(warn.mock.calls[0][0]).toContain('/nonexistent');
 		expect(warn.mock.calls[1][0]).toContain('/also-missing');
+		// Concrete URLs are supported targets — the hint must not claim otherwise.
+		expect(warn.mock.calls[0][0]).not.toContain('not concrete URLs');
 		warn.mockRestore();
 	});
 

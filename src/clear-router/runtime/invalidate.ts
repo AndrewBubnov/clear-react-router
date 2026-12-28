@@ -153,7 +153,17 @@ export const createInvalidate = (
 			);
 		}
 
-		return { path: pathname, matched: true, ...result } as InvalidateResult;
+		// A loaderless route (or a discarded flight) resolves no result at
+		// all — spell the fields out instead of spreading possibly-undefined
+		// `result`, so the returned shape always matches InvalidateResult.
+		// (The error is an Error by construction: revalidateCache normalizes
+		// every failure through toError at its catch.)
+		return {
+			path: pathname,
+			matched: true,
+			data: result ? result.data : null,
+			error: (result?.error as Error | null) ?? null,
+		};
 	};
 
 	const invalidateItem = async (
@@ -176,7 +186,7 @@ export const createInvalidate = (
 			if (isDev() && !missedInvalidationWarnings.has(pathname)) {
 				missedInvalidationWarnings.add(pathname);
 				console.warn(
-					`[clear-react-router] invalidate("${rawPathname}") matched no route. Paths are route templates like '/projects/:projectId', not concrete URLs.`
+					`[clear-react-router] invalidate("${rawPathname}") matched no route. Check the path against your declared routes — templates like '/projects/:projectId' and concrete URLs both work.`
 				);
 			}
 			return [{ path: rawPathname, matched: false, data: null, error: null }];
