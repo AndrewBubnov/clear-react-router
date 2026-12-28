@@ -94,6 +94,11 @@ history lives in the git log and the GitHub release notes.
   "something is displayed" — a failed `invalidate()` swapped the live page
   to `errorElement`. Displayed-ness is now derived from the screen state
   (`status === 'active'`), and the kept data passes through as-is.
+- **`hoverPrefetchDelay={0}` is instant, not disabled.** The hover
+  handlers treated a falsy delay as "no prefetch", so an explicit `0`
+  (per-link or via the Router default) silently turned hover prefetch
+  off. `0` now schedules the usual timer at zero delay; leaving before
+  it fires still cancels the warmup.
 - **A cancelled prefetch no longer starts the route guard.** If a reset
   (test dispose) or abort landed while `defaultBeforeLoad` was suspended,
   the route's `beforeLoad` still ran afterwards — under the successor

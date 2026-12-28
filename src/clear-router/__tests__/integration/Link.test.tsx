@@ -869,6 +869,55 @@ describe('prefetch', () => {
 	);
 
 	it(
+		'hoverPrefetchDelay={0} prefetches immediately on hover',
+		async () => {
+			// Unique target path: a previous test's prefetch entry would still
+			// be inside its 30s grace and mask this loader.
+			const loader = vi.fn(async () => 'zero delay data');
+			const zeroRoutes = createRouter([
+				{
+					path: '/',
+					element: (
+						<div>
+							<h3>Zero Home</h3>
+							<Link to="/hover-zero-target" hoverPrefetchDelay={0}>
+								<span>Zero Hover</span>
+							</Link>
+						</div>
+					),
+				},
+				{ path: '/hover-zero-target', element: <div>Zero Page</div>, loader },
+				{ path: '*', element: <div>Not Found</div> },
+			]);
+			render(<Router routes={zeroRoutes} />);
+			await screen.findByText('Zero Home');
+
+			try {
+				routerConfig.configure({ defaultPrefetch: 'hover', defaultHoverPrefetchDelay: 150 });
+				const link = screen.getByText('Zero Hover');
+
+				// Leaving before the (zero) timer fires still cancels the warmup.
+				fireEvent.mouseEnter(link);
+				fireEvent.mouseLeave(link);
+				await sleep(100);
+				expect(loader).not.toHaveBeenCalled();
+
+				// Staying hovered prefetches at once — 0 means instant, not off.
+				fireEvent.mouseEnter(link);
+				await waitFor(
+					() => {
+						expect(loader).toHaveBeenCalledTimes(1);
+					},
+					{ timeout: 3000 }
+				);
+			} finally {
+				routerConfig.configure({ defaultPrefetch: 'hover', defaultHoverPrefetchDelay: 150 });
+			}
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'render prefetch warms the cache with the link state',
 		async () => {
 			// Unique target path: a previous test's prefetch entry for the same

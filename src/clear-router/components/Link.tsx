@@ -139,10 +139,11 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	const onMouseEnter = useCallback(
 		(event: MouseEvent) => {
 			onMouseEnterProp?.(event as MouseEvent<HTMLAnchorElement>);
-			const prefetchDelay = getPrefetchDelay();
-			if (getPrefetchStrategy() !== 'hover' || !prefetchDelay) return;
+			if (getPrefetchStrategy() !== 'hover') return;
 			if (timeout.current) clearTimeout(timeout.current);
-			timeout.current = window.setTimeout(() => router.runtime.prefetch(location), prefetchDelay);
+			// A delay of 0 is instant hover, not "disabled" — the delay is
+			// always a defined number, so no falsy check belongs here.
+			timeout.current = window.setTimeout(() => router.runtime.prefetch(location), getPrefetchDelay());
 		},
 		[onMouseEnterProp, getPrefetchStrategy, getPrefetchDelay, location]
 	);
@@ -150,13 +151,13 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	const onMouseLeave = useCallback(
 		(event: MouseEvent) => {
 			onMouseLeaveProp?.(event as MouseEvent<HTMLAnchorElement>);
-			if (getPrefetchStrategy() !== 'hover' || !getPrefetchDelay()) return;
+			if (getPrefetchStrategy() !== 'hover') return;
 			if (timeout.current) {
 				clearTimeout(timeout.current);
 				timeout.current = 0;
 			}
 		},
-		[onMouseLeaveProp, getPrefetchStrategy, getPrefetchDelay]
+		[onMouseLeaveProp, getPrefetchStrategy]
 	);
 
 	useEffect(() => {
