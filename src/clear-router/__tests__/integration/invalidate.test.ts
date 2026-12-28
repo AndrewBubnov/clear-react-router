@@ -519,6 +519,45 @@ describe('invalidate', () => {
 		expect(instance.hooks.useRouteData().loaderState.data).toBe('draft');
 	});
 
+	it('recovers from a failed invalidate() on a later staleOnly pass (reconnect)', async () => {
+		// Regression for the shared root cause of the GC-timer loss: the entry
+		// must survive a failed forced refresh (demoted to stale while staying
+		// in the map), or a staleOnly pass afterwards finds nothing to reload.
+		let online = true;
+		const loader = vi.fn(async () => {
+			if (!online) throw new Error('offline');
+			return 'data';
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+		routerConfig.configure({
+			routes: createRouter([{ path: '/editor', element: TestElement, loader }]),
+			maxCacheSize: 10,
+		});
+
+		await instance.runtime.navigate({ pathname: '/editor' });
+		expect(instance.hooks.useRouteData().loaderState.data).toBe('data');
+		expect(loader).toHaveBeenCalledTimes(1);
+
+		online = false;
+		await instance.runtime.invalidate();
+		let routeData = instance.hooks.useRouteData();
+		expect(routeData.status).toBe('active');
+		expect(routeData.loaderState.data).toBe('data');
+		expect(routeData.loaderState.loaderError?.message).toBe('offline');
+		expect(loader).toHaveBeenCalledTimes(2);
+
+		// The reconnect pass (useReload calls exactly this) must reach the
+		// loader a third time and clear the error.
+		online = true;
+		await instance.runtime.invalidate(undefined, { staleOnly: true });
+
+		routeData = instance.hooks.useRouteData();
+		expect(loader).toHaveBeenCalledTimes(3);
+		expect(routeData.loaderState.data).toBe('data');
+		expect(routeData.loaderState.loaderError).toBeNull();
+		expect(routeData.status).toBe('active');
+	});
+
 	describe('beforeLoad error retry', () => {
 		beforeEach(() => {
 			window.history.pushState({}, '', '/vault');

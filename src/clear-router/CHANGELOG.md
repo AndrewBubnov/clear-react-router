@@ -83,7 +83,11 @@ history lives in the git log and the GitHub release notes.
   `invalidate()` leaked until LRU eviction instead of expiring at its
   `gcTime`. The entry now survives until the refresh rewrites it (timer
   paused during the flight, re-armed from the refresh); failure paths
-  still drop or demote it explicitly.
+  still drop or demote it explicitly. The same kept entry also fixes
+  recovery: a failed active refresh demotes it to stale in place, so the
+  `staleOnly` reconnect/focus pass finds it and reloads — previously the
+  deleted entry made that pass a no-op and the page stuck on old data
+  plus `loaderError` despite the network being back.
 - **A cancelled prefetch no longer starts the route guard.** If a reset
   (test dispose) or abort landed while `defaultBeforeLoad` was suspended,
   the route's `beforeLoad` still ran afterwards — under the successor
