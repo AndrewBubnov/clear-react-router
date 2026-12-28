@@ -210,12 +210,12 @@ export const createNavigate = (
 			if (result.error) {
 				// A failed tick must not null the displayed data on a live page: keep it
 				// and report; polling never swaps the page to errorElement.
-				const keptData = handleBackgroundFailure(
+				const { data: keptData } = handleBackgroundFailure(
 					loaderMap,
 					path,
 					result.error as Error,
 					routeItem,
-					routeDataState.getState().loaderState.data,
+					routeDataState.getState(),
 					syncCacheSnapshot
 				);
 				publish.publish(

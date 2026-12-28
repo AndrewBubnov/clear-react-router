@@ -116,12 +116,12 @@ export const createInvalidate = (
 			// backend failures that land while a navigation owns the screen. Only the
 			// state write waits for the gate — the navigation keeps its loader state
 			// until its own commit.
-			const keptData = handleBackgroundFailure(
+			const { data: keptData, hasData } = handleBackgroundFailure(
 				loaderMap,
 				pathname,
 				result.error as Error,
 				routeItem,
-				routeDataState.getState().loaderState.data,
+				routeDataState.getState(),
 				syncCacheSnapshot
 			);
 			publish.publish(
@@ -133,7 +133,7 @@ export const createInvalidate = (
 						loaderError: result.error as Error | null,
 						beforeLoadError: null,
 					},
-					status: keptData != null ? 'active' : 'error',
+					status: hasData ? 'active' : 'error',
 				}),
 				navigationSeqAtStart
 			);

@@ -1,34 +1,36 @@
 import { routerConfig } from '../config/routerConfig';
-import { type RouteItem, type RouterState } from '../types';
+import { type RouteData, type RouteItem, type RouterState } from '../types';
 import { isDev } from '../utils/utils';
 
 type LoaderMap = RouterState['loaderMap'];
 
 // A failed background revalidation must not wipe a page that already shows data:
 // keep the displayed value, report the failure through onBackgroundError and a dev
-// warning, and demote the cache entry so the next visit refetches. Returns the data
-// to keep, or undefined when nothing is displayed (the caller keeps the hard
-// errorElement path).
+// warning, and demote the cache entry so the next visit refetches. Whether data
+// is displayed is a property of the screen state, not of the value — a successful
+// loader may legitimately resolve null (or undefined), and that screen is still
+// successfully displayed. Returns the data to keep plus that verdict; callers
+// keep the hard errorElement path only when nothing is displayed.
 export const handleBackgroundFailure = (
 	loaderMap: LoaderMap,
 	path: string,
 	error: Error,
 	routeItem: RouteItem | undefined,
-	displayedData: unknown,
+	displayedState: Pick<RouteData, 'status' | 'loaderState'>,
 	syncCacheSnapshot: () => void
-): unknown => {
-	const cachedState = loaderMap.get(path)?.state;
+): { data: unknown; hasData: boolean } => {
 	const entry = loaderMap.get(path);
-	const keptData = displayedData ?? cachedState?.data;
+	const hasData = displayedState.status === 'active';
+	const keptData = hasData ? displayedState.loaderState.data : undefined;
 	if (entry) {
 		entry.staleTime = 0;
 		syncCacheSnapshot();
 	}
 	if (isDev()) {
 		console.warn(
-			`[clear-react-router] background revalidation failed for ${path}${keptData != null ? '; keeping displayed data' : ''}.`
+			`[clear-react-router] background revalidation failed for ${path}${hasData ? '; keeping displayed data' : ''}.`
 		);
 	}
 	routerConfig.onBackgroundError?.(error, { path, route: routeItem as RouteItem });
-	return keptData ?? undefined;
+	return { data: keptData, hasData };
 };

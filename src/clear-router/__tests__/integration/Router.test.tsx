@@ -85,7 +85,10 @@ describe('Router integration', () => {
 				const raw = [{ path: '/', element: () => null }] as unknown as RouteItem[];
 				expect(() => warnIfRawRoutes(raw)).not.toThrow();
 				expect(() =>
-					handleBackgroundFailure(new Map(), '/x', new Error('boom'), undefined, undefined, () => {})
+					handleBackgroundFailure(new Map(), '/x', new Error('boom'), undefined, {
+						status: 'idle',
+						loaderState: { data: undefined, loaderError: null, beforeLoadError: null },
+					}, () => {})
 				).not.toThrow();
 				// No process global cannot prove dev: warnings stay off, but the
 				// background-error reporting itself still fires.

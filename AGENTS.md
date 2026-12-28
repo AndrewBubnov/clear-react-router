@@ -75,6 +75,8 @@ Single maintainer project — keep changes small, consistent and verified.
   of a page that already shows data keeps it — `status` stays `active`, `loaderError` is set, the
   cache entry is demoted to stale, `routerConfig.onBackgroundError` fires, dev console warns. Only
   a failure with nothing displayed commits `status: 'error'` (see `runtime/backgroundError.ts`).
+  "Displayed" is judged by the screen's `status === 'active'`, never by `data != null` — a
+  successful loader may resolve `null` (legal result), and that page is displayed data.
 - **Loader-less routes** commit `status: 'active'` with `loaderState.data === undefined` (navigate uses
   `result?.data` for them). Invariant: an `element` on a route without `loader` must not read `data` —
   the router cannot guard reading a property off `undefined`.

@@ -88,6 +88,12 @@ history lives in the git log and the GitHub release notes.
   `staleOnly` reconnect/focus pass finds it and reloads — previously the
   deleted entry made that pass a no-op and the page stuck on old data
   plus `loaderError` despite the network being back.
+- **A successful `null` no longer flips a background failure to the error
+  screen.** A loader resolving `null` is a legal result (e.g. no active
+  subscription), but the background-failure path treated `data != null` as
+  "something is displayed" — a failed `invalidate()` swapped the live page
+  to `errorElement`. Displayed-ness is now derived from the screen state
+  (`status === 'active'`), and the kept data passes through as-is.
 - **A cancelled prefetch no longer starts the route guard.** If a reset
   (test dispose) or abort landed while `defaultBeforeLoad` was suspended,
   the route's `beforeLoad` still ran afterwards — under the successor

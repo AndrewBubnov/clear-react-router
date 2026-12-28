@@ -802,6 +802,38 @@ describe('invalidate', () => {
 		});
 	});
 
+	it('keeps a successfully displayed null when a background revalidation fails', async () => {
+		// null is a legal successful loader result (e.g. no active
+		// subscription) — the screen is displayed, so a failed background
+		// refresh must keep it active instead of swapping to errorElement.
+		const loadError = new Error('refetch failed');
+		const failingLoader = vi.fn().mockRejectedValue(loadError);
+		routerConfig.configure({
+			routes: [createMockRouteItem({ path: '/users', pattern: '/users', loader: failingLoader })],
+			maxCacheSize: 10,
+		});
+		state.loaderMap.set('/users', {
+			state: { data: null, loaderError: null, beforeLoadError: null },
+			timestamp: Date.now(),
+			staleTime: 10000,
+		});
+		state.routeDataState.setState({
+			routeItem: createMockRouteItem({ loader: failingLoader }),
+			location: { pathname: '/users', search: '' },
+			status: 'active',
+			loaderState: { data: null, loaderError: null, beforeLoadError: null },
+		});
+
+		await invalidate('/users');
+
+		expect(state.routeDataState.getState().status).toBe('active');
+		expect(state.routeDataState.getState().loaderState).toEqual({
+			data: null,
+			loaderError: loadError,
+			beforeLoadError: null,
+		});
+	});
+
 	it('shows the error page when a background revalidation fails and nothing is displayed', async () => {
 		const loadError = new Error('refetch failed');
 		const failingLoader = vi.fn().mockRejectedValue(loadError);
@@ -809,10 +841,13 @@ describe('invalidate', () => {
 			routes: [createMockRouteItem({ path: '/users', pattern: '/users', loader: failingLoader })],
 			maxCacheSize: 10,
 		});
+		// Nothing displayed: the first load failed, so the screen is in its
+		// error state (an `active` screen counts as successfully displayed
+		// whatever its data — including null).
 		state.routeDataState.setState({
 			routeItem: createMockRouteItem({ loader: failingLoader }),
 			location: { pathname: '/users', search: '' },
-			status: 'active',
+			status: 'error',
 			loaderState: EMPTY_LOADER_STATE,
 		});
 
