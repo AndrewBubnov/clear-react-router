@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { DEFAULT_MAX_CACHE_SIZE } from '../../constants.ts';
 
 test('animated transitions toggle enables the duration controls', async ({ page }) => {
@@ -74,15 +74,20 @@ test('prefetch strategy switches with Mantine segmented control', async ({ page 
 	await expect(auto).not.toBeChecked();
 });
 
-test('status badge setting hides and restores the badge', async ({ page }) => {
-	await page.goto('/playground/settings');
-	const toggle = page.getByLabel('show badge');
+test('memory history starts from the page where it is enabled', async ({ page }) => {
+	await page.goto('/playground/cache');
+	await expect(page.getByRole('heading', { name: /Cache: eviction/ })).toBeVisible();
 
-	await expect(page.locator('.status-badge')).toBeVisible();
+	await page.getByRole('navigation', { name: 'Playground' }).getByRole('link', { name: 'Actions' }).click();
+	await expect(page.getByRole('heading', { name: 'Actions + invalidation' })).toBeVisible();
+	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 
-	await toggle.uncheck();
-	await expect(page.locator('.status-badge')).toHaveCount(0);
+	const toggle = page.getByLabel('memory history');
+	await toggle.click();
 
-	await toggle.check();
-	await expect(page.locator('.status-badge')).toBeVisible();
+	await expect(page).toHaveURL('/playground/settings');
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(toggle).toBeChecked();
+	await expect(page.locator('.pg-history-stack button')).toHaveText(['/playground/settings']);
 });
