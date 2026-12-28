@@ -468,6 +468,27 @@ describe('invalidate', () => {
 		});
 	});
 
+	it('passes the active location state to the loader on invalidate()', async () => {
+		const seenStates: unknown[] = [];
+		const loader = vi.fn(async ({ location }: { location: Location }) => {
+			seenStates.push(location.state);
+			return (location.state as { mode?: string } | undefined)?.mode ?? 'no-state';
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+		routerConfig.configure({
+			routes: createRouter([{ path: '/editor', element: TestElement, loader }]),
+			maxCacheSize: 10,
+		});
+
+		await instance.runtime.navigate({ pathname: '/editor', state: { mode: 'draft' } });
+		expect(instance.hooks.useRouteData().loaderState.data).toBe('draft');
+
+		await instance.runtime.invalidate();
+
+		expect(seenStates).toEqual([{ mode: 'draft' }, { mode: 'draft' }]);
+		expect(instance.hooks.useRouteData().loaderState.data).toBe('draft');
+	});
+
 	describe('beforeLoad error retry', () => {
 		beforeEach(() => {
 			window.history.pushState({}, '', '/vault');
@@ -517,6 +538,35 @@ describe('invalidate', () => {
 				loaderError: null,
 				beforeLoadError: null,
 			});
+		});
+
+		it('keeps location state through the guard retry — in the loader and in history', async () => {
+			let authorized = false;
+			const beforeLoad = vi.fn(async () => {
+				if (!authorized) throw new Error('denied');
+			});
+			const loader = vi.fn(async ({ location }: { location: Location }) => {
+				return (location.state as { mode?: string } | undefined)?.mode ?? 'no-state';
+			});
+			const instance = createRouterInstance(useSyncExternalStore);
+			routerConfig.configure({
+				routes: createRouter([{ path: '/editor', element: TestElement, loader, beforeLoad }]),
+				maxCacheSize: 10,
+			});
+
+			await instance.runtime.navigate({ pathname: '/editor', state: { mode: 'draft' } });
+			expect(instance.hooks.useRouteData().status).toBe('error');
+			expect(loader).not.toHaveBeenCalled();
+			expect(window.history.state).toEqual({ mode: 'draft' });
+
+			authorized = true;
+			await instance.runtime.invalidate();
+
+			expect(loader).toHaveBeenCalledTimes(1);
+			expect(instance.hooks.useRouteData().loaderState.data).toBe('draft');
+			// The retry replaces the error entry in place — with the state kept.
+			expect(window.history.state).toEqual({ mode: 'draft' });
+			expect(instance.hooks.useRouteData().location.state).toEqual({ mode: 'draft' });
 		});
 
 		it('does not revive a beforeLoad error screen from a lingering fresh cache entry', async () => {

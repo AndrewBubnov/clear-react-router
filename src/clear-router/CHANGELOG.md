@@ -64,6 +64,13 @@ history lives in the git log and the GitHub release notes.
   page just left. The blocked target now carries the original traversal
   delta (direction and distance): `process()` replays `go(delta)` onto the
   existing entry and commits there instead of pushing.
+- **`invalidate()` keeps the active location's state.** Refreshing the
+  active route rebuilt the loader's location from the cache key, dropping
+  `location.state` (the router snapshot kept it, the loader saw
+  `undefined`); the `beforeLoad`-error retry navigation additionally erased
+  the entry's `history.state` via its replace. Active-route refreshes and
+  the guard retry now reuse the saved location entirely; inactive entries
+  still refresh stateless (no saved location exists for them).
 
 ## 3.2.2
 

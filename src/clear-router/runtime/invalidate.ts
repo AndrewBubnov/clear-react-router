@@ -30,6 +30,11 @@ export const createInvalidate = (
 		const isStaleGeneration = () => resetGenerationAtStart !== routerConfig.resetGeneration;
 		if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };
 		const currentState = routeDataState.getState();
+		// The active screen's saved location, captured with the state above:
+		// its loader originally ran with it (state/prevLocation included), and
+		// a cache key carries neither — for inactive entries there is simply
+		// no saved location to reuse, so they refresh with a rebuilt one.
+		const activeLocation = publish.isActiveScreen(pathname) ? currentState.location : undefined;
 		const guardError = currentState.loaderState.beforeLoadError;
 		if (currentState.status === 'error' && guardError && publish.isActiveScreen(pathname)) {
 			// A beforeLoad error means the loader never ran for this screen. A
@@ -40,11 +45,10 @@ export const createInvalidate = (
 				loaderMap.delete(pathname);
 				syncCacheSnapshot();
 			}
-			await navigate({
-				pathname: currentState.location.pathname,
-				search: currentState.location.search ?? '',
-				replace: true,
-			});
+			// Retry with the saved location intact (state included): rebuilding
+			// it from pathname/search would feed the loader undefined state and
+			// erase the entry's history.state via the replace commit.
+			await navigate({ ...currentState.location, replace: true });
 			const finalState = routeDataState.getState();
 			if (!publish.isActiveScreen(pathname)) return { path: pathname, matched: true, data: null, error: null };
 			return {
@@ -63,9 +67,12 @@ export const createInvalidate = (
 			// that gap must stop this call before it starts a fresh flight.
 			if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };
 		}
-		// Location.search carries its leading '?' everywhere downstream.
+		// Location.search carries its leading '?' everywhere downstream. The
+		// active screen refreshes from its saved location (state preserved);
+		// inactive cached entries have no saved location — the rebuilt one
+		// carries no state, exactly as their key-only identity implies.
 		const [path, search] = splitPathAndSearch(pathname);
-		const location = { pathname: path, search };
+		const location = activeLocation ?? { pathname: path, search };
 
 		const result = await revalidateCache({
 			routeItem,

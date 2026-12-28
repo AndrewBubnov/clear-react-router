@@ -142,7 +142,11 @@ Single maintainer project — keep changes small, consistent and verified.
   priorities, catch-all included): `/products/:id` matching a cached `/products/new` runs the
   static route's loader, never the template's with borrowed params. The item gate itself resolves
   with `includeAll` too, so `/files/*` and concrete catch-all paths reach their keys instead of
-  misreporting a miss. Invalidate captures
+  misreporting a miss. The refresh location for the active screen is the saved
+  `routeDataState.location` captured at call start (state/prevLocation intact) — never
+  rebuilt from the cache key, which carries neither; the guard-retry navigation replays
+  that saved location with `replace: true`, so the entry's `history.state` survives too.
+  Inactive entries have no saved location and refresh stateless by necessity. Invalidate captures
   `resetGeneration` at the top-level call and checks it after every await boundary — a reset
   (test dispose) in the `loadingPromises` join or mid-flight stops the call before it can
   start a loader under the successor's context. The same recheck guards the prefetch ride in
