@@ -15,6 +15,7 @@ import {
 	useNavigate,
 	ElementProps,
 	type LinkProps,
+	type Location,
 } from '../../index';
 import { createRouter } from '../../creators/createRouter';
 import { resetLinkParamsWarnings } from '../../utils/warnLinkParams';
@@ -862,6 +863,118 @@ describe('prefetch', () => {
 				expect(onMouseEnter).toHaveBeenCalled();
 			} finally {
 				routerConfig.configure({ defaultPrefetch: 'hover' });
+			}
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'render prefetch warms the cache with the link state',
+		async () => {
+			// Unique target path: a previous test's prefetch entry for the same
+			// path would still be inside its 30s grace and mask this loader.
+			const seenByGuard: unknown[] = [];
+			const seenByLoader: unknown[] = [];
+			const beforeLoad = vi.fn(async ({ location }: { location: Location }) => {
+				seenByGuard.push(location.state);
+			});
+			const loader = vi.fn(async ({ location }: { location: Location }) => {
+				seenByLoader.push(location.state);
+				return typeof location.state === 'string' ? location.state : 'no-state';
+			});
+			const StateTarget = () => {
+				const { data } = useLoaderState<string>();
+				return <div>State target: {data ?? 'none'}</div>;
+			};
+			const stateRoutes = createRouter([
+				{
+					path: '/',
+					element: (
+						<div>
+							<h3>State Home</h3>
+							<Link to="/state-render-target" state="draft" prefetch="render">
+								<span>Edit Render</span>
+							</Link>
+						</div>
+					),
+				},
+				{ path: '/state-render-target', element: <StateTarget />, loader, beforeLoad },
+				{ path: '*', element: <div>Not Found</div> },
+			]);
+			render(<Router routes={stateRoutes} />);
+			await screen.findByText('State Home');
+
+			await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+			expect(seenByGuard).toEqual(['draft']);
+			expect(seenByLoader).toEqual(['draft']);
+
+			// Navigation inside the prefetch grace reuses the warmed entry —
+			// the data must be the draft variant the prefetch actually ran.
+			fireEvent.click(screen.getByText('Edit Render'));
+			await screen.findByText('State target: draft');
+			expect(loader).toHaveBeenCalledTimes(1);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'viewport prefetch warms the cache with the link state',
+		async () => {
+			const seenByLoader: unknown[] = [];
+			const loader = vi.fn(async ({ location }: { location: Location }) => {
+				seenByLoader.push(location.state);
+				return typeof location.state === 'string' ? location.state : 'no-state';
+			});
+			const StateTarget = () => {
+				const { data } = useLoaderState<string>();
+				return <div>State target: {data ?? 'none'}</div>;
+			};
+			const stateRoutes = createRouter([
+				{
+					path: '/',
+					element: (
+						<div>
+							<h3>State Home</h3>
+							<Link to="/state-viewport-target" state="draft" prefetch="viewport">
+								<span>Edit Viewport</span>
+							</Link>
+						</div>
+					),
+				},
+				{ path: '/state-viewport-target', element: <StateTarget />, loader },
+				{ path: '*', element: <div>Not Found</div> },
+			]);
+
+			// jsdom has no IntersectionObserver; report the link visible on observe.
+			class VisibleObserver {
+				constructor(private callback: IntersectionObserverCallback) {}
+				observe() {
+					this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+				}
+				unobserve() {}
+				disconnect() {}
+				takeRecords() {
+					return [];
+				}
+			}
+			vi.stubGlobal('IntersectionObserver', VisibleObserver);
+			try {
+				render(<Router routes={stateRoutes} />);
+				await screen.findByText('State Home');
+
+				await waitFor(
+					() => {
+						expect(loader).toHaveBeenCalledTimes(1);
+					},
+					{ timeout: 5000 }
+				);
+				expect(seenByLoader).toEqual(['draft']);
+
+				fireEvent.click(screen.getByText('Edit Viewport'));
+				await screen.findByText('State target: draft');
+				expect(loader).toHaveBeenCalledTimes(1);
+			} finally {
+				vi.unstubAllGlobals();
 			}
 		},
 		TEST_TIMEOUT

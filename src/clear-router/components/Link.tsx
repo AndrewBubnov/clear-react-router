@@ -162,9 +162,9 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	useEffect(() => {
 		if (getPrefetchStrategy() !== 'render') return;
 		const controller = new AbortController();
-		router.runtime.prefetch({ pathname, search: searchString }, controller.signal);
+		router.runtime.prefetch(location, controller.signal);
 		return () => controller.abort();
-	}, [getPrefetchStrategy, pathname, searchString]);
+	}, [getPrefetchStrategy, location]);
 
 	useEffect(() => {
 		if (getPrefetchStrategy() !== 'viewport') return;
@@ -184,7 +184,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 			dwellTimer = window.setTimeout(async () => {
 				const attempt = new AbortController();
 				controller = attempt;
-				await router.runtime.prefetch({ pathname, search: searchString }, attempt.signal);
+				await router.runtime.prefetch(location, attempt.signal);
 				if (!attempt.signal.aborted) observer.disconnect();
 			}, VIEWPORT_DWELL_MS);
 		});
@@ -195,7 +195,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 			controller?.abort();
 			observer.disconnect();
 		};
-	}, [getPrefetchStrategy, pathname, searchString]);
+	}, [getPrefetchStrategy, location]);
 
 	useEffect(
 		() => () => {

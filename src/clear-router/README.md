@@ -386,7 +386,7 @@ Extra `data-*` and `aria-*` props passed to `<Link>` (e.g. `aria-label="About se
 
 > A prefetched entry is considered fresh for the built-in grace window (30 seconds; never shortened by the route's `staleTime`) unless the route is flagged `externalCache`, in which case every navigation re-runs the loader — see [External data cache](#external-data-cache-tanstack-query). The first navigation within the window reuses the entry without running the loader; after that, the route's normal `staleTime` applies (by default `0`, so the next revisit revalidates). A longer route `staleTime` is never shortened by prefetching.
 >
-> Prefetch runs guards first: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. A redirect or thrown denial silently drops the prefetch — no navigation, no lazy preload, no loader and no cache entry.
+> Prefetch runs guards first: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. A redirect or thrown denial silently drops the prefetch — no navigation, no lazy preload, no loader and no cache entry. Every strategy warms with the link's full location (including its `state` prop), so guards and the loader see exactly what the eventual navigation will run with.
 >
 > These strategies belong to `<Link>` — they warm routes the user is already looking at. Interactive elements that navigate without a `<Link>` (table rows, cards, dropdown items) and idle warmup are covered by [`usePrefetch()`](#useprefetch).
 

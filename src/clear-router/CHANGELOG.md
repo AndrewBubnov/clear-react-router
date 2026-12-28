@@ -71,6 +71,12 @@ history lives in the git log and the GitHub release notes.
   the entry's `history.state` via its replace. Active-route refreshes and
   the guard retry now reuse the saved location entirely; inactive entries
   still refresh stateless (no saved location exists for them).
+- **Render/viewport prefetch keeps the link state.** Those two strategies
+  warmed the target with a rebuilt `{ pathname, search }` location —
+  guards and the loader ran with `location.state === undefined`, and
+  navigation inside the prefetch grace then served data loaded for the
+  wrong state. All strategies now pass the link's memoized location
+  (state included), exactly like hover already did.
 
 ## 3.2.2
 

@@ -89,6 +89,9 @@ Single maintainer project — keep changes small, consistent and verified.
   `preloadElement`/loader. A redirect or thrown denial silently drops the prefetch (no navigation,
   preload, loader or cache entry). Guard/loader `location` carries the same `prevLocation` fallback
   as navigation (explicit target value, else `lastCommittedLocation`) — read it at run time.
+  Every `Link` strategy passes the memoized location (state included) — a rebuilt
+  `{pathname, search}` location warms the cache with the wrong variant and the fresh
+  grace window then serves it to the real navigation.
 - **Guarded error screens retry through navigation**: when the active screen's `beforeLoadError` is
   set, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad` (then the loader on success),
   never a loader-only refresh. A denied guard must not publish loader or lingering cached data.
