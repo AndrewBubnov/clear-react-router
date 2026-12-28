@@ -58,6 +58,12 @@ history lives in the git log and the GitHub release notes.
   and Back/Forward alike) with the candidate target; a blocked attempt
   stays blocked until `process()`/`reset()`, and `process()` completes the
   confirmed navigation (redirects included) without re-blocking it.
+- **Confirmed Back/Forward replays the traversal.** `process()` after a
+  blocked Back/Forward used to `navigate()` to the target as a fresh push,
+  duplicating the entry (`/a → /form → /a`) so the next Back reopened the
+  page just left. The blocked target now carries the original traversal
+  delta (direction and distance): `process()` replays `go(delta)` onto the
+  existing entry and commits there instead of pushing.
 
 ## 3.2.2
 

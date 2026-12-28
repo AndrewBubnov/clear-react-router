@@ -185,7 +185,14 @@ Single maintainer project — keep changes small, consistent and verified.
   sticky until `process()`/`reset()`/owner-unmount — predicate flips caused by the
   now-known target must not release it (the update effect skips `applyTopBlocker` while
   `blocked`); `process()` sets `blockerBypassRef` while its navigation settles so the
-  confirmed target (and its redirects) are not re-blocked.
+  confirmed target (and its redirects) are not re-blocked. A traversal-origin blocked
+  target carries `traversalDelta` (negated compensation delta, computed and passed by the
+  popstate handler before registering the block; stripped back out by `navigate()` into
+  `BlockedTarget` only): `process()` replays `history.go(delta)` and navigates only after
+  the landing fires, so the commit rewrites the existing entry instead of pushing a
+  duplicate. The popstate decision checks `blockerBypassRef` before the sticky-blocked
+  branch — on synchronous histories the replay lands in the same tick `process()` set
+  `unblocked`, while the handler closure still reads `blocked`.
 - **Stateful action runs ignore stale completions**: both stateful action hooks (`useRouteActionState`,
   `useSubmitAction`) share `useActionAttempts`, which keeps a monotonic attempt ref; only the latest
   attempt may write `data`/`error` or fire `onSuccess`/`onError`. Keep callbacks outside `useAction`

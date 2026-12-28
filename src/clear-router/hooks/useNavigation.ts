@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router } from '../instance';
-import { evaluateBlocker } from '../config/routerConfig';
+import { blockerBypassRef, evaluateBlocker } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
 
 const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
@@ -116,14 +116,13 @@ export const useNavigation = (history: RouterHistory) => {
 			// Attempt-time verdict for this candidate — destination-aware
 			// predicates (block only /checkout, allow /safe) are invisible to
 			// the render-time armed state; fall back to it when no owner is
-			// mounted. A confirmed (bypassed) navigation passes here too.
+			// mounted. Bypass (process() replaying a confirmed traversal in
+			// the same tick that set `unblocked` — this closure may still say
+			// `blocked` on synchronous histories) passes before stickiness.
 			const verdict = blockerState === 'blocked' ? null : evaluateBlocker(newLocation);
-			const shouldBlockAttempt = blockerState === 'blocked' || (verdict ?? blockerState === 'charged');
+			const shouldBlockAttempt =
+				!blockerBypassRef.current && (blockerState === 'blocked' || (verdict ?? blockerState === 'charged'));
 			if (shouldBlockAttempt) {
-				// Let navigate() register the block + target (it re-evaluates
-				// and refuses) — unless already blocked, where it keeps the
-				// first target untouched.
-				if (blockerState !== 'blocked') await navigate({ ...newLocation, prevLocation });
 				// The history already moved; traverse back to the origin entry.
 				// When the implementation exposes its actual index (memory),
 				// the compensation delta is exact — origin index minus
@@ -151,6 +150,14 @@ export const useNavigation = (history: RouterHistory) => {
 					}
 				}
 				if (delta === 0) delta = 1;
+				// Let navigate() register the block + target (it re-evaluates
+				// and refuses) — unless already blocked, where it keeps the
+				// first target untouched. The stored target carries the
+				// ORIGINAL traversal delta (-compensation) so process() can
+				// replay this very Back/Forward instead of pushing the
+				// destination as a new entry.
+				if (blockerState !== 'blocked')
+					await navigate({ ...newLocation, prevLocation, traversalDelta: -delta });
 				suppressRef.current.push(
 					urlOf(committedLocation ?? { pathname: location.pathname, search: location.search })
 				);

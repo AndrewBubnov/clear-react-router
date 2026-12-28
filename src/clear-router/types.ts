@@ -141,7 +141,13 @@ export type BlockerCallbackArgs = {
 
 export type BlockerCallback = (args: BlockerCallbackArgs) => boolean;
 
-export type BlockedTarget = Location & { replace?: boolean };
+export type BlockedTarget = Location & {
+	replace?: boolean;
+	/** Original Back/Forward delta when the blocked attempt came from a
+	 * traversal (not a router-initiated navigation): `process()` replays it
+	 * against the existing entries instead of pushing the target anew. */
+	traversalDelta?: number;
+};
 
 export type CacheReason = 'navigation' | 'prefetch' | 'invalidate' | 'polling';
 
@@ -262,7 +268,7 @@ export type RouterState = {
 
 export type RouterType = {
 	runtime: {
-		navigate(arg: Location & { replace?: boolean }): Promise<void>;
+		navigate(arg: Location & { replace?: boolean; traversalDelta?: number }): Promise<void>;
 		/** Revalidates cached route data. Paths are route templates or concrete URLs; '*' covers every cache entry (cache-only). */
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;

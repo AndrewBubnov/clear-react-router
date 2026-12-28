@@ -326,9 +326,10 @@ export const createNavigate = (
 		syncCacheSnapshot();
 	};
 
-	const navigate = async (rawLocation: Location & { replace?: boolean }) => {
-		// `replace` is a navigation option, not part of the stored location.
-		const { replace: replaceEntry, prevLocation: rawPrevLocation, ...locationFields } = rawLocation;
+	const navigate = async (rawLocation: Location & { replace?: boolean; traversalDelta?: number }) => {
+		// `replace`/`traversalDelta` are navigation options, not part of the
+		// stored location — strip them before the location is built.
+		const { replace: replaceEntry, prevLocation: rawPrevLocation, traversalDelta, ...locationFields } = rawLocation;
 		const prevLocation: Location['prevLocation'] =
 			rawPrevLocation ?? (routerState.lastCommittedLocation && { ...routerState.lastCommittedLocation });
 		const nextLocation: Location = {
@@ -337,8 +338,16 @@ export const createNavigate = (
 			...(prevLocation !== undefined && { prevLocation }),
 		};
 		// Keep the navigation mode with the blocked target: process() replays it
-		// through navigate() after confirmation and must not lose replace.
-		if (checkBlocked({ ...nextLocation, replace: replaceEntry === true })) return;
+		// after confirmation and must not lose replace — nor the original
+		// traversal delta, when the attempt came from Back/Forward.
+		if (
+			checkBlocked({
+				...nextLocation,
+				replace: replaceEntry === true,
+				...(traversalDelta !== undefined && { traversalDelta }),
+			})
+		)
+			return;
 		stopPolling();
 		navigationSeq = navigationSeq + 1;
 		navigationSeqRef.current++;

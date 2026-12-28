@@ -219,6 +219,89 @@ describe('memory history', () => {
 		expect(memory.location().pathname).toBe('/checkout');
 	});
 
+	it('replays a confirmed blocked Back instead of pushing a new entry', async () => {
+		const backRoutes = createRouter([
+			{
+				path: '/a',
+				element: (
+					<div>
+						<h1>Page A</h1>
+						<Link to="/form">To form</Link>
+					</div>
+				),
+			},
+			{ path: '/form', element: <FormPage /> },
+		]);
+		const memory = createMemoryHistory('/a');
+		render(<Router routes={backRoutes} history={memory} />);
+		await screen.findByText('Page A');
+
+		fireEvent.click(screen.getByText('To form'));
+		const input = await screen.findByTestId('memory-form-input');
+		fireEvent.change(input, { target: { value: 'unsaved' } });
+
+		memory.back();
+		expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+		await waitFor(() => expect(memory.location().pathname).toBe('/form'));
+		expect(memory.index()).toBe(1);
+
+		// Confirming the leave replays the Back traversal to the existing
+		// /a entry — it must not push a third entry on top of the stack.
+		fireEvent.click(screen.getByText('Confirm'));
+		await screen.findByText('Page A');
+		expect(memory.entries().map(entry => entry.pathname)).toEqual(['/a', '/form']);
+		expect(memory.index()).toBe(0);
+
+		// Back at the bottom is a no-op: it must not reopen the form.
+		memory.back();
+		expect(memory.index()).toBe(0);
+		expect(screen.getByText('Page A')).toBeInTheDocument();
+	});
+
+	it('replays a confirmed blocked multi-step traversal at its original distance', async () => {
+		const multiRoutes = createRouter([
+			{
+				path: '/a',
+				element: (
+					<div>
+						<h1>Page A</h1>
+						<Link to="/b">To b</Link>
+					</div>
+				),
+			},
+			{
+				path: '/b',
+				element: (
+					<div>
+						<h1>Page B</h1>
+						<Link to="/form">To form</Link>
+					</div>
+				),
+			},
+			{ path: '/form', element: <FormPage /> },
+		]);
+		const memory = createMemoryHistory('/a');
+		render(<Router routes={multiRoutes} history={memory} />);
+		await screen.findByText('Page A');
+
+		fireEvent.click(screen.getByText('To b'));
+		await screen.findByText('Page B');
+		fireEvent.click(screen.getByText('To form'));
+		const input = await screen.findByTestId('memory-form-input');
+		fireEvent.change(input, { target: { value: 'unsaved' } });
+		expect(memory.index()).toBe(2);
+
+		memory.go(-2);
+		expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+		await waitFor(() => expect(memory.location().pathname).toBe('/form'));
+		expect(memory.index()).toBe(2);
+
+		fireEvent.click(screen.getByText('Confirm'));
+		await screen.findByText('Page A');
+		expect(memory.entries().map(entry => entry.pathname)).toEqual(['/a', '/b', '/form']);
+		expect(memory.index()).toBe(0);
+	});
+
 	it('restores the previous history on unmount so headless setups write to window again', async () => {
 		const memory = createMemoryHistory('/');
 		const { unmount } = render(<Router routes={routes()} history={memory} />);

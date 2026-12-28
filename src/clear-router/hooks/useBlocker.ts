@@ -98,7 +98,26 @@ export const useBlocker = (blockerFn: BlockerCallback): UseBlockerReturnValue =>
 		// the confirmed target itself launches while it settles.
 		blockerBypassRef.current = true;
 		try {
-			await navigate(target);
+			if (target.traversalDelta) {
+				// The blocked attempt came from Back/Forward: replay that very
+				// traversal against the existing entries instead of navigating
+				// to the target as a fresh push (which would add a duplicate
+				// entry and make the next Back reopen the page just left).
+				// Navigate only once the traversal lands (history already on
+				// the target entry), so the commit rewrites that entry in
+				// place; the popstate handler's own navigation to the same
+				// target is superseded by sequence, as usual.
+				const history = router.runtime.getHistory();
+				await new Promise<void>((resolve, reject) => {
+					const unlisten = history.listen(() => {
+						unlisten();
+						navigate(target).then(resolve, reject);
+					});
+					history.go(target.traversalDelta!);
+				});
+			} else {
+				await navigate(target);
+			}
 		} finally {
 			blockerBypassRef.current = false;
 			setNextLocation(null);

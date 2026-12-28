@@ -198,6 +198,37 @@ const safeRoutes = () =>
 		{ path: '/other', element: <div>Other page</div> },
 	]);
 
+const BrowserBackFormPage = () => {
+	const { state, process, reset } = useBlocker(() => true);
+	return (
+		<div>
+			<span data-testid="bb-state">{state}</span>
+			<button data-testid="bb-process" onClick={process}>
+				Process
+			</button>
+			<button data-testid="bb-reset" onClick={reset}>
+				Reset
+			</button>
+		</div>
+	);
+};
+
+const browserBackRoutes = () =>
+	createRouter([
+		{
+			path: '/',
+			element: (
+				<div>
+					HomePage
+					<Link to="/form" data-testid="bb-to-form">
+						To form
+					</Link>
+				</div>
+			),
+		},
+		{ path: '/form', element: <BrowserBackFormPage /> },
+	]);
+
 describe('useBlocker', () => {
 	beforeEach(() => {
 		resetRouterState();
@@ -444,6 +475,28 @@ describe('useBlocker', () => {
 
 			fireEvent.click(screen.getByTestId('safe-process'));
 			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'replays a confirmed browser Back instead of pushing a new entry',
+		async () => {
+			render(<Router routes={browserBackRoutes()} />);
+			await screen.findByText('HomePage');
+
+			fireEvent.click(screen.getByTestId('bb-to-form'));
+			await waitFor(() => expect(screen.getByTestId('bb-state')).toHaveTextContent('charged'));
+			const lengthAtForm = window.history.length;
+
+			window.history.back();
+			await waitFor(() => expect(screen.getByTestId('bb-state')).toHaveTextContent('blocked'));
+			await waitFor(() => expect(window.location.pathname).toBe('/form'));
+
+			fireEvent.click(screen.getByTestId('bb-process'));
+			await screen.findByText('HomePage');
+			expect(window.location.pathname).toBe('/');
+			expect(window.history.length).toBe(lengthAtForm);
 		},
 		TEST_TIMEOUT
 	);
