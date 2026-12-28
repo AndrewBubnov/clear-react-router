@@ -78,12 +78,12 @@ await invalidate('*'); // every cache entry (cache-only, never fetches unvisited
 await invalidate(undefined, { staleOnly: true }); // only already-stale entries revalidate; fresh ones untouched (does not mark stale)
 ```
 
-Refresh a whole visited chain after a mutation without touching siblings: `useBreadcrumbs()` names the concrete ancestor paths (leaf last), and `{ force: false }` keeps unvisited ancestors out of the network:
+Refresh a whole visited chain after a mutation without touching siblings: `useBreadcrumbs()` names the concrete ancestor paths (leaf last), and `{ force: false, withChildren: false }` keeps unvisited ancestors — and visited siblings — out of the network (`withChildren: false` is essential: the default recursion into a child pattern refreshes every visited sibling):
 ```ts
-await invalidate(breadcrumbs.map(c => c.path), { force: false });
+await invalidate(breadcrumbs.map(c => c.path), { force: false, withChildren: false });
 ```
 
-Invalidation deletes the cache entry and re-runs the loader; only the result matching
+Invalidation re-runs the loader and replaces the cache entry when it lands; only the result matching
 the currently active `pathname + search` updates the on-screen loader state. Overlapping
 `invalidate()` calls for the same path share one loader flight instead of refetching in
 parallel (a call issued after that flight settles refetches as usual). Use for

@@ -805,14 +805,11 @@ Semantics:
 - Catch-alls yield no crumbs of their own: the top-level `*` and the root URL yield an empty array, and a subtree `*` (e.g. the leaf `/files/*`) is skipped — crumbs stop at the declared places before it.
 - Crumb paths never carry a query string — sections rarely depend on it, and the cache key of a leaf keeps its own.
 
-**Free passenger: a precise chain refresh after a mutation.** `invalidate()` of a section root would hit _every_ cached sibling under it (twenty visited detail pages refetch for one changed row), and only the cache knows which screens the user actually visited. Breadcrumbs name exactly the chain, and `{ force: false }` leaves the unvisited ones alone:
+**Free passenger: a precise chain refresh after a mutation.** `invalidate()` of a section root would hit _every_ cached sibling under it (twenty visited detail pages refetch for one changed row), and only the cache knows which screens the user actually visited. Breadcrumbs name exactly the chain, and `{ force: false, withChildren: false }` leaves the unvisited ones — siblings included — alone (`force: false` alone still recurses into the child pattern and refreshes every visited sibling):
 
 ```tsx
 const invalidate = useInvalidate();
-await invalidate(
-	breadcrumbs.map(c => c.path),
-	{ force: false }
-);
+await invalidate(breadcrumbs.map(c => c.path), { force: false, withChildren: false });
 ```
 
 ### `resetRouterState()`

@@ -100,6 +100,12 @@ history lives in the git log and the GitHub release notes.
   spelled out (`null` when nothing ran). The unknown-path dev warning
   also no longer claims concrete URLs are unsupported — they are valid
   targets; it now just points at the declared routes.
+- **The breadcrumbs chain-refresh recipe is corrected.** It omitted
+  `withChildren: false`: with the default child recursion, invalidating
+  `/p` + `/p/1` also refreshed the `/p/2` sibling through the `:id` child
+  pattern. The precise recipe is `{ force: false, withChildren: false }`
+  (README and the bundled skill updated; the runtime behavior was always
+  as documented for `withChildren` — the recipe was the bug).
 - **`hoverPrefetchDelay={0}` is instant, not disabled.** The hover
   handlers treated a falsy delay as "no prefetch", so an explicit `0`
   (per-link or via the Router default) silently turned hover prefetch

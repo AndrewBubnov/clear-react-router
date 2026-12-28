@@ -94,8 +94,10 @@ below):
   lingering cached data.
 - **Breadcrumbs** — `useBreadcrumbs()` returns the matched branch of the route graph as
   concrete paths, leaf last; static segments carry a label, param segments leave it to the
-  caller. `invalidate(breadcrumbs.map(c => c.path), { force: false })` refreshes visited
-  ancestors after a mutation without touching unvisited ones or siblings.
+  caller. `invalidate(breadcrumbs.map(c => c.path), { force: false, withChildren: false })`
+  refreshes visited ancestors after a mutation without touching unvisited ones or siblings
+  (`withChildren: false` is essential — the default recursion into the child pattern
+  refreshes every visited sibling).
 - **Retry** — `retry: { count, delay }` or a number, per route or `defaultRetry`;
   attempts get an `attempt` counter; aborted flights never commit.
 - **Polling** — `pollingInterval` re-runs the loader while the route is active; stops

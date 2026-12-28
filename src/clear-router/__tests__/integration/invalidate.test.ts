@@ -125,6 +125,48 @@ describe('invalidate', () => {
 		expect(childLoader).toHaveBeenCalledTimes(1);
 	});
 
+	it('a breadcrumbs chain refresh needs withChildren:false to leave siblings alone', async () => {
+		// The documented precise-chain recipe: cache holds /p, /p/1, /p/2 and
+		// the chain for /p/1 is [/p, /p/1]. force:false alone still recurses
+		// into the :id child pattern and refreshes the /p/2 sibling too.
+		const parentLoader = vi.fn().mockResolvedValue('parent data');
+		const childLoader = vi.fn(async ({ params }: { params: Record<string, string> }) => `child ${params.id}`);
+		routerConfig.configure({
+			routes: createRouter([
+				{
+					path: '/p',
+					loader: parentLoader,
+					children: [{ path: ':id', loader: childLoader }],
+				},
+			] as unknown as ClientRouteItem[]),
+			maxCacheSize: 10,
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		invalidate = createInvalidate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+		seedCache('/p');
+		seedCache('/p/1');
+		seedCache('/p/2');
+
+		await invalidate(['/p', '/p/1'], { force: false });
+		const refreshedIds = childLoader.mock.calls.map(call => call[0].params.id).sort();
+		expect(parentLoader).toHaveBeenCalledTimes(1);
+		expect(refreshedIds).toEqual(['1', '2']);
+
+		parentLoader.mockClear();
+		childLoader.mockClear();
+		const result = await invalidate(['/p', '/p/1'], { force: false, withChildren: false });
+
+		expect(result.map(entry => entry.path).sort()).toEqual(['/p', '/p/1']);
+		expect(parentLoader).toHaveBeenCalledTimes(1);
+		expect(childLoader).toHaveBeenCalledTimes(1);
+		expect(childLoader.mock.calls[0][0].params.id).toBe('1');
+	});
+
 	it('keeps a left route GC-armed when refreshed through invalidate()', async () => {
 		routerConfig.configure({
 			routes: [createMockRouteItem({ path: '/a', pattern: '/a', loader, gcTime: 60 })],
