@@ -77,6 +77,13 @@ history lives in the git log and the GitHub release notes.
   navigation inside the prefetch grace then served data loaded for the
   wrong state. All strategies now pass the link's memoized location
   (state included), exactly like hover already did.
+- **`invalidate()` no longer destroys the GC timer.** It deleted the cache
+  entry before revalidating, orphaning the armed GC timer (its ownership
+  check then skipped the replacement) — a left route refreshed via
+  `invalidate()` leaked until LRU eviction instead of expiring at its
+  `gcTime`. The entry now survives until the refresh rewrites it (timer
+  paused during the flight, re-armed from the refresh); failure paths
+  still drop or demote it explicitly.
 
 ## 3.2.2
 

@@ -125,6 +125,36 @@ describe('invalidate', () => {
 		expect(childLoader).toHaveBeenCalledTimes(1);
 	});
 
+	it('keeps a left route GC-armed when refreshed through invalidate()', async () => {
+		routerConfig.configure({
+			routes: [createMockRouteItem({ path: '/a', pattern: '/a', loader, gcTime: 60 })],
+			maxCacheSize: 10,
+		});
+		seedCache('/a', 'old a');
+		// Arm the entry as navigate's createGcTimeout does when leaving /a.
+		const firstTimer = window.setTimeout(() => {
+			if (state.loaderMap.get('/a')?.gcTimeout !== firstTimer) return;
+			state.loaderMap.delete('/a');
+		}, 60);
+		state.loaderMap.set('/a', {
+			...state.loaderMap.get('/a')!,
+			gcTimeout: firstTimer,
+			gcExpiresAt: Date.now() + 60,
+			gcDuration: 60,
+		});
+
+		await invalidate('/a');
+
+		// The rewrite re-arms GC from the refresh: a fresh timer owns the entry.
+		const refreshed = state.loaderMap.get('/a');
+		expect(refreshed?.state.data).toBe('fresh data');
+		expect(refreshed?.gcTimeout).toBeDefined();
+		expect(refreshed?.gcTimeout).not.toBe(firstTimer);
+		expect(refreshed?.gcDuration).toBe(60);
+
+		await vi.waitFor(() => expect(state.loaderMap.has('/a')).toBe(false), { timeout: 3000 });
+	});
+
 	it('invalidates cached path and re-fetches', async () => {
 		state.loaderMap.set('/users', {
 			state: { data: 'old data', loaderError: null, beforeLoadError: null },

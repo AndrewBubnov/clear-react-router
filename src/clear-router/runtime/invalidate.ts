@@ -60,8 +60,15 @@ export const createInvalidate = (
 		}
 		const navigationSeqAtStart = navigationSeqRef.current;
 		if (!options?.staleOnly) {
-			loaderMap.delete(pathname);
-			syncCacheSnapshot();
+			// Keep the entry (its rewrite in revalidateCache re-arms the GC
+			// timer from it): deleting it here would orphan the armed timer —
+			// its ownership check skips the replacement — and leak the entry
+			// until LRU eviction. Clear the armed timer instead, so it cannot
+			// fire mid-flight and delete the entry under the rewrite; the
+			// rewrite re-arms from the refresh. Failure paths below still
+			// drop/demote the entry explicitly.
+			const entry = loaderMap.get(pathname);
+			if (entry?.gcTimeout) window.clearTimeout(entry.gcTimeout);
 			await loadingPromises.get(pathname);
 			// Even an already-resolved await yields a microtask — a reset in
 			// that gap must stop this call before it starts a fresh flight.
