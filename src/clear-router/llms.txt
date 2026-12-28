@@ -13,7 +13,7 @@ Paths below are relative to the installed package root:
 - [Layouts](README.md#layouts): layouts stack outermost-first and are inherited by every descendant.
 - [Catch-all / 404](README.md#catch-all--404): `{ path: '*' }` matches any depth and should be the last route.
 - [Link](README.md#link): `to` vs `path` + `params`, active matching, `exact`, prefetch strategies, and custom elements via `as`.
-- [useNavigate](README.md#usenavigate): string, `NavigationLocation`, typed `path` + `params`, or `-1`.
+- [useNavigate](README.md#usenavigate): string, `NavigationLocation`, `path` + `params`, or `-1`.
 - [useLoaderState](README.md#useloaderstatet): cached loader data, loader errors, and `beforeLoad` errors; `staleTime`, `maxCacheSize`, and cache eviction.
 - [useInvalidate](README.md#useinvalidate): revalidate the current route, concrete paths, dynamic patterns, stale-only, and child routes.
 - [useBlocker](README.md#useblockercallback): block programmatic navigation and browser Back/Forward.

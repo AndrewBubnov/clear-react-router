@@ -116,7 +116,7 @@ references linked from them:
 - **`invalidate()` blast radius:** concrete paths force-fetch by default (works on an empty-cache error page); patterns, `'*'` and children are cache-only — invalidation never starts loads for unvisited routes. Same-target re-navigation restarts the loader flight (last intent wins), and an `invalidate` that catches an in-flight load refetches after it lands — the second wire is the freshness guarantee, not a leak.
 - **Blocking uses one shared blocker store:** prefer one armed blocker per screen. With several mounted, the last-mounted one owns the state; unmounting it falls back to the last remaining mounted blocker, so removing a lower one never releases the owner's block. Show the dialog on `blocked`, settle with `process()`/`reset()`.
 - **`resetRouterState()` cancels in-flight work:** polling stops, loader flights and the pending navigation are aborted, queued `setSearchParams` runs and prefetches are dropped, in-flight invalidations bail at their next await boundary, and a completed action no longer invalidates — pre-reset work never commits into router state afterwards. (User promises that ignore their abort signal still run to completion externally; their results are discarded.)
-- **Typed `path` checks params, not existence:** without your own paths union, a typo'd pattern compiles silently.
+- **`path` is not type-checked:** neither param names/presence nor path existence are verified at compile time — a typo'd pattern compiles silently (and a missing param throws at runtime). For compile-time route safety, use [Clear Safe Router](https://github.com/AndrewBubnov/clear-safe-router).
 - **Dev warnings ship in the built package:** they are gated by `process.env.NODE_ENV !== 'production'` (not the library's build-time `import.meta.env.DEV`), so the consumer's bundler keeps them in development and eliminates them from production builds. The gate tolerates a missing `process` global, so unbundled native-ESM/CDN usage does not throw.
 
 ## Deployment (static hosting)
@@ -268,7 +268,7 @@ const routes = createRouter([{
 }]);
 ```
 
-A leading `/` is tolerated (`settings` and `/settings` produce the same pattern) but does **not** make the path absolute — repeating the parent prefix (`/projects` child under `/projects`) builds `/projects/projects/...`, which no URL matches; `createRouter` warns in dev. Bracket params (`/user/[userId]`) are equivalent to `:userId` end to end: matching, `params`, `interpolatePath` and typed paths. In development the router also warns when a navigation matches no route.
+A leading `/` is tolerated (`settings` and `/settings` produce the same pattern) but does **not** make the path absolute — repeating the parent prefix (`/projects` child under `/projects`) builds `/projects/projects/...`, which no URL matches; `createRouter` warns in dev. Bracket params (`/user/[userId]`) are equivalent to `:userId` end to end: matching, `params` and `interpolatePath`. In development the router also warns when a navigation matches no route.
 
 ### Catch-all / 404
 
@@ -779,7 +779,7 @@ What a warmup is worth: **code never goes stale** (a preloaded lazy chunk stays 
 
 Semantics:
 
-- Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a `Location` object — same grammar as `useNavigate` minus back/typed-path.
+- Input: a string (pathname, optionally with `?query` — the query is part of the cache key) or a `Location` object — same grammar as `useNavigate` minus back and the `path`+`params` form.
 - The returned function never changes identity between renders, so it can live in effect dependency arrays.
 - An optional second argument accepts an `AbortSignal` (e.g. a controller aborted on unmount).
 - Guards run before warming: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. Their `location` includes the same `prevLocation` fallback as a real navigation (the target's explicit value or the last committed location). A redirect or thrown denial skips the prefetch quietly (no navigation, lazy preload, loader or cache entry).

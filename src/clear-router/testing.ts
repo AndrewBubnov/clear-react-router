@@ -221,7 +221,7 @@ export type TestRouterHandle = {
 	waitForSnapshot: typeof waitForSnapshot;
 	waitForLocation: typeof waitForLocation;
 	waitForStatus: typeof waitForStatus;
-	/** Same grammar as `useNavigate()` — string, typed path object, or `-1`. */
+	/** Same grammar as `useNavigate()` — string, path object, or `-1`. */
 	navigate: ReturnType<RouterType['hooks']['useNavigate']>;
 	invalidate: typeof router.runtime.invalidate;
 	/** Same grammar as `usePrefetch()` — string path or `Location`. */
@@ -279,7 +279,7 @@ export const setupTestRouter = (options: SetupTestRouterOptions): TestRouterHand
 		...createSnapshotWaiters(lifetime.signal),
 		// useNavigate() only hands back the stable navigateFromHook (no hooks
 		// run inside it), so calling it here is safe outside React and keeps
-		// the string/typed-path grammar identical to the hook's.
+		// the string/path grammar identical to the hook's.
 		navigate: router.hooks.useNavigate(),
 		invalidate: router.runtime.invalidate,
 		// Same reasoning as navigate above: usePrefetch() hands back the stable

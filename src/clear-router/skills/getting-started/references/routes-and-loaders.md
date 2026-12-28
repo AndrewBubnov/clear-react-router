@@ -36,7 +36,7 @@ stack outermost-first and are inherited by descendants. The catch-all
 `{ path: '*', element: <NotFound /> }` matches any depth; keep it last. A `*` as the last
 segment of a longer pattern scopes it to a subtree (`/playground/*`), and a specific route
 always beats a catch-all at the same level. Bracket params (`/user/[userId]`) are
-equivalent to `:userId` in matching, `params` and typed paths.
+equivalent to `:userId` in matching, `params` extraction and interpolation.
 
 Layout semantics worth knowing:
 
