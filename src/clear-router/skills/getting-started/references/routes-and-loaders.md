@@ -18,7 +18,7 @@
 	errorElement: ({ error }) => <ErrorView error={error} />, // receives { error } in props; lazy() also works
 	pollingInterval: 3000,          // re-run the loader while the route is active
 	externalCache: false,           // opt out of router cache freshness for this route
-	scrollRestoration: 'feed',      // restore window or named container scroll
+	scrollRestoration: ['feed'],    // named containers by id (true = window)
 	children: [ ... ],              // nested routes; child paths are relative
 }
 ```
@@ -30,9 +30,10 @@ When routes overlap, the renderable one wins (index child over its element-less 
 specific route over the catch-all); an element-less route still matches when alone,
 so a root redirect without `element` works.
 
-Layouts: `layout: Component` (or `layouts: [Outer, Inner]` on a parent route) wraps the
-section and receives the rendered children as `children` — no Outlet component; layouts
-stack outermost-first and are inherited by descendants. The catch-all
+Layouts: `layout: Component` on a route wraps the section and receives the rendered
+children as `children` — no Outlet component. Stacking comes from nesting: a parent
+route's `layout` wraps a child's `layout` (outermost first), and layouts are inherited
+by descendants. The catch-all
 `{ path: '*', element: <NotFound /> }` matches any depth; keep it last. A `*` as the last
 segment of a longer pattern scopes it to a subtree (`/playground/*`), and a specific route
 always beats a catch-all at the same level. Bracket params (`/user/[userId]`) are
