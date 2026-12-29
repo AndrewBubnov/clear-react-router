@@ -3,6 +3,29 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 4.0.1
+
+### Fixed
+
+- **Production bundles drop the dev-warning surface.** The `isDev` gate is
+  now a bare `process.env.NODE_ENV` constant read evaluated once at load,
+  so a consumer bundler's NODE_ENV substitution folds it to `false` and
+  the minifier removes all `console.warn` paths. Measured on a consumer
+  Vite production build (full public API, React external): **−22% gzip**
+  (18.1 → 14.1 KB) and **−21% brotli**, with all 13 warning sites gone
+  from the output (they remain in development builds). Any wrapper around
+  the read (try/catch, `typeof`, `globalThis`) defeats the fold — all were
+  measured. Tradeoff: unbundled native-ESM/CDN usage without a `process`
+  global now throws at load on the gate read instead of silently skipping
+  warnings; bundled consumers always have the substitution.
+- **The published bundle is minified.** The library build now minifies
+  with Oxc (`minify: 'oxc'`; previously unminified for dist readability).
+  This shrinks the npm tarball (106.4 → 98.8 KB, −7%) with **no effect on
+  consumer bundles** — consumers minify the library themselves either
+  way, and the measured consumer output is byte-identical before/after.
+  Package contents are unchanged (`files` untouched: dist, README,
+  CHANGELOG, skills, declarations).
+
 ## 4.0.0
 
 **Breaking changes** (details under Removed below):
@@ -105,24 +128,6 @@ history lives in the git log and the GitHub release notes.
   "something is displayed" — a failed `invalidate()` swapped the live page
   to `errorElement`. Displayed-ness is now derived from the screen state
   (`status === 'active'`), and the kept data passes through as-is.
-- **Production bundles drop the dev-warning surface.** The `isDev` gate is
-  now a bare `process.env.NODE_ENV` constant read evaluated once at load,
-  so a consumer bundler's NODE_ENV substitution folds it to `false` and
-  the minifier removes all `console.warn` paths. Measured on a consumer
-  Vite production build (full public API, React external): **−22% gzip**
-  (18.1 → 14.1 KB) and **−21% brotli**, with all 13 warning sites gone
-  from the output (they remain in development builds). Any wrapper around
-  the read (try/catch, `typeof`, `globalThis`) defeats the fold — all were
-  measured. Tradeoff: unbundled native-ESM/CDN usage without a `process`
-  global now throws at load on the gate read instead of silently skipping
-  warnings; bundled consumers always have the substitution.
-- **The published bundle is minified.** The library build now minifies
-  with Oxc (`minify: 'oxc'`; previously unminified for dist readability).
-  This shrinks the npm tarball (106.4 → 98.8 KB, −7%) with **no effect on
-  consumer bundles** — consumers minify the library themselves either
-  way, and the measured consumer output is byte-identical before/after.
-  Package contents are unchanged (`files` untouched: dist, README,
-  CHANGELOG, skills, declarations).
 - **`invalidate()` results always carry `data`/`error`.** A loaderless
   route (or a discarded flight) returned only `{ path, matched }`,
   violating the declared `InvalidateResult` shape; the fields are now
