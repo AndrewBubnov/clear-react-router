@@ -5,6 +5,17 @@ history lives in the git log and the GitHub release notes.
 
 ## 4.0.0
 
+**Breaking changes** (details under Removed below):
+
+- `animationDuration` prop and the built-in `page` view-transition name are
+  removed — name your own wrapper and set the
+  `::view-transition-group(page)` duration in CSS.
+- Typed path checking is removed (types only; runtime `path` + `params`
+  unchanged) — `useParams<'...'>()` and strict `Link`/`navigate` inference
+  no longer compile; declare params shapes manually or use Clear Safe Router.
+- `createMemoryHistory` moved from `clear-react-router/testing` to the main
+  entry; the window-backed testing helper is now `createWindowHistory`.
+
 ### Added
 
 - **Retry policies can decline per failure.** The object retry form accepts
