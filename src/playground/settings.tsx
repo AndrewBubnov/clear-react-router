@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { createMemoryHistory, type MemoryHistory, type RouterProps } from '../clear-router/index';
 import { SettingsContext } from './settings-context';
 import type { NavLinkAs } from './NavLinkAs';
@@ -18,12 +18,18 @@ export type PlaygroundSettings = {
 	navLinkAs: NavLinkAs;
 };
 
+const currentUrl = () => `${window.location.pathname}${window.location.search}`;
+
 export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }) => {
 	const [isAnimated, setIsAnimated] = useState(false);
-	const [useMemoryHistory, setUseMemoryHistory] = useState(false);
-	const [memoryHistory] = useState(() =>
-		createMemoryHistory(`${window.location.pathname}${window.location.search}`)
-	);
+	const [useMemoryHistory, setUseMemoryHistoryMode] = useState(false);
+	const [memoryHistory, setMemoryHistory] = useState(() => createMemoryHistory(currentUrl()));
+	const setUseMemoryHistory = useCallback((enabled: boolean) => {
+		// The stack starts at the page the user enables it on, not at the page
+		// where the playground was first loaded.
+		if (enabled) setMemoryHistory(createMemoryHistory(currentUrl()));
+		setUseMemoryHistoryMode(enabled);
+	}, []);
 	const [showCacheVisualizer, setShowCacheVisualizer] = useState(true);
 	const [animationDuration, setAnimationDuration] = useState<number | undefined>(undefined);
 	const [maxCacheSize, setMaxCacheSize] = useState(DEFAULT_MAX_CACHE_SIZE);
@@ -60,6 +66,7 @@ export const PlaygroundSettingsProvider = ({ children }: { children: ReactNode }
 			defaultPrefetch,
 			minLoaderDuration,
 			navLinkAs,
+			setUseMemoryHistory,
 		]
 	);
 	return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
