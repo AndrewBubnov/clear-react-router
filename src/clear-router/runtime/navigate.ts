@@ -52,7 +52,7 @@ export const createNavigate = (
 
 	const routeResolve = (location: Location) => {
 		const nextItem = findRoute(location.pathname, true);
-		if (isDev() && !nextItem && !unmatchedRouteWarnings.has(location.pathname)) {
+		if (isDev && !nextItem && !unmatchedRouteWarnings.has(location.pathname)) {
 			unmatchedRouteWarnings.add(location.pathname);
 			console.warn(
 				`[clear-router] No route matched "${location.pathname}". ` +

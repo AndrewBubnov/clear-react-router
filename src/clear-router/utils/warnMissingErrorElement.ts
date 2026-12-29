@@ -12,7 +12,7 @@ export const resetMissingErrorElementWarnings = () => {
 };
 
 export const warnIfMissingErrorElement = (pattern: string) => {
-	if (!isDev()) return;
+	if (!isDev) return;
 	if (warnedPatterns.has(pattern)) return;
 	warnedPatterns.add(pattern);
 	console.warn(

@@ -310,30 +310,15 @@ describe('utils', () => {
 	});
 
 	describe('isDev', () => {
-		it('is true unless NODE_ENV is production', () => {
-			const originalNodeEnv = process.env.NODE_ENV;
-			try {
-				delete process.env.NODE_ENV;
-				expect(isDev()).toBe(true);
-				process.env.NODE_ENV = 'production';
-				expect(isDev()).toBe(false);
-				process.env.NODE_ENV = 'development';
-				expect(isDev()).toBe(true);
-			} finally {
-				if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
-				else process.env.NODE_ENV = originalNodeEnv;
-			}
-		});
-
-		it('returns false without throwing when process is undefined', () => {
-			const realProcess = globalThis.process;
-			delete (globalThis as { process?: unknown }).process;
-			try {
-				expect(typeof process).toBe('undefined');
-				expect(isDev()).toBe(false);
-			} finally {
-				globalThis.process = realProcess;
-			}
+		// isDev is a bare constant evaluated once at module load so a consumer
+		// bundler's NODE_ENV substitution folds to a constant the minifier can
+		// drop the warning surface through. Which value it lands on therefore depends
+		// on the environment the module was imported under — the test runner
+		// here is not production, so the constant is true; the production and
+		// missing-process behaviors are pinned against dist by
+		// check-library-dist (one import per NODE_ENV).
+		it('is a boolean constant fixed at import time', () => {
+			expect(isDev).toBe(true);
 		});
 	});
 

@@ -105,6 +105,13 @@ history lives in the git log and the GitHub release notes.
   "something is displayed" — a failed `invalidate()` swapped the live page
   to `errorElement`. Displayed-ness is now derived from the screen state
   (`status === 'active'`), and the kept data passes through as-is.
+- **Production bundles drop the dev-warning surface.** The `isDev` gate is
+  now a bare `process.env.NODE_ENV` constant read evaluated at load, so a
+  consumer's NODE_ENV substitution folds it to `false` and the minifier
+  removes all `console.warn` paths (~11% gzip on the full API). The
+  library build itself is minified (Oxc), shrinking the published tarball.
+  Tradeoff: unbundled native-ESM/CDN usage without a `process` global now
+  throws at load on the gate read instead of silently skipping warnings.
 - **`invalidate()` results always carry `data`/`error`.** A loaderless
   route (or a discarded flight) returned only `{ path, matched }`,
   violating the declared `InvalidateResult` shape; the fields are now

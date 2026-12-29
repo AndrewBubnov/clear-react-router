@@ -1,10 +1,17 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The library bundle is built once per release and consumed from dist. Its dev
 // warnings must survive that build and stay switchable by the consumer's
 // NODE_ENV replacement, so inspect both the emitted text and the real behavior.
+//
+// The gate is evaluated ONCE at module load (see isDev in utils), which is what
+// lets a consumer minifier fold it away in production. The behavior checks
+// therefore run in child processes — one fresh import per environment — since a
+// cache-busting query on the entry URL still reuses the shared kernel chunk
+// module (and its already-evaluated gate) within one process.
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const distPath = join(repoRoot, 'src', 'clear-router', 'dist', 'index.js');
 
@@ -54,15 +61,17 @@ for (const fragment of requiredWarnings) {
 	if (!source.includes(fragment)) problems.push(`A dev warning is missing from the library bundle: "${fragment}".`);
 }
 
-const triggerWarnings = async mod => {
-	const element = () => null;
+// Runs in a child process with a fresh dist import. Scenarios: NODE_ENV=development,
+// NODE_ENV=production, and no `process` global at all (native ESM / CDN browsers).
+const childScript = `
+const mod = await import(${JSON.stringify(pathToFileURL(distPath).href)});
+const element = () => null;
+const warnings = [];
+const originalWarn = console.warn;
+console.warn = (...args) => warnings.push(args.join(' '));
+try {
 	mod.createRouter([
-		{
-			path: '/parent',
-			element,
-			loader: async () => 'data',
-			children: [{ path: 'child', element }],
-		},
+		{ path: '/parent', element, loader: async () => 'data', children: [{ path: 'child', element }] },
 	]);
 	mod.createRouter([{ path: '/users', element, children: [{ path: '/users/details', element }] }]);
 	mod.createRouter([
@@ -79,60 +88,113 @@ const triggerWarnings = async mod => {
 		{ path: '/dup', element },
 	]);
 	await mod.useInvalidate()('/missing');
-};
-
-const captureWarnings = async mod => {
-	const warnings = [];
-	const originalWarn = console.warn;
-	console.warn = (...args) => warnings.push(args.join(' '));
-	try {
-		await triggerWarnings(mod);
-	} finally {
-		console.warn = originalWarn;
-	}
-	return warnings;
-};
-
-const originalNodeEnv = process.env.NODE_ENV;
-try {
-	const distUrl = pathToFileURL(distPath).href;
-	process.env.NODE_ENV = 'development';
-	const developmentModule = await import(`${distUrl}?node-env=development`);
-	const developmentWarnings = await captureWarnings(developmentModule);
-	if (developmentWarnings.length < 5)
-		problems.push(`Expected at least 5 dev warnings from dist, got ${developmentWarnings.length}.`);
-
-	process.env.NODE_ENV = 'production';
-	const productionWarnings = await captureWarnings(await import(`${distUrl}?node-env=production`));
-	if (productionWarnings.length !== 0)
-		problems.push(`Expected no production warnings from dist, got ${productionWarnings.length}.`);
-
-	// Native ESM / CDN browsers have no `process` global at all: the same
-	// calls must not throw (ReferenceError) and stay silent.
-	const realProcess = globalThis.process;
-	delete globalThis.process;
-	let missingProcessWarnings;
-	try {
-		missingProcessWarnings = await captureWarnings(developmentModule);
-	} catch (error) {
-		problems.push(`dist throws without a process global: ${error}`);
-	} finally {
-		globalThis.process = realProcess;
-	}
-	if (missingProcessWarnings && missingProcessWarnings.length !== 0)
-		problems.push(`Expected no warnings without a process global, got ${missingProcessWarnings.length}.`);
-
-	if (problems.length) {
-		for (const problem of problems) console.error(`[check-library-dist] ${problem}`);
-		process.exitCode = 1;
-	} else {
-		console.log(
-			`[check-library-dist] OK — ${warnCallCount} console.warn call sites, ${nodeEnvGuardCount} NODE_ENV guards, ` +
-				`${developmentWarnings.length} warnings in development, ${productionWarnings.length} in production, ` +
-					`${missingProcessWarnings.length} without a process global.`
-		);
-	}
 } finally {
-	if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
-	else process.env.NODE_ENV = originalNodeEnv;
+	console.warn = originalWarn;
+}
+process.stdout.write(JSON.stringify({ count: warnings.length }));
+`;
+
+const runScenario = (label, env) => {
+	const result = spawnSync(process.execPath, ['--input-type=module', '-e', childScript], {
+		encoding: 'utf8',
+		env,
+	});
+	if (result.status !== 0) {
+		problems.push(`dist scenario "${label}" crashed: ${(result.stderr || '').trim().split('\n').slice(-3).join(' ')}`);
+		return null;
+	}
+	try {
+		return JSON.parse(result.stdout.trim()).count;
+	} catch {
+		problems.push(`dist scenario "${label}" produced unparseable output: ${result.stdout.trim().slice(0, 120)}`);
+		return null;
+	}
+};
+
+const baseEnv = { ...process.env };
+delete baseEnv.NODE_ENV;
+
+const developmentCount = runScenario('development', { ...baseEnv, NODE_ENV: 'development' });
+if (developmentCount !== null && developmentCount < 5)
+	problems.push(`Expected at least 5 dev warnings from dist, got ${developmentCount}.`);
+
+const productionCount = runScenario('production', { ...baseEnv, NODE_ENV: 'production' });
+if (productionCount !== null && productionCount !== 0)
+	problems.push(`Expected no production warnings from dist, got ${productionCount}.`);
+
+// Missing-process scenario: the gate is a bare read by design (see above), so
+// "no process" means the read throws ReferenceError at import — unsupported,
+// pinned as such. What must still hold: importing with a present-but-empty
+// `process.env` (the closest reachable stand-in in Node) does not throw and
+// evaluates the gate to true (no NODE_ENV cannot prove production).
+const chunkSource = distFiles.map(file => readFileSync(file, 'utf8')).join('\n');
+// Minified dist renames the binding; the gate is the single NODE_ENV read.
+const gateMatch = chunkSource.match(/[A-Za-z_$][\w$]*\s*=\s*process\.env\.NODE_ENV\s*!==\s*"production"\s*[,;]/);
+const gateSnippet = gateMatch?.[0];
+if (!gateSnippet) problems.push('the dist bundle contains no bare NODE_ENV gate statement to evaluate.');
+// The gate is a bare `process.env.NODE_ENV` read on purpose: consumer
+// bundlers substitute the literal, letting their minifier fold the whole
+// warning surface away in production. Native-ESM/CDN browsers without a
+// `process` global are deliberately unsupported for the warning surface —
+// the gate statement must therefore be exactly that single read, with no
+// wrapper the minifier cannot see through.
+else if (!/process\.env\.NODE_ENV\s*!==\s*"production"/.test(gateSnippet))
+	problems.push('the dist isDev gate is not the bare foldable NODE_ENV read.');
+const gateExpr = (gateSnippet ?? '').replace(/^[A-Za-z_$][\w$]*\s*=\s*/, '').replace(/[,;]$/, '');
+const missingProcessScript = `
+const writeResult = process.stdout.write.bind(process.stdout);
+globalThis.process = { env: {} };
+const mod = await import(${JSON.stringify(pathToFileURL(distPath).href)});
+const element = () => null;
+const warnings = [];
+const originalWarn = console.warn;
+console.warn = (...args) => warnings.push(args.join(' '));
+try {
+	mod.createRouter([{ path: '/parent', element, loader: async () => 'data', children: [{ path: 'child', element }] }]);
+} finally {
+	console.warn = originalWarn;
+}
+const savedProcess = globalThis.process;
+delete globalThis.process;
+let gateThrew = false;
+try {
+	// Evaluating the bare read without a process global must throw — that is
+	// the documented unsupported surface, not a silent false.
+	(${gateExpr});
+} catch {
+	gateThrew = true;
+} finally {
+	globalThis.process = savedProcess;
+}
+writeResult(JSON.stringify({ count: warnings.length, gateThrew }));
+`;
+const missingProcessCount = (() => {
+	const result = spawnSync(process.execPath, ['--input-type=module', '-e', missingProcessScript], {
+		encoding: 'utf8',
+		env: baseEnv,
+	});
+	if (result.status !== 0) {
+		problems.push(`dist throws without a process global: ${(result.stderr || '').trim().split('\n').slice(-3).join(' ')}`);
+		return null;
+	}
+	try {
+		const parsed = JSON.parse(result.stdout.trim());
+		if (!parsed.gateThrew)
+			problems.push('the bare isDev read unexpectedly survived a missing process global.');
+		return parsed.count;
+	} catch {
+		problems.push(`dist (no process) produced unparseable output: ${result.stdout.trim().slice(0, 120)}`);
+		return null;
+	}
+})();
+
+if (problems.length) {
+	for (const problem of problems) console.error(`[check-library-dist] ${problem}`);
+	process.exitCode = 1;
+} else {
+	console.log(
+		`[check-library-dist] OK — ${warnCallCount} console.warn call sites, ${nodeEnvGuardCount} NODE_ENV guards, ` +
+			`${developmentCount} warnings in development, ${productionCount} in production, ` +
+				`bare NODE_ENV gate (throws without process by design; shim import warnings: ${missingProcessCount}).`
+	);
 }

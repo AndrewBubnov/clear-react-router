@@ -109,13 +109,18 @@ Single maintainer project — keep changes small, consistent and verified.
   `defaultBeforeLoad` and the route `beforeLoad` no-op once the navigation is superseded, and
   flight-scoped `setContext` is ignored after supersede/reset — a stale guard must not steer
   or mutate the screen its replacement owns.
-- **Dev warnings use the consumer's NODE_ENV**: gate library warnings through the `isDev()` helper
-  (`utils/utils.ts`, reads `process.env.NODE_ENV` in try/catch), never `import.meta.env.DEV` (the
-  library build replaces it with `false`) and never a bare `process` read — native-ESM/CDN browsers
-  have no `process` global and a bare read throws ReferenceError (the catch stays silent). A `typeof process` guard is not equivalent: consumer bundlers replace
-  `process.env.NODE_ENV` but leave `typeof process` unfolded, always `'undefined'` in a bundled
-  browser. Do not define `process.env.NODE_ENV` in the library Vite config — keep the check in
-  `dist/index.js` so the consumer's bundler keeps dev warnings and drops them in production.
+- **Dev warnings use the consumer's NODE_ENV**: gate library warnings through the `isDev` constant
+  (`utils/utils.ts`, a bare `process.env.NODE_ENV !== 'production'` read evaluated once at load),
+  never `import.meta.env.DEV` (the library build replaces it with `false`). The bare read is
+  deliberate: consumer bundlers substitute the literal, letting their minifier fold the whole
+  warning surface away in production — any guard wrapper (try/catch, `typeof`, `globalThis`)
+  defeats the fold and ships ~11% dead gzip. The accepted tradeoff: unbundled native-ESM/CDN
+  browsers without a `process` global throw at load on the gate read instead of warning silently
+  (bundled consumers always have the substitution). Do not define `process.env.NODE_ENV` in the
+  library Vite config — keep the check in `dist/index.js` so the consumer's bundler keeps dev
+  warnings and drops them in production. `check-library-dist` verifies all three environments in
+  child processes (the gate is import-time now, so a query-busted re-import in one process reuses
+  the already-evaluated chunk).
 - **Testing subpath shares the kernel chunk**: `dist/index.js` and `dist/testing.js` are entries
   of one build over shared `dist/chunks/*` — separate bundles would instantiate two singletons and
   the testing helpers would observe a different store than `<Router>` renders. Keep them in one

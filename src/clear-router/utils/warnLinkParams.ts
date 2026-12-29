@@ -9,7 +9,7 @@ const linkParamsWarnings = new Set<string>();
 export const resetLinkParamsWarnings = () => linkParamsWarnings.clear();
 
 export const warnIfLinkParamsWithoutPath = (to: string, hasPath: boolean, hasParams: boolean) => {
-	if (!isDev() || hasPath || !hasParams) return;
+	if (!isDev || hasPath || !hasParams) return;
 	if (linkParamsWarnings.has(to)) return;
 	linkParamsWarnings.add(to);
 	console.warn(

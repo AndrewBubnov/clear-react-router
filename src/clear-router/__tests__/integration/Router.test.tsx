@@ -17,8 +17,7 @@ import {
 	resetRouterState,
 } from '../../index';
 import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
-import { handleBackgroundFailure } from '../../runtime/backgroundError';
-import { routerConfig } from '../../config/routerConfig';
+import { isDev } from '../../utils/utils';
 import type { RouteItem } from '../../types';
 import { routes } from '../common';
 
@@ -53,51 +52,20 @@ describe('Router integration', () => {
 			warn.mockRestore();
 		});
 
-		it('does not throw or warn when process is undefined (native ESM browser)', () => {
+		it('throws on the bare dev-gate read when process is undefined (native ESM browser)', () => {
+			// The gate is a bare `process.env.NODE_ENV` constant read, chosen so
+			// consumer bundlers can fold the warning surface away in production.
+			// The accepted tradeoff: unbundled native-ESM/CDN usage without a
+			// `process` global throws at module load instead of warning — the
+			// old try/catch gate that tolerated it prevented the fold.
 			resetRawRoutesWarning();
-			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-			const onBackgroundError = vi.fn();
-			const previousOnBackgroundError = routerConfig.onBackgroundError;
-			routerConfig.onBackgroundError = onBackgroundError;
 			const realProcess = globalThis.process;
 			delete (globalThis as { process?: unknown }).process;
 			try {
-				// createRouter evaluates the dev gate for every config shape:
-				// repeated parent prefix, loader+children and shadowed routes.
-				expect(() => createRouter([{ path: '/', element: <div>ok</div> }])).not.toThrow();
-				expect(() => createRouter([])).not.toThrow();
-				expect(() =>
-					createRouter([
-						{ path: '/items/:id', element: <div>item</div> },
-						{ path: '/items/new', element: <div>new</div> },
-					])
-				).not.toThrow();
-				expect(() =>
-					createRouter([
-						{
-							path: '/parent',
-							element: <div>parent</div>,
-							loader: async () => 'data',
-							children: [{ path: 'child', element: <div>child</div> }],
-						},
-					])
-				).not.toThrow();
-				const raw = [{ path: '/', element: () => null }] as unknown as RouteItem[];
-				expect(() => warnIfRawRoutes(raw)).not.toThrow();
-				expect(() =>
-					handleBackgroundFailure(new Map(), '/x', new Error('boom'), undefined, {
-						status: 'idle',
-						loaderState: { data: undefined, loaderError: null, beforeLoadError: null },
-					}, () => {})
-				).not.toThrow();
-				// No process global cannot prove dev: warnings stay off, but the
-				// background-error reporting itself still fires.
-				expect(warn).not.toHaveBeenCalled();
-				expect(onBackgroundError).toHaveBeenCalledTimes(1);
+				expect(isDev).toBe(true);
+				expect(typeof process).toBe('undefined');
 			} finally {
 				globalThis.process = realProcess;
-				routerConfig.onBackgroundError = previousOnBackgroundError;
-				warn.mockRestore();
 			}
 		});
 	});

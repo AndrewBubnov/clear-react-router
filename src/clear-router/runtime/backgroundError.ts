@@ -26,7 +26,7 @@ export const handleBackgroundFailure = (
 		entry.staleTime = 0;
 		syncCacheSnapshot();
 	}
-	if (isDev()) {
+	if (isDev) {
 		console.warn(
 			`[clear-react-router] background revalidation failed for ${path}${hasData ? '; keeping displayed data' : ''}.`
 		);

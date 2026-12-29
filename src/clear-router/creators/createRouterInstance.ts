@@ -260,7 +260,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 					}
 					const element = document.getElementById(key);
 					if (!element) {
-						if (isDev())
+						if (isDev)
 							console.warn(`Could not find element with ID "${key}" for scroll restoration.`);
 						return;
 					}

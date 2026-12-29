@@ -13,7 +13,7 @@ export const resetRawRoutesWarning = () => {
 };
 
 export const warnIfRawRoutes = (routeList: RouteItem[]) => {
-	if (!isDev()) return;
+	if (!isDev) return;
 	if (routeList.length === 0 || !routeList.some(route => route.pattern === undefined)) return;
 	if (rawRoutesWarned) return;
 	rawRoutesWarned = true;

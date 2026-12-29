@@ -10,7 +10,7 @@ const resolve = (component: RenderElement | LazyComponent | undefined, fallback:
 	isLazy(component) ? createLazyComponent(component.importFn, fallback).Component : component;
 
 const warnAboutRepeatedParentPath = (parentPattern: string, el: ClientRouteItem) => {
-	if (!isDev() || !parentPattern || parentPattern === '/') return;
+	if (!isDev || !parentPattern || parentPattern === '/') return;
 	const repeatsParent = el.path === parentPattern || el.path.startsWith(`${parentPattern}/`);
 	if (!repeatsParent) return;
 	const suggestion = el.path.slice(parentPattern.length) || '/<segment>';
@@ -28,7 +28,7 @@ const parseClientRouteItem = (
 ): RouteItem[] => {
 	warnAboutRepeatedParentPath(parentPattern, el);
 	const pattern = `${parentPattern}/${el.path}`.replace(/\/+/g, '/');
-	if (isDev() && el.loader && el.children?.length) {
+	if (isDev && el.loader && el.children?.length) {
 		console.warn(
 			`[clear-router] Route "${pattern}" declares a loader and children — a parent loader runs only when the parent itself is the matched route: ` +
 				"on child navigations only the matched leaf's loader loads (the cache is one entry per pathname+search). " +
@@ -59,7 +59,7 @@ const parseClientRouteItem = (
 };
 
 const warnAboutShadowedRoutes = (routes: RouteItem[]) => {
-	if (!isDev()) return;
+	if (!isDev) return;
 	const segments = (pattern: string) => pattern.split('/').filter(Boolean);
 	const isParam = (segment: string) => segment.startsWith(':');
 	// Two same-length patterns overlap in matched pathnames when every position

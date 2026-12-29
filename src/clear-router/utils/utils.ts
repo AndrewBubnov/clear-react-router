@@ -113,18 +113,15 @@ export const resolveDefaultMaxCacheSize = (explicit?: number) =>
 
 /**
  * Dev-warning gate, reading the consumer bundler's `process.env.NODE_ENV`
- * replacement. The try/catch keeps unbundled native-ESM/CDN browsers — where
- * `process` is not declared at all — from throwing ReferenceError; a missing
- * `process` cannot prove dev, so warnings stay off (the pre-3.1.3 native
- * behavior). Bundled code never reaches the catch: the replacement decides.
+ * replacement. Evaluated once at module load as a plain constant (not a
+ * per-call function) so the consumer's NODE_ENV substitution folds the
+ * production build to `false` and the minifier drops the whole warning
+ * surface. Native-ESM/CDN browsers without a `process` global are NOT
+ * supported for the warning surface (a bare read throws there) — bundled
+ * consumers always have the substitution; that is the accepted tradeoff
+ * for shipping zero dead dev code in production bundles.
  */
-export const isDev = () => {
-	try {
-		return process.env.NODE_ENV !== 'production';
-	} catch {
-		return false;
-	}
-};
+export const isDev = process.env.NODE_ENV !== 'production';
 
 /**
  * Normalize an arbitrary thrown value at a user-code boundary (guard,

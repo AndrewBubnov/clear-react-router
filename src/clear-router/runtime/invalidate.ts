@@ -183,7 +183,7 @@ export const createInvalidate = (
 		const routeItem = findRoute(visitKey, true);
 
 		if (!routeItem) {
-			if (isDev() && !missedInvalidationWarnings.has(pathname)) {
+			if (isDev && !missedInvalidationWarnings.has(pathname)) {
 				missedInvalidationWarnings.add(pathname);
 				console.warn(
 					`[clear-react-router] invalidate("${rawPathname}") matched no route. Check the path against your declared routes — templates like '/projects/:projectId' and concrete URLs both work.`
