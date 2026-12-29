@@ -85,8 +85,9 @@ calls the loader again.
 - **Retry** is part of the same revalidation pipeline, so it applies everywhere route data
   reloads — initial load, cache revalidation, `invalidate()`, prefetch — not just the first
   loader run. `retry: 3` means up to 3 additional attempts after the first failure (4 total);
-  `{ count, delay }` adds a delay between attempts. A route-level `retry` always overrides
-  `defaultRetry`; aborted flights never retry. Aborting or superseding clears pending
+  `{ count, delay }` adds a delay between attempts. A route-level `retry` replaces
+  `count`/`delay` from `defaultRetry`; an omitted `shouldRetry` inherits the global
+  predicate. Aborted flights never retry. Aborting or superseding clears pending
   `minLoaderDuration` and retry-delay timers so the navigation settles immediately.
 
 ## External data cache (TanStack Query)
