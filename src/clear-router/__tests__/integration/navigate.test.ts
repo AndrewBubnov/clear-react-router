@@ -216,6 +216,45 @@ describe('navigate', () => {
 		expect(location.prevLocation).toEqual({ pathname: '/clients', search: '' });
 	});
 
+	it('restarts the loader flight on a repeated string navigate to the pending target', async () => {
+		// The string form compared against the published (pending) location
+		// and skipped the second call entirely, while the object form (and
+		// core navigate) restarted the flight — semantics depended on the
+		// argument shape.
+		let calls = 0;
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => {
+			calls += 1;
+			const call = calls;
+			return new Promise<string>(resolve => resolvers.push(() => resolve(`data-${call}`)));
+		});
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/home', pattern: '/home' }),
+				createMockRouteItem({ path: '/products', pattern: '/products', loader }),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+		const { result } = renderHook(() => instance.hooks.useNavigate());
+
+		await act(async () => {
+			await result.current('/home');
+		});
+		const first = result.current('/products');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(instance.hooks.useRouteData().status).toBe('pending');
+
+		const second = result.current('/products');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(loader).toHaveBeenCalledTimes(2);
+
+		resolvers.forEach(resolve => resolve('ignored'));
+		await act(async () => {
+			await Promise.all([first, second]);
+		});
+		expect(instance.hooks.useRouteData().loaderState.data).toBe('data-2');
+	});
+
 	it('does not keep previous data when a pending navigation is superseded by the same route', async () => {
 		const resolvers: Array<(value: string) => void> = [];
 		const userLoader = vi.fn(

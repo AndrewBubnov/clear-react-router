@@ -119,7 +119,6 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 	// One function per instance: useNavigate() must be stable so handlers and
 	// effect dependencies do not churn on every render.
 	const navigateFromHook = async (arg: NavigationLocation | NavigatePathInput | string | -1) => {
-		const { location } = routerState.routeDataState.getState();
 		const committedLocation = routerState.lastCommittedLocation;
 		const prevLocation = committedLocation && { ...committedLocation };
 		if (arg === -1) return routerState.history.go(arg);
@@ -127,7 +126,11 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			// The search part keeps its leading '?' - Location.search carries
 			// it everywhere (Link, window.location, cache keys).
 			const [pathname, search] = splitPathAndSearch(arg);
-			if (pathname !== location.pathname || search !== location.search) {
+			// Compare against the last COMMITTED location, not the published
+			// route location: a repeat navigate to a still-pending target
+			// must restart its loader flight (the object form always does),
+			// while a repeat navigate to the committed URL stays a no-op.
+			if (!committedLocation || pathname !== committedLocation.pathname || search !== committedLocation.search) {
 				await navigate({ pathname, search, prevLocation });
 			}
 			return;

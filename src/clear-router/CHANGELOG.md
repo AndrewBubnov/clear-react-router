@@ -100,6 +100,14 @@ history lives in the git log and the GitHub release notes.
   spelled out (`null` when nothing ran). The unknown-path dev warning
   also no longer claims concrete URLs are unsupported — they are valid
   targets; it now just points at the declared routes.
+- **Repeated string navigation restarts the flight again.** The string
+  form of `useNavigate` compared the target against the published
+  (pending) location and silently skipped a repeat navigate to a
+  still-loading target, while the object form restarted it — semantics
+  depended on the argument shape, contradicting the documented
+  same-target restart. The comparison now uses the last committed
+  location: repeat-to-pending restarts (both forms), repeat-to-committed
+  stays a no-op.
 - **The breadcrumbs chain-refresh recipe is corrected.** It omitted
   `withChildren: false`: with the default child recursion, invalidating
   `/p` + `/p/1` also refreshed the `/p/2` sibling through the `:id` child
