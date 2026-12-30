@@ -8,7 +8,7 @@ import { createPublishRefresh } from '../../runtime/publish';
 import { createResetRouterState } from '../../runtime/resetRouterState';
 import { createRouterInstance } from '../../creators/createRouterInstance';
 import { create } from '../../create';
-import { routerConfig } from '../../config/routerConfig';
+import { blockerEvaluatorRef, routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common';
 import {
 	LoaderStateItem,
@@ -889,6 +889,48 @@ describe('navigate', () => {
 		await navigate({ pathname: '/source' });
 
 		expect(state.routeDataState.getState().location.pathname).toBe('/target');
+	});
+
+	it('does not run the loader when the guard redirect target is blocked', async () => {
+		// The redirect itself being blocked must still stop the originating
+		// navigation: the call to redirect() ends this guard chain regardless
+		// of the nested navigation's outcome. Previously the aborted nested
+		// navigate never bumped the sequence, so /vault loaded as a pass.
+		const vaultLoader = vi.fn().mockResolvedValue('private data');
+		const vaultRoute = createMockRouteItem({
+			path: '/vault',
+			pattern: '/vault',
+			loader: vaultLoader,
+			beforeLoad: async ({ redirect }: { redirect: (loc: Location | string) => Promise<void> }) => {
+				await redirect('/login');
+			},
+		});
+		const loginRoute = createMockRouteItem({ path: '/login', pattern: '/login' });
+		const homeRoute = createMockRouteItem({ path: '/home', pattern: '/home' });
+		routerConfig.configure({ routes: [homeRoute, vaultRoute, loginRoute] });
+
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
+
+		await navigate({ pathname: '/home' });
+		// Destination-aware owner: blocks only /login (registered the way
+		// useBlocker does), so the outer /vault attempt passes checkBlocked
+		// and only the guard's redirect is refused.
+		blockerEvaluatorRef.current = nextLocation => nextLocation.pathname === '/login';
+		try {
+			await navigate({ pathname: '/vault' });
+		} finally {
+			blockerEvaluatorRef.current = null;
+		}
+
+		expect(vaultLoader).not.toHaveBeenCalled();
+		expect(state.routeDataState.getState().location.pathname).toBe('/home');
+		expect(state.routeDataState.getState().status).toBe('active');
 	});
 
 	it('does not let a superseded guard redirect', async () => {

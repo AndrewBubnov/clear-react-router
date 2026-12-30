@@ -77,9 +77,16 @@ export const createNavigate = (
 		// guard, or otherwise act — the seq check in navigate() only protects
 		// the final commit, and redirect() launches its own navigation.
 		const isStale = () => signal.aborted || navigationSeqAtStart !== navigationSeqRef.current;
+		// Calling redirect() ends THIS navigation unconditionally: a nested
+		// navigate normally supersedes it via the sequence bump, but a BLOCKED
+		// nested navigate returns before bumping — without this flag the outer
+		// guard would read as passed and its loader would run (a guard that
+		// redirected to a blocked target must never let protected data load).
+		let redirectCalled = false;
 		const runBeforeLoad = async (loaderFn: BeforeLoad) => {
 			const redirect = async (redirected: Location | string) => {
 				if (isStale()) return;
+				redirectCalled = true;
 				// A redirect inherits the navigation mode: on a push navigation the
 				// target is pushed (the user never saw the intermediate URL, so Back
 				// skips it), while initial load, Back/Forward and replace navigations
@@ -101,9 +108,10 @@ export const createNavigate = (
 		};
 		let error = null;
 		if (defaultBeforeLoad) error = await runBeforeLoad(defaultBeforeLoad);
-		if (isStale()) return null;
-		if (routeItem?.beforeLoad && !error) error = await runBeforeLoad(routeItem?.beforeLoad);
-		return error;
+		if (isStale()) return { error: null, redirectCalled };
+		if (!redirectCalled && routeItem?.beforeLoad && !error)
+			error = await runBeforeLoad(routeItem?.beforeLoad);
+		return { error, redirectCalled };
 	};
 
 	const createGcTimeout = (routeItem: RouteItem | undefined, location: Location) => {
@@ -361,13 +369,16 @@ export const createNavigate = (
 		const alreadyAtNextLocation =
 			currentHistoryLocation.pathname === nextLocation.pathname &&
 			(currentHistoryLocation.search ?? '') === nextLocation.search;
-		const beforeLoadError = await beforeLoad(
+		const { error: beforeLoadError, redirectCalled } = await beforeLoad(
 			nextItem,
 			nextLocation,
 			replaceEntry === true || alreadyAtNextLocation,
 			prevLocation
 		);
-		if (seq !== navigationSeq) return;
+		// A called redirect ends this navigation even when the nested one was
+		// blocked (sequence never bumped): never run the loader past a guard
+		// that chose to redirect away.
+		if (seq !== navigationSeq || redirectCalled) return;
 		const previousRouteData = routeDataState.getState();
 		let finalCommitScheduled = false;
 		const shouldCommitPending = () => seq === navigationSeq && !finalCommitScheduled;

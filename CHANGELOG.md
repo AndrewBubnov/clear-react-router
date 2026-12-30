@@ -134,6 +134,13 @@ history lives in the git log and the GitHub release notes.
   spelled out (`null` when nothing ran). The unknown-path dev warning
   also no longer claims concrete URLs are unsupported — they are valid
   targets; it now just points at the declared routes.
+- **A blocked redirect no longer lets the guarded loader run.** A guard
+  `redirect()` normally superseded its own navigation via the nested
+  navigate's sequence bump — but a *blocked* nested navigate returns before
+  bumping, so the originating navigation read the guard as passed and its
+  loader ran (`/vault` committed `active` with protected data). Calling
+  `redirect()` now terminates the originating navigation unconditionally,
+  whatever the nested navigation's outcome.
 - **Repeated string navigation restarts the flight again.** The string
   form of `useNavigate` compared the target against the published
   (pending) location and silently skipped a repeat navigate to a
