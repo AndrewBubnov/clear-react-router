@@ -1594,8 +1594,18 @@ div[class*='inline-flex'] {
 
 .pg-history-stack {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	gap: 6px;
 	margin: 10px 0;
+	/* One row, scroll sideways: wrapping would grow the card (and its grid
+	   row) with every visited route, pushing neighbours down. */
+	overflow-x: auto;
+	max-width: 100%;
+	padding-bottom: 4px;
+}
+
+.pg-history-stack > button {
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
