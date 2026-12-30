@@ -750,6 +750,44 @@ describe('Router integration', () => {
 	);
 
 	it(
+		'does not invoke a function returned as action data',
+		async () => {
+			// React treats a function passed to a state setter as an updater.
+			// Action results are `unknown` — a function is a legal payload and
+			// must reach the caller untouched, never executed by setData.
+			let executed = false;
+			const save = vi.fn(async () => () => {
+				executed = true;
+				return 'executed';
+			});
+			let observedData: unknown;
+			function SaveButton() {
+				const { run, data } = useRouteActionState('save');
+				observedData = data;
+				return (
+					<button data-testid="run-fn" onClick={() => void run({})}>
+						Run
+					</button>
+				);
+			}
+			resetRouterState();
+			window.history.pushState({}, '', '/settings');
+			const actionRoutes = createRouter([
+				{ path: '/', element: <div>Home</div> },
+				{ path: '/settings', element: <SaveButton />, actions: () => ({ save }) },
+			]);
+			render(<Router routes={actionRoutes} />);
+
+			fireEvent.click(await screen.findByTestId('run-fn'));
+			await waitFor(() => expect(typeof observedData).toBe('function'));
+			expect(executed).toBe(false);
+			expect((observedData as () => string)()).toBe('executed');
+			expect(executed).toBe(true);
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
 		'keeps the last run result when an earlier action run settles later',
 		async () => {
 			const resolvers = new Map<number, (value: { v: number }) => void>();

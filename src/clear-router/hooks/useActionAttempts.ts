@@ -35,7 +35,10 @@ export const useActionAttempts = <Payload>(
 				const result = await currentAction(payload);
 				const isLatest = attempt === attemptRef.current;
 				if (isLatest) {
-					setData(result.data);
+					// Wrap in an updater: a function result is a legal `unknown`
+					// payload and must reach the caller untouched, never be
+					// invoked by React as a state updater.
+					setData(() => result.data);
 					setError(result.error);
 					if (result.error) options?.onError?.(result.error);
 					else options?.onSuccess?.(result.data);
