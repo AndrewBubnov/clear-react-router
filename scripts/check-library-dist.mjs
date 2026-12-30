@@ -122,69 +122,51 @@ const productionCount = runScenario('production', { ...baseEnv, NODE_ENV: 'produ
 if (productionCount !== null && productionCount !== 0)
 	problems.push(`Expected no production warnings from dist, got ${productionCount}.`);
 
-// Missing-process scenario: the gate is a bare read by design (see above), so
-// "no process" means the read throws ReferenceError at import — unsupported,
-// pinned as such. What must still hold: importing with a present-but-empty
-// `process.env` (the closest reachable stand-in in Node) does not throw and
-// evaluates the gate to true (no NODE_ENV cannot prove production).
-const chunkSource = distFiles.map(file => readFileSync(file, 'utf8')).join('\n');
-// Minified dist renames the binding; the gate is the single NODE_ENV read.
-const gateMatch = chunkSource.match(/[A-Za-z_$][\w$]*\s*=\s*process\.env\.NODE_ENV\s*!==\s*"production"\s*[,;]/);
-const gateSnippet = gateMatch?.[0];
-if (!gateSnippet) problems.push('the dist bundle contains no bare NODE_ENV gate statement to evaluate.');
-// The gate is a bare `process.env.NODE_ENV` read on purpose: consumer
-// bundlers substitute the literal, letting their minifier fold the whole
-// warning surface away in production. Native-ESM/CDN browsers without a
-// `process` global are deliberately unsupported for the warning surface —
-// the gate statement must therefore be exactly that single read, with no
-// wrapper the minifier cannot see through.
-else if (!/process\.env\.NODE_ENV\s*!==\s*"production"/.test(gateSnippet))
-	problems.push('the dist isDev gate is not the bare foldable NODE_ENV read.');
-const gateExpr = (gateSnippet ?? '').replace(/^[A-Za-z_$][\w$]*\s*=\s*/, '').replace(/[,;]$/, '');
+// Missing-process scenario: the gate is a bare read by design (see isDev in
+// utils), so importing without a `process` global must throw ReferenceError
+// at load — that IS the documented surface. Deleting the global outright
+// breaks Node's own CJS loader for the react peer before our code runs, so
+// the child preloads react first, then deletes `process`, then imports the
+// real dist entry: any wrapper (try/catch, typeof, globalThis) that swallows
+// the read would import cleanly here and fail this check.
 const missingProcessScript = `
 const writeResult = process.stdout.write.bind(process.stdout);
-globalThis.process = { env: {} };
-const mod = await import(${JSON.stringify(pathToFileURL(distPath).href)});
-const element = () => null;
-const warnings = [];
-const originalWarn = console.warn;
-console.warn = (...args) => warnings.push(args.join(' '));
-try {
-	mod.createRouter([{ path: '/parent', element, loader: async () => 'data', children: [{ path: 'child', element }] }]);
-} finally {
-	console.warn = originalWarn;
-}
-const savedProcess = globalThis.process;
+await import('react');
+await import('react/jsx-runtime');
+const realProcess = globalThis.process;
 delete globalThis.process;
-let gateThrew = false;
+let importErrorName = null;
 try {
-	// Evaluating the bare read without a process global must throw — that is
-	// the documented unsupported surface, not a silent false.
-	(${gateExpr});
-} catch {
-	gateThrew = true;
+	await import(${JSON.stringify(pathToFileURL(distPath).href + '?no-process=1')});
+} catch (error) {
+	importErrorName = error ? error.name : null;
 } finally {
-	globalThis.process = savedProcess;
+	globalThis.process = realProcess;
 }
-writeResult(JSON.stringify({ count: warnings.length, gateThrew }));
+writeResult(JSON.stringify({ importErrorName }));
 `;
-const missingProcessCount = (() => {
+const missingProcessThrows = (() => {
 	const result = spawnSync(process.execPath, ['--input-type=module', '-e', missingProcessScript], {
 		encoding: 'utf8',
 		env: baseEnv,
+		cwd: repoRoot,
 	});
 	if (result.status !== 0) {
-		problems.push(`dist throws without a process global: ${(result.stderr || '').trim().split('\n').slice(-3).join(' ')}`);
-		return null;
+		problems.push(`dist missing-process scenario crashed: ${(result.stderr || '').trim().split('\n').slice(-3).join(' ')}`);
+		return false;
 	}
 	try {
 		const parsed = JSON.parse(result.stdout.trim());
-		if (!parsed.gateThrew)
-			problems.push('the bare isDev read unexpectedly survived a missing process global.');
-		return parsed.count;
+		if (parsed.importErrorName !== 'ReferenceError') {
+			problems.push(
+				`Expected dist import without a process global to throw ReferenceError, got ${String(parsed.importErrorName)}.`
+			);
+			return false;
+		}
+		return true;
 	} catch {
 		problems.push(`dist (no process) produced unparseable output: ${result.stdout.trim().slice(0, 120)}`);
-		return null;
+		return false;
 	}
 })();
 
@@ -195,6 +177,6 @@ if (problems.length) {
 	console.log(
 		`[check-library-dist] OK — ${warnCallCount} console.warn call sites, ${nodeEnvGuardCount} NODE_ENV guards, ` +
 			`${developmentCount} warnings in development, ${productionCount} in production, ` +
-				`bare NODE_ENV gate (throws without process by design; shim import warnings: ${missingProcessCount}).`
+				`bare NODE_ENV gate (import without process throws ReferenceError: ${missingProcessThrows}).`
 	);
 }

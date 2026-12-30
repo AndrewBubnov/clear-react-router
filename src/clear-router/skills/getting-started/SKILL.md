@@ -204,8 +204,9 @@ below):
   untyped usage.
 - **Dev warnings ship in the built package.** They are gated by the consumer's
   `process.env.NODE_ENV !== 'production'`, so they work when importing the published
-  package and are eliminated from production builds. The gate tolerates a missing
-  `process` global (native ESM/CDN), so unbundled usage never throws.
+  package and are eliminated from production builds. The gate is a bare read at load:
+  unbundled native-ESM/CDN usage without a `process` global throws at import —
+  bundled consumers always have the substitution.
 
 ## Scope boundaries
 

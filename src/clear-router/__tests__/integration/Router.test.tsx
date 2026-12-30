@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEffect, useState, type ReactNode } from 'react';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
@@ -17,7 +19,6 @@ import {
 	resetRouterState,
 } from '../../index';
 import { resetRawRoutesWarning, warnIfRawRoutes } from '../../utils/warnIfRawRoutes';
-import { isDev } from '../../utils/utils';
 import type { RouteItem } from '../../types';
 import { routes } from '../common';
 
@@ -52,21 +53,18 @@ describe('Router integration', () => {
 			warn.mockRestore();
 		});
 
-		it('throws on the bare dev-gate read when process is undefined (native ESM browser)', () => {
-			// The gate is a bare `process.env.NODE_ENV` constant read, chosen so
-			// consumer bundlers can fold the warning surface away in production.
-			// The accepted tradeoff: unbundled native-ESM/CDN usage without a
-			// `process` global throws at module load instead of warning — the
-			// old try/catch gate that tolerated it prevented the fold.
-			resetRawRoutesWarning();
-			const realProcess = globalThis.process;
-			delete (globalThis as { process?: unknown }).process;
-			try {
-				expect(isDev).toBe(true);
-				expect(typeof process).toBe('undefined');
-			} finally {
-				globalThis.process = realProcess;
-			}
+		it('pins the shipped gate shape: a bare NODE_ENV read with no process guard', () => {
+			// The shipped gate is a bare `process.env.NODE_ENV` constant read,
+			// chosen so consumer bundlers can fold the warning surface away in
+			// production. Behavioral proof (fresh import without `process`
+			// throws ReferenceError; a try/catch wrapper imports cleanly and is
+			// rejected) lives in check-library-dist's missing-process scenario —
+			// deleting the global inside this runner breaks Vitest itself.
+			const source = readFileSync(join(process.cwd(), 'src/clear-router/utils/utils.ts'), 'utf8');
+			const gateStart = source.indexOf('export const isDev');
+			const gateEnd = source.indexOf(';', gateStart);
+			const gate = source.slice(gateStart, gateEnd + 1);
+			expect(gate).toBe("export const isDev = process.env.NODE_ENV !== 'production';");
 		});
 	});
 
