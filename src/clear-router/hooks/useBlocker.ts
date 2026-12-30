@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
 import { useLocation } from './useLocation';
-import { blockerBypassRef, blockerEvaluatorRef, navigationSeqRef } from '../config/routerConfig';
+import { blockerEvaluatorRef, confirmedTraversalRef } from '../config/routerConfig';
 import { BlockerCallback, BlockerState, Location, SetStateFn } from '../types';
 
 type UseBlockerReturnValue = {
@@ -93,46 +93,14 @@ export const useBlocker = (blockerFn: BlockerCallback): UseBlockerReturnValue =>
 		if (!nextLocation) return;
 		const target = nextLocation;
 		setBlockerState('unblocked');
-		// The confirmed navigation bypasses attempt-time re-evaluation (the
-		// predicate would block it all over again) — including any redirect
-		// the confirmed target itself launches while it settles. The bypass
-		// is scoped to this chain's navigation sequence (registered by
-		// navigate() as it bumps): unrelated attempts made while the
-		// confirmed flight is still pending are evaluated normally.
-		// Seed the chain with the last issued navigation sequence, and pass
-		// it explicitly as the parent of the confirmed navigate() below:
-		// membership is by explicit parentage, never by inheriting whatever
-		// the global sequence currently holds.
-		const chainSeed = navigationSeqRef.current;
-		const chain = { seqs: new Set<number>([chainSeed]) };
-		blockerBypassRef.current = chain;
-		try {
-			if (target.traversalDelta) {
-				// The blocked attempt came from Back/Forward: replay that very
-				// traversal against the existing entries instead of navigating
-				// to the target as a fresh push (which would add a duplicate
-				// entry and make the next Back reopen the page just left).
-				// Navigate only once the traversal lands (history already on
-				// the target entry), so the commit rewrites that entry in
-				// place; the popstate handler's own navigation to the same
-				// target is superseded by sequence, as usual.
-				const history = router.runtime.getHistory();
-				await new Promise<void>((resolve, reject) => {
-					const unlisten = history.listen(() => {
-						unlisten();
-						navigate(target, chainSeed).then(resolve, reject);
-					});
-					history.go(target.traversalDelta!);
-				});
-			} else {
-				await navigate(target, chainSeed);
-			}
-		} finally {
-			// Clear only this chain — a reset or a newer confirmation may have
-			// replaced it meanwhile, and that successor is never clobbered.
-			if (blockerBypassRef.current === chain) blockerBypassRef.current = null;
-			setNextLocation(null);
+		setNextLocation(null);
+		if (target.traversalDelta) {
+			// Install before go(): memory histories deliver the landing synchronously.
+			confirmedTraversalRef.current = target;
+			router.runtime.getHistory().go(target.traversalDelta);
+			return;
 		}
+		await navigate(target, true);
 	}, [navigate, nextLocation, setBlockerState, setNextLocation]);
 
 	const resetHandler = useCallback(() => {

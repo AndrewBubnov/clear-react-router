@@ -3,7 +3,7 @@ import { navigationSeqRef, type PublishRefresh } from './publish';
 import { createCommitState } from '../utils/commitState';
 import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
-import { blockerBypassRef, evaluateBlocker, routerConfig } from '../config/routerConfig';
+import { confirmedTraversalRef, evaluateBlocker, routerConfig } from '../config/routerConfig';
 import { findRoute } from '../utils/findRoute';
 import {
 	getParams,
@@ -66,7 +66,8 @@ export const createNavigate = (
 		routeItem: RouteItem | undefined,
 		nextLocation: Location,
 		replaceOnRedirect: boolean,
-		prevLocation: Location['prevLocation']
+		prevLocation: Location['prevLocation'],
+		confirmed: boolean
 	) => {
 		const { defaultBeforeLoad } = routerConfig;
 		// One signal per navigation: the next navigate's createSignal supersedes it.
@@ -92,9 +93,9 @@ export const createNavigate = (
 				// rewrite the current entry.
 				if (typeof redirected === 'string') {
 					const [pathname, search] = splitPathAndSearch(redirected);
-					return await navigate({ pathname, search, prevLocation, replace: replaceOnRedirect }, navigationSeqAtStart);
+					return await navigate({ pathname, search, prevLocation, replace: replaceOnRedirect }, confirmed);
 				}
-				return await navigate({ ...redirected, prevLocation, replace: replaceOnRedirect }, navigationSeqAtStart);
+				return await navigate({ ...redirected, prevLocation, replace: replaceOnRedirect }, confirmed);
 			};
 			try {
 				await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, nextLocation, routeItem), signal });
@@ -303,19 +304,15 @@ export const createNavigate = (
 		}
 	};
 
-	const checkBlocked = (nextLocation: BlockedTarget, attemptSeq?: number) => {
+	const checkBlocked = (nextLocation: BlockedTarget) => {
 		const currentState = blockerState.getState();
-		// A confirmed chain (process()) bypasses re-evaluation entirely —
-		// checked before stickiness, since process() already flipped the
-		// state to unblocked but the closure may still read blocked.
-		if (attemptSeq !== undefined && blockerBypassRef.current?.seqs.has(attemptSeq)) return false;
 		// A blocked attempt is sticky until process()/reset(): every further
 		// attempt is refused and the first target is kept.
 		if (currentState === 'blocked') return true;
 		// Attempt-time verdict from the mounted owner's callback (destination-
 		// aware predicates are invisible at render time, where nextLocation
 		// is still null). No owner mounted: fall back to the armed state.
-		const verdict = evaluateBlocker(nextLocation, attemptSeq);
+		const verdict = evaluateBlocker(nextLocation);
 		if (!(verdict ?? currentState === 'charged')) return false;
 		blockerState.setState('blocked');
 		blockedTargetState.setState(nextLocation);
@@ -339,7 +336,7 @@ export const createNavigate = (
 
 	const navigate = async (
 		rawLocation: Location & { replace?: boolean; traversalDelta?: number },
-		parentSeq?: number
+		confirmed = false
 	) => {
 		// `replace`/`traversalDelta` are navigation options, not part of the
 		// stored location — strip them before the location is built.
@@ -351,38 +348,18 @@ export const createNavigate = (
 			search: rawLocation.search ?? '',
 			...(prevLocation !== undefined && { prevLocation }),
 		};
-		// Keep the navigation mode with the blocked target: process() replays it
-		// after confirmation and must not lose replace — nor the original
-		// traversal delta, when the attempt came from Back/Forward. Chain
-		// membership is decided by the PARENT sequence: a redirect passes its
-		// own flight's seq explicitly, so a superseding unrelated navigation
-		// (no parent, or a parent outside the set) can never claim the chain
-		// merely by bumping the global sequence past it.
-		// Only an explicit parent (a redirect from a chain flight) or a fresh
-		// confirmed seed counts as chain membership. A top-level attempt has
-		// no parent: it must never inherit the current ref value, which a
-		// pending confirmed flight has already advanced into the set.
-		const attemptSeq = parentSeq;
-		const attemptInBypassedChain = attemptSeq !== undefined && (blockerBypassRef.current?.seqs.has(attemptSeq) ?? false);
+		// Only process() and redirects from that attempt carry confirmation.
 		if (
-			checkBlocked(
-				{
-					...nextLocation,
-					replace: replaceEntry === true,
-					...(traversalDelta !== undefined && { traversalDelta }),
-				},
-				attemptSeq
-			)
+			!confirmed &&
+			checkBlocked({
+				...nextLocation,
+				replace: replaceEntry === true,
+				...(traversalDelta !== undefined && { traversalDelta }),
+			})
 		)
 			return;
 		stopPolling();
-		navigationSeqRef.current++;
-		const seq = navigationSeqRef.current;
-		// Register this flight's sequence only when the attempt belonged to
-		// the confirmed chain: redirects launched from here re-enter
-		// checkBlocked carrying this seq and pass, while a superseding
-		// unrelated navigation never matched above and stays out of the set.
-		if (attemptInBypassedChain) blockerBypassRef.current?.seqs.add(seq);
+		const seq = ++navigationSeqRef.current;
 		const { nextItem, params } = routeResolve(nextLocation);
 		// The history entry for this navigation is not written yet. Only a navigation
 		// that already points at the current URL (initial load, Back/Forward) or an
@@ -396,7 +373,8 @@ export const createNavigate = (
 			nextItem,
 			nextLocation,
 			replaceEntry === true || alreadyAtNextLocation,
-			prevLocation
+			prevLocation,
+			confirmed
 		);
 		// A called redirect ends this navigation even when the nested one was
 		// blocked (sequence never bumped): never run the loader past a guard
@@ -443,6 +421,7 @@ export const createNavigate = (
 	// commit), abort its signal, and stop polling so no tick refills the
 	// cleared cache or republishes into the pristine route.
 	const cancelInFlight = () => {
+		confirmedTraversalRef.current = null;
 		navigationSeqRef.current++;
 		abortController?.abort();
 		stopPolling();

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { describe, it, expect, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Router, Link, createRouter, createMemoryHistory, browserHistory, useBlocker } from '../../index';
 import { setupTestRouter } from '../../testing';
 import { router } from '../../instance';
@@ -217,6 +217,59 @@ describe('memory history', () => {
 		fireEvent.click(screen.getByTestId('dest-pop-process'));
 		expect(await screen.findByText('Checkout Page')).toBeInTheDocument();
 		expect(memory.location().pathname).toBe('/checkout');
+	});
+
+	it('compensates a separate Back while a confirmed link is waiting for its guard', async () => {
+		let release!: () => void;
+		const guard = new Promise<void>(resolve => (release = resolve));
+		const beforeLoad = vi.fn(() => guard);
+		const memory = createMemoryHistory('/');
+		const items = createRouter([
+			{ path: '/', element: <Link to="/form">To form</Link> },
+			{ path: '/form', element: <FormPage /> },
+			{ path: '/other', element: <div>Other</div>, beforeLoad },
+		]);
+		render(<Router routes={items} history={memory} />);
+		fireEvent.click(await screen.findByText('To form'));
+		fireEvent.change(await screen.findByTestId('memory-form-input'), { target: { value: 'unsaved' } });
+		fireEvent.click(screen.getByText('To other'));
+		fireEvent.click(await screen.findByText('Confirm'));
+		await waitFor(() => expect(beforeLoad).toHaveBeenCalledOnce());
+
+		await act(async () => memory.back());
+		expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+		expect(memory.location().pathname).toBe('/form');
+		fireEvent.click(screen.getByText('Confirm'));
+		await screen.findByText('To form');
+		await act(async () => release());
+		expect(memory.index()).toBe(0);
+		expect(memory.entries()).toHaveLength(2);
+	});
+
+	it('confirms Forward without rechecking the blocker or running the guard twice', async () => {
+		const check = vi.fn(() => true);
+		function BlockedForm() {
+			const { state, process } = useBlocker(({ nextLocation }) => !!nextLocation && check());
+			return state === 'blocked' ? <button onClick={process}>Confirm</button> : <div>Form</div>;
+		}
+		const beforeLoad = vi.fn();
+		const memory = createMemoryHistory('/form');
+		memory.push('/other');
+		memory.back();
+		const items = createRouter([
+			{ path: '/form', element: <BlockedForm /> },
+			{ path: '/other', element: <div>Other</div>, beforeLoad },
+		]);
+		render(<Router routes={items} history={memory} />);
+		await screen.findByText('Form');
+		await act(async () => memory.forward());
+		const confirm = await screen.findByText('Confirm');
+		check.mockClear();
+		fireEvent.click(confirm);
+		await screen.findByText('Other');
+		expect(check).not.toHaveBeenCalled();
+		expect(beforeLoad).toHaveBeenCalledOnce();
+		expect(memory.index()).toBe(1);
 	});
 
 	it('replays a confirmed blocked Back instead of pushing a new entry', async () => {

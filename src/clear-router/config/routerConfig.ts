@@ -1,5 +1,5 @@
 import { STANDARD_PREFETCH_DELAY } from '../constants';
-import { ClientRouteItem, Location, RouterProps } from '../types';
+import type { BlockedTarget, ClientRouteItem, Location, RouterProps } from '../types';
 
 type CacheSnapshotTrackingListener = () => void;
 // Weak refs keep test-created router instances collectable: a dead instance
@@ -60,25 +60,10 @@ export const routerConfig = new RouterConfig();
  * with the candidate target. `null` means no owner is mounted. */
 export const blockerEvaluatorRef: { current: ((nextLocation: Location) => boolean) | null } = { current: null };
 
-/** @internal A confirmed blocked chain (`process()`), or null when no
- * confirmation is in flight. `seqs` holds every navigation sequence the
- * chain has actually started (its first flight and each redirect it
- * launches); attempt checks pass only for attempts whose PARENT sequence
- * was registered by the chain, instead of re-evaluating the predicate and
- * blocking the confirmed target again. A bare boolean would also pass any
- * unrelated navigation attempted while the confirmed one is still pending
- * — the chain ties the bypass to that one chain, and a superseding
- * navigation never joins it (its parent seq was never registered). */
-export type BlockerBypassChain = { seqs: Set<number> };
-export const blockerBypassRef: { current: BlockerBypassChain | null } = { current: null };
+/** @internal Only the next matching history landing may replay a confirmed Back/Forward. */
+export const confirmedTraversalRef: { current: BlockedTarget | null } = { current: null };
 
-/** @internal The attempt-time decision shared by `navigate()` and the
- * popstate handler: `null` when no owner is mounted (callers fall back to
- * the armed state), `false` under a confirmed-chain bypass, otherwise the
- * owner's verdict for this candidate. A throwing predicate fails closed
- * (blocks) — silently letting a dirty form navigate away would be worse. */
-export const evaluateBlocker = (nextLocation: Location, navigationSeq?: number): boolean | null => {
-	if (navigationSeq !== undefined && blockerBypassRef.current?.seqs.has(navigationSeq)) return false;
+export const evaluateBlocker = (nextLocation: Location): boolean | null => {
 	const evaluate = blockerEvaluatorRef.current;
 	if (!evaluate) return null;
 	try {

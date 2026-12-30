@@ -135,11 +135,9 @@ history lives in the git log and the GitHub release notes.
   also no longer claims concrete URLs are unsupported — they are valid
   targets; it now just points at the declared routes.
 - **A confirmed navigation's bypass no longer covers unrelated ones.** The
-  confirmation bypass is now scoped to the confirmed chain's navigation
-  sequences (its flight and the redirects it launches, tied by explicit
-  parentage): an unrelated navigation attempted while a confirmed flight
-  is still pending is blocked normally instead of riding the bypass, and
-  `resetRouterState()` clears any in-flight bypass.
+  confirmation follows only the approved navigation and its redirects.
+  Back/Forward confirmation replays the original traversal once. Browsers
+  with the Navigation API can distinguish entries with identical URLs.
 - **A blocked redirect no longer lets the guarded loader run.** A guard
   `redirect()` normally superseded its own navigation via the nested
   navigate's sequence bump — but a *blocked* nested navigate returns before

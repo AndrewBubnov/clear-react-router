@@ -114,8 +114,7 @@ export type RouterHistory = {
 	back?(): void;
 	forward?(): void;
 	listen(callback: () => void): () => void;
-	/** Actual entry index, for stacks that expose one (memory does; the
-	 * browser History API does not). Lets blocked-traversal compensation
+	/** Actual entry index when available (memory or the Navigation API). Lets blocked-traversal compensation
 	 * compute its delta exactly when URLs repeat. */
 	index?(): number;
 };
@@ -268,8 +267,7 @@ export type RouterState = {
 
 export type RouterType = {
 	runtime: {
-		/** Internal: `parentSeq` ties a redirect (or a confirmed traversal replay) to its originating flight for chain-scoped checks. */
-		navigate(arg: Location & { replace?: boolean; traversalDelta?: number }, parentSeq?: number): Promise<void>;
+		navigate(arg: Location & { replace?: boolean; traversalDelta?: number }, confirmed?: boolean): Promise<void>;
 		/** Revalidates cached route data. Paths are route templates or concrete URLs; '*' covers every cache entry (cache-only). */
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;

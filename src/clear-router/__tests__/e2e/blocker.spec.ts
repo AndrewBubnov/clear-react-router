@@ -75,3 +75,21 @@ test('browser back is blocked without adding history entries', async ({ page }) 
 	await page.getByTestId('blocker-confirm').click();
 	await expect(page.getByTestId('page-home')).toBeVisible();
 });
+
+test('confirms Forward when both neighbours of a dirty form have the same URL', async ({ page }) => {
+	await page.goto('/');
+	await page.getByTestId('link-form').click();
+	await page.getByTestId('link-home').click();
+	await expect(page.getByTestId('page-home')).toBeVisible();
+	await page.goBack();
+	await page.getByTestId('form-input').fill('unsaved');
+	await expect(page.getByTestId('blocker-state')).toHaveText('charged');
+
+	await page.evaluate(() => history.forward());
+	await expect(page.getByTestId('blocker-dialog')).toBeVisible();
+	await expect(page).toHaveURL(/\/form$/);
+	await page.getByTestId('blocker-confirm').click();
+	await expect(page.getByTestId('page-home')).toBeVisible();
+	await page.goBack();
+	await expect(page.getByTestId('page-form')).toBeVisible();
+});

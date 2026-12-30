@@ -4,6 +4,10 @@ import { parseWindowLocation, splitPathAndSearch } from './utils';
 /** Default session history: a thin wrapper over `window.history`. */
 export const browserHistory: RouterHistory = {
 	location: () => parseWindowLocation(window.location),
+	get index() {
+		if (typeof window === 'undefined' || !window.navigation?.currentEntry) return undefined;
+		return () => window.navigation.currentEntry!.index;
+	},
 	push: (url, state) => {
 		window.history.pushState(state ?? null, '', url);
 	},

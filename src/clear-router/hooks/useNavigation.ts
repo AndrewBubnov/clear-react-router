@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router } from '../instance';
-import { blockerBypassRef, evaluateBlocker, navigationSeqRef } from '../config/routerConfig';
+import { confirmedTraversalRef, evaluateBlocker } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
 
 const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
@@ -18,11 +18,7 @@ export const useNavigation = (history: RouterHistory) => {
 	// model; traversals to them rebase it on landing.
 	const historyStackRef = useRef<string[]>([]);
 	const historyIndexRef = useRef(0);
-	// Last known index inside the history implementation itself (memory
-	// histories expose one; the browser API does not). Synced at every
-	// commit, it makes traversal deltas exact even when URLs repeat —
-	// the URL model alone cannot tell a Forward to /a from a Back to /a
-	// when both neighbours of the origin entry are /a.
+	// An entry index disambiguates repeated URLs on either side of the current page.
 	const actualIndexRef = useRef<number | null>(null);
 	// URLs the pending compensating traversals are expected to land on.
 	const suppressRef = useRef<string[]>([]);
@@ -113,35 +109,29 @@ export const useNavigation = (history: RouterHistory) => {
 			const committedLocation = router.runtime.getLastCommittedLocation();
 			const prevLocation = committedLocation && { ...committedLocation };
 
-			// Attempt-time verdict for this candidate — destination-aware
-			// predicates (block only /checkout, allow /safe) are invisible to
-			// the render-time armed state; fall back to it when no owner is
-			// mounted. A confirmed chain's bypass (process() replaying a
-			// traversal in the same tick that set `unblocked` — this closure
-			// may still say `blocked` on synchronous histories) is scoped to
-			// that chain's sequence and passes before stickiness; any other
-			// traversal is evaluated normally.
-			const verdict = blockerState === 'blocked' ? null : evaluateBlocker(newLocation, navigationSeqRef.current);
-			const shouldBlockAttempt =
-				!(blockerBypassRef.current?.seqs.has(navigationSeqRef.current) ?? false) &&
-				(blockerState === 'blocked' || (verdict ?? blockerState === 'charged'));
-			if (shouldBlockAttempt) {
+			// A confirmation belongs to one landing. A different traversal still needs a verdict.
+			const replay = confirmedTraversalRef.current;
+			confirmedTraversalRef.current = null;
+			const actualNow = history.index?.();
+			const origin = actualIndexRef.current;
+			const confirmed =
+				replay !== null &&
+				urlOf(replay) === newUrl &&
+				(actualNow === undefined || origin === null || actualNow - origin === replay.traversalDelta);
+
+			if (!confirmed && (blockerState === 'blocked' || (evaluateBlocker(newLocation) ?? blockerState === 'charged'))) {
 				// The history already moved; traverse back to the origin entry.
-				// When the implementation exposes its actual index (memory),
+				// When the implementation exposes its actual index,
 				// the compensation delta is exact — origin index minus
 				// destination index — even when neighbouring entries share a
 				// URL and direction is ambiguous from the URL alone. The URL
 				// model is only the fallback for implementations without an
-				// index (browser), defaulting to the legacy single forward
+				// index, defaulting to the legacy single forward
 				// step when the target entry is not in the model.
 				// actualIndexRef is deliberately not updated here: it still
 				// names the origin, so a raced second move recomputes from
 				// the same origin; the suppressed landing syncs it.
-				let delta = 0;
-				const actualNow = history.index?.();
-				if (actualNow !== undefined && actualIndexRef.current !== null) {
-					delta = actualIndexRef.current - actualNow;
-				}
+				let delta = actualNow !== undefined && origin !== null ? origin - actualNow : 0;
 				if (delta === 0) {
 					const stack = historyStackRef.current;
 					const index = historyIndexRef.current;
@@ -169,7 +159,7 @@ export const useNavigation = (history: RouterHistory) => {
 			}
 
 			popstateLandingRef.current = newUrl;
-			await navigate({ ...newLocation, prevLocation });
+			await navigate({ ...newLocation, prevLocation }, confirmed);
 		};
 		return history.listen(handler);
 	}, [blockerState, location.pathname, location.search, location.state, navigate, history]);
