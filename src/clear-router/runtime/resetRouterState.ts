@@ -1,4 +1,4 @@
-import { routerConfig } from '../config/routerConfig';
+import { blockerBypassRef, routerConfig } from '../config/routerConfig';
 import type { Location, RouterState } from '../types';
 import { resetMissedInvalidationWarnings } from './invalidate';
 import { navigationSeqRef } from './publish';
@@ -26,6 +26,9 @@ export const createResetRouterState =
 	state.contextState.setState(routerConfig.initialContext ? { ...routerConfig.initialContext } : {});
 	state.blockerState.setState('unblocked');
 	state.blockedTargetState.setState(null);
+	// A confirmed chain suspended across the reset must not keep bypassing
+	// attempts in the successor generation.
+	blockerBypassRef.current = null;
 	state.lastCommittedLocation = undefined;
 	state.cacheSnapshotState.setState([]);
 	resetMissedInvalidationWarnings();

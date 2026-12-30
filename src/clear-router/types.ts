@@ -268,7 +268,8 @@ export type RouterState = {
 
 export type RouterType = {
 	runtime: {
-		navigate(arg: Location & { replace?: boolean; traversalDelta?: number }): Promise<void>;
+		/** Internal: `parentSeq` ties a redirect (or a confirmed traversal replay) to its originating flight for chain-scoped checks. */
+		navigate(arg: Location & { replace?: boolean; traversalDelta?: number }, parentSeq?: number): Promise<void>;
 		/** Revalidates cached route data. Paths are route templates or concrete URLs; '*' covers every cache entry (cache-only). */
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;
 		prefetch(location: Location, signal?: AbortSignal): Promise<void>;

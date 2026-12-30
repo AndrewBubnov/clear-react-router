@@ -92,6 +92,40 @@ const replaceRoutes = () =>
 		{ path: '/other', element: <div>Other page</div> },
 	]);
 
+let releaseSlowGuard: (() => void) | null = null;
+
+const SlowGuardPage = () => {
+	const { state, process, reset } = useBlocker(() => true);
+	return (
+		<div>
+			<span data-testid="slow-state">{state}</span>
+			<Link to="/a" data-testid="slow-to-a">
+				To A
+			</Link>
+			<Link to="/b" data-testid="slow-to-b">
+				To B
+			</Link>
+			<button data-testid="slow-process" onClick={process}>
+				Process
+			</button>
+			<button data-testid="slow-reset" onClick={reset}>
+				Reset
+			</button>
+		</div>
+	);
+};
+
+const slowGuardRoutes = () =>
+	createRouter([
+		{ path: '/', element: <SlowGuardPage /> },
+		{
+			path: '/a',
+			element: <div>A page</div>,
+			beforeLoad: () => new Promise<void>(resolve => (releaseSlowGuard = resolve)),
+		},
+		{ path: '/b', element: <div>B page</div> },
+	]);
+
 const replaceRedirectRoutes = () =>
 	createRouter([
 		{ path: '/', element: <ReplaceBlockerPage /> },
@@ -475,6 +509,33 @@ describe('useBlocker', () => {
 
 			fireEvent.click(screen.getByTestId('safe-process'));
 			await waitFor(() => expect(screen.getByText('Other page')).toBeInTheDocument());
+		},
+		TEST_TIMEOUT
+	);
+
+	it(
+		'does not let a second navigation ride a pending confirmed-navigation bypass',
+		async () => {
+			releaseSlowGuard = null;
+			render(<Router routes={slowGuardRoutes()} />);
+			await waitFor(() => expect(screen.getByTestId('slow-state')).toHaveTextContent('charged'));
+
+			fireEvent.click(screen.getByTestId('slow-to-a'));
+			await waitFor(() => expect(screen.getByTestId('slow-state')).toHaveTextContent('blocked'));
+
+			// Confirm: the /a navigation starts and suspends in its guard.
+			fireEvent.click(screen.getByTestId('slow-process'));
+			await waitFor(() => expect(releaseSlowGuard).not.toBeNull());
+
+			// A different attempt while the confirmed flight is pending must be
+			// blocked again — the bypass covers only the confirmed chain.
+			fireEvent.click(screen.getByTestId('slow-to-b'));
+			await waitFor(() => expect(screen.getByTestId('slow-state')).toHaveTextContent('blocked'));
+			expect(screen.queryByText('B page')).not.toBeInTheDocument();
+
+			// And confirming the second block completes it.
+			fireEvent.click(screen.getByTestId('slow-process'));
+			await screen.findByText('B page');
 		},
 		TEST_TIMEOUT
 	);

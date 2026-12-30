@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router } from '../instance';
-import { blockerBypassRef, evaluateBlocker } from '../config/routerConfig';
+import { blockerBypassRef, evaluateBlocker, navigationSeqRef } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
 
 const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
@@ -116,12 +116,15 @@ export const useNavigation = (history: RouterHistory) => {
 			// Attempt-time verdict for this candidate — destination-aware
 			// predicates (block only /checkout, allow /safe) are invisible to
 			// the render-time armed state; fall back to it when no owner is
-			// mounted. Bypass (process() replaying a confirmed traversal in
-			// the same tick that set `unblocked` — this closure may still say
-			// `blocked` on synchronous histories) passes before stickiness.
-			const verdict = blockerState === 'blocked' ? null : evaluateBlocker(newLocation);
+			// mounted. A confirmed chain's bypass (process() replaying a
+			// traversal in the same tick that set `unblocked` — this closure
+			// may still say `blocked` on synchronous histories) is scoped to
+			// that chain's sequence and passes before stickiness; any other
+			// traversal is evaluated normally.
+			const verdict = blockerState === 'blocked' ? null : evaluateBlocker(newLocation, navigationSeqRef.current);
 			const shouldBlockAttempt =
-				!blockerBypassRef.current && (blockerState === 'blocked' || (verdict ?? blockerState === 'charged'));
+				!(blockerBypassRef.current?.seqs.has(navigationSeqRef.current) ?? false) &&
+				(blockerState === 'blocked' || (verdict ?? blockerState === 'charged'));
 			if (shouldBlockAttempt) {
 				// The history already moved; traverse back to the origin entry.
 				// When the implementation exposes its actual index (memory),

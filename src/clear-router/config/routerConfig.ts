@@ -60,18 +60,25 @@ export const routerConfig = new RouterConfig();
  * with the candidate target. `null` means no owner is mounted. */
 export const blockerEvaluatorRef: { current: ((nextLocation: Location) => boolean) | null } = { current: null };
 
-/** @internal Set while a confirmed blocked navigation (`process()`) is in
- * flight: attempt checks pass for it and for redirects it launches, instead
- * of re-evaluating the predicate and blocking the confirmed target again. */
-export const blockerBypassRef = { current: false };
+/** @internal A confirmed blocked chain (`process()`), or null when no
+ * confirmation is in flight. `seqs` holds every navigation sequence the
+ * chain has actually started (its first flight and each redirect it
+ * launches); attempt checks pass only for attempts whose PARENT sequence
+ * was registered by the chain, instead of re-evaluating the predicate and
+ * blocking the confirmed target again. A bare boolean would also pass any
+ * unrelated navigation attempted while the confirmed one is still pending
+ * — the chain ties the bypass to that one chain, and a superseding
+ * navigation never joins it (its parent seq was never registered). */
+export type BlockerBypassChain = { seqs: Set<number> };
+export const blockerBypassRef: { current: BlockerBypassChain | null } = { current: null };
 
 /** @internal The attempt-time decision shared by `navigate()` and the
  * popstate handler: `null` when no owner is mounted (callers fall back to
- * the armed state), `false` under bypass, otherwise the owner's verdict
- * for this candidate. A throwing predicate fails closed (blocks) —
- * silently letting a dirty form navigate away would be worse. */
-export const evaluateBlocker = (nextLocation: Location): boolean | null => {
-	if (blockerBypassRef.current) return false;
+ * the armed state), `false` under a confirmed-chain bypass, otherwise the
+ * owner's verdict for this candidate. A throwing predicate fails closed
+ * (blocks) — silently letting a dirty form navigate away would be worse. */
+export const evaluateBlocker = (nextLocation: Location, navigationSeq?: number): boolean | null => {
+	if (navigationSeq !== undefined && blockerBypassRef.current?.seqs.has(navigationSeq)) return false;
 	const evaluate = blockerEvaluatorRef.current;
 	if (!evaluate) return null;
 	try {
