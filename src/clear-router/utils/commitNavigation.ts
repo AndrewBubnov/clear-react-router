@@ -18,15 +18,15 @@ export const commitNavigation = (callback: () => void): Promise<void> => {
 		};
 		try {
 			const transition = document.startViewTransition(run);
-			// A skipped transition never invokes the update callback, but its
-			// ready/finished promises reject — settle instead of leaving the
-			// awaiting navigation hanging forever. Resolving is idempotent:
-			// a callback that did run has already settled the promise.
-			// updateCallbackDone must be caught too: a rejected update promise that
-			// nobody awaits is an unhandled rejection in the console.
-			transition.updateCallbackDone?.catch(() => {});
-			transition.ready.catch(() => resolve());
-			transition.finished.catch(() => resolve());
+			// Skipping the animation can reject ready before the DOM update runs.
+			// Only the update (or its failure) determines whether a commit happened.
+			transition.ready.catch(() => {});
+			if (transition.updateCallbackDone) {
+				transition.updateCallbackDone.catch(() => resolve());
+				transition.finished.catch(() => {});
+			} else {
+				transition.finished.catch(() => resolve());
+			}
 		} catch {
 			if (!called) run();
 		}

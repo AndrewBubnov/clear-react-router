@@ -1545,10 +1545,41 @@ describe('navigate', () => {
 		expect(afterB).toHaveBeenCalledOnce();
 	});
 
-	it('resolves without committing when the view transition is skipped', async () => {
-		// A skipped transition never invokes the update callback; its ready/finished
-		// promises reject instead. navigate must settle rather than hang, and must
-		// not run post-commit work for a commit that never happened.
+	it('runs afterLoad and arms GC when a skipped transition invokes its update late', async () => {
+		const afterLoad = vi.fn();
+		const a = createMockRouteItem({ path: '/a', pattern: '/a', loader: async () => 'a', gcTime: 5000 });
+		const b = createMockRouteItem({ path: '/b', pattern: '/b', afterLoad });
+		routerConfig.configure({ routes: [a, b] });
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const publish = createPublishRefresh(state.routeDataState);
+		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot, publish);
+		await navigate({ pathname: '/a' });
+
+		let update!: () => void;
+		setStartViewTransition((cb: () => void) => {
+			const updateCallbackDone = new Promise<void>(resolve => {
+				update = () => {
+					cb();
+					resolve();
+				};
+			});
+			return {
+				ready: Promise.reject(new Error('skipped')),
+				updateCallbackDone,
+				finished: updateCallbackDone,
+			} as unknown as ViewTransition;
+		});
+		routerConfig.configure({ isAnimated: true });
+		const visit = navigate({ pathname: '/b' });
+		await vi.advanceTimersByTimeAsync(0);
+		update();
+		await visit;
+		expect(state.routeDataState.getState().location.pathname).toBe('/b');
+		expect(afterLoad).toHaveBeenCalledOnce();
+		expect(state.loaderMap.get('/a')?.gcTimeout).toBeDefined();
+	});
+
+	it('settles without post-commit work if the transition fails before invoking the update', async () => {
 		setStartViewTransition(
 			() =>
 				({

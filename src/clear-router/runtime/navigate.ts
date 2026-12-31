@@ -390,8 +390,7 @@ export const createNavigate = (
 			});
 			finalCommitRan = true;
 		});
-		// A skipped view transition settles the await without ever running the
-		// callback: nothing committed, so no GC arming or afterLoad either.
+		// No post-commit work if the update never ran or was superseded.
 		if (seq !== navigationSeqRef.current || !finalCommitRan) return { blocked: false };
 		// Arm the outgoing route's GC only after the commit actually happened: a
 		// superseded/cancelled navigation never leaves its still-displayed route
