@@ -1928,6 +1928,25 @@ describe('useAction', () => {
 		expect(loaderB).toHaveBeenCalledTimes(1);
 	});
 
+	it('rejects a throwing onSuccess without reporting a failed action', async () => {
+		const save = vi.fn(async () => 'saved');
+		const loader = vi.fn(async () => 'data');
+		const onError = vi.fn();
+		const error = new Error('analytics failed');
+		const onSuccess = vi.fn(() => {
+			throw error;
+		});
+		routerConfig.configure({ routes: [createMockRouteItem({ loader, actions: () => ({ save }) })] });
+		const instance = createRouterInstance(useSyncExternalStore);
+		await instance.runtime.navigate({ pathname: '/test' });
+		const { result } = renderHook(() => instance.hooks.useAction('save', { onSuccess, onError }));
+		await expect(result.current({})).rejects.toBe(error);
+		expect(save).toHaveBeenCalledOnce();
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(onSuccess).toHaveBeenCalledWith('saved');
+		expect(onError).not.toHaveBeenCalled();
+	});
+
 	it('invalidates current route and calls onSuccess after submit', async () => {
 		const loader = vi.fn(async () => 'v1');
 		const action = vi.fn(async () => 'saved');

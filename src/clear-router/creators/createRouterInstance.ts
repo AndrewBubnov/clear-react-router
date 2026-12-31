@@ -214,6 +214,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			usePrefetch: () => prefetchTarget,
 			useAction: <Payload = Record<string, unknown>>(action: string, options: Options = {}) => {
 				return async (input: Payload) => {
+					let data: unknown;
 					try {
 						const currentAction = getCurrentAction(action);
 						const { location } = routerState.routeDataState.getState();
@@ -221,12 +222,10 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 						// The runtime receives the payload through the stringly-typed hook seam;
 						// the ActionHandler slot itself is never callable (`never` parameter).
 						const resetGenerationAtStart = routerConfig.resetGeneration;
-						const data = await (currentAction as (arg: unknown) => unknown)(input);
+						data = await (currentAction as (arg: unknown) => unknown)(input);
 						// A reset landed while the action ran: its automatic invalidation
 						// must not refill the cleared state under the new generation.
 						if (routerConfig.resetGeneration === resetGenerationAtStart) await invalidate(path);
-						options.onSuccess?.(data);
-						return { data, error: null };
 					} catch (error) {
 						// Same boundary rule as guards/loaders: normalize so a
 						// falsy throw reads as failure to the attempt tracker
@@ -235,6 +234,8 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 						options.onError?.(actionError);
 						return { data: null, error: actionError };
 					}
+					options.onSuccess?.(data);
+					return { data, error: null };
 				};
 			},
 			useScrollRestoration: (restorationBehavior: ScrollRestorationBehavior) => () => {
