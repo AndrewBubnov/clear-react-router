@@ -3,6 +3,19 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 4.0.2
+
+### Fixed
+
+- **One blocker decision per traversal.** The popstate handler used to
+  decide with the raw history location and then let `navigate()` decide
+  again with `prevLocation` attached — opposite verdicts (e.g. a
+  `prevLocation`-based predicate) desynced history from the screen.
+  `navigate()` is now the single decision point and reports
+  `{ blocked }`; the handler only compensates on a blocked outcome. The
+  modelled-stack lookup is also unified behind one helper, and the model
+  is maintained only for histories without an actual index.
+
 ## 4.0.1
 
 ### Fixed
@@ -134,14 +147,6 @@ history lives in the git log and the GitHub release notes.
   spelled out (`null` when nothing ran). The unknown-path dev warning
   also no longer claims concrete URLs are unsupported — they are valid
   targets; it now just points at the declared routes.
-- **One blocker decision per traversal.** The popstate handler used to
-  decide with the raw history location and then let `navigate()` decide
-  again with `prevLocation` attached — opposite verdicts (e.g. a
-  `prevLocation`-based predicate) desynced history from the screen.
-  `navigate()` is now the single decision point and reports
-  `{ blocked }`; the handler only compensates on a blocked outcome. The
-  modelled-stack lookup is also unified behind one helper, and the model
-  is consulted only for histories without an actual index.
 - **A confirmed navigation's bypass no longer covers unrelated ones.** The
   confirmation follows only the approved navigation and its redirects.
   Back/Forward confirmation replays the original traversal once. Browsers

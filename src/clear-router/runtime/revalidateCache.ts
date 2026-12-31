@@ -1,6 +1,6 @@
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
 import { getPartialLoaderArgs, sleep, toCacheKey, toError } from '../utils/utils';
-import { armGc, clearGc, demotePrefetchToNavigation } from '../utils/gc';
+import { armGc, clearGc } from '../utils/gc';
 import { routerConfig } from '../config/routerConfig';
 import { Flight, LoadingPromise, Retry, RevalidateCacheArgs, RouteItem, RouterState } from '../types';
 
@@ -60,6 +60,22 @@ const decideExistingFlight = (
 	// prefetch included — riding a cancelled flight would lose the result.
 	if (canTakeOver || ownerWasAborted || !canRide) return 'takeover';
 	return 'ride';
+};
+
+/** Demote a settled prefetch entry to its route's navigation policy once a
+ * real navigation lands on it: reason flips to 'navigation' and staleTime
+ * becomes the route's own (externalCache routes never claim freshness, so
+ * they stay stale at 0). `externalCache` is the already-resolved value
+ * (route value ?? global default). No-op when not a prefetch write. */
+const demotePrefetchToNavigation = (
+	entry: import('../types').LoaderStateItem | undefined,
+	routeItem: RouteItem,
+	externalCache: boolean | undefined
+): boolean => {
+	if (!entry || entry.reason !== 'prefetch') return false;
+	entry.reason = 'navigation';
+	entry.staleTime = externalCache ? 0 : routeItem.staleTime;
+	return true;
 };
 
 export const createRevalidateCache = (routerState: RouterState, syncCacheSnapshot: () => void) => {
@@ -259,9 +275,10 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 						await sleep(retry.delay, effectiveSignal);
 						if (effectiveSignal.aborted) return null;
 					}
-					// A bare `return promise` runs the finally synchronously and wipes this retry
-					// flight's owner record (both share the record) — the retry's result
-					// would then be discarded as 'not owner'. Await keeps the finally after the chain.
+					// A bare `return promise` runs this flight's finally before the
+					// retry registers its own record — the retry would then be
+					// discarded as 'not owner' by the identity check. Await keeps
+					// the finally after the chain settles.
 					return await revalidateCache({ routeItem, location, signal, force, reason }, retried + 1, gen);
 				} else {
 					return { data: null, error: loaderError };

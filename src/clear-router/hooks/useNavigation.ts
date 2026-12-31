@@ -10,14 +10,16 @@ export const useNavigation = (history: RouterHistory) => {
 	const { navigate, cancelInFlight } = router.runtime;
 	const { useRouteDataSelector } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
-	// Model of the session-history entries this router has committed (URLs +
-	// index), used ONLY for history implementations without an actual index
-	// (plain browser History API): direction/magnitude of a compensating
-	// traversal cannot be derived from URLs alone there. Implementations
-	// exposing `index()` (memory, Navigation API) bypass the model entirely
-	// — deltas come from the real indices. Entries created before this hook
-	// mounted (or outside the router) are simply not in the model; traversals
-	// to them rebase it on landing.
+	// Two position sources, exactly one active per history implementation:
+	// - implementations exposing `index()` (memory, Navigation API): deltas
+	//   come from the real indices (`actualIndexRef`), the model below is
+	//   never maintained or consulted;
+	// - plain browser History API (no index): a modelled stack of committed
+	//   URLs, because direction/magnitude of a compensating traversal cannot
+	//   be derived from URLs alone.
+	// Entries created before this hook mounted (or outside the router) are
+	// simply not in the model; traversals to them rebase it on landing.
+	const hasActualIndex = history.index !== undefined;
 	const historyStackRef = useRef<string[]>([]);
 	const historyIndexRef = useRef(0);
 	// An entry index disambiguates repeated URLs on either side of the current page.
@@ -44,36 +46,33 @@ export const useNavigation = (history: RouterHistory) => {
 	useEffect(() => {
 		if (seededHistoryRef.current !== history) {
 			seededHistoryRef.current = history;
-			historyStackRef.current = [urlOf(history.location())];
-			historyIndexRef.current = 0;
+			if (!hasActualIndex) {
+				historyStackRef.current = [urlOf(history.location())];
+				historyIndexRef.current = 0;
+			}
 			actualIndexRef.current = history.index?.() ?? null;
 			suppressRef.current = [];
 			popstateLandingRef.current = null;
 		}
-	}, [history]);
+	}, [history, hasActualIndex]);
 
-	// Keep the model in sync with committed locations: popstate landings move
-	// the index to the matched entry; everything else is a push (replace-to a
-	// new URL models as a push too — neighbour relations stay correct).
+	// Keep the model in sync with committed locations (no-index histories
+	// only): popstate landings move the index to the matched entry;
+	// everything else is a push (replace-to a new URL models as a push too —
+	// neighbour relations stay correct). With an actual index this effect
+	// only keeps `actualIndexRef` current.
 	useEffect(() => {
+		if (hasActualIndex) {
+			const actualNow = history.index?.();
+			if (actualNow !== undefined) actualIndexRef.current = actualNow;
+			return;
+		}
 		if (!location.pathname) return;
 		const url = `${location.pathname}${location.search ?? ''}`;
 		const stack = historyStackRef.current;
 		const index = historyIndexRef.current;
 		if (popstateLandingRef.current === url) {
 			popstateLandingRef.current = null;
-			const actualNow = history.index?.();
-			const actualBefore = actualIndexRef.current;
-			if (actualNow !== undefined && actualBefore !== null) {
-				actualIndexRef.current = actualNow;
-				const nextIndex = index + (actualNow - actualBefore);
-				if (stack[nextIndex] === url) {
-					historyIndexRef.current = nextIndex;
-					return;
-				}
-				// The model drifted from the implementation stack — fall
-				// through to the URL heuristic/rebase below.
-			}
 			const found = findInModel(url);
 			if (found >= 0) historyIndexRef.current = found;
 			else {
@@ -82,17 +81,11 @@ export const useNavigation = (history: RouterHistory) => {
 			}
 			return;
 		}
-		if (stack[index] === url) {
-			const actualNow = history.index?.();
-			if (actualNow !== undefined) actualIndexRef.current = actualNow;
-			return;
-		}
+		if (stack[index] === url) return;
 		stack.length = index + 1;
 		stack.push(url);
 		historyIndexRef.current = index + 1;
-		const actualNow = history.index?.();
-		if (actualNow !== undefined) actualIndexRef.current = actualNow;
-	}, [location.pathname, location.search, location.state, history]);
+	}, [location.pathname, location.search, location.state, history, hasActualIndex]);
 
 	useEffect(() => {
 		const handler = async () => {
