@@ -80,6 +80,48 @@ describe('navigate', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each(['plain', 'pending', 'optimistic', 'animated', 'superseded'])(
+		'restores the committed screen when history rejects a %s navigation',
+		async mode => {
+			const afterLoad = vi.fn();
+			const target = createMockRouteItem({
+				loader: mode === 'plain' ? undefined : async () => 'target',
+				optimistic: mode === 'optimistic',
+				afterLoad,
+			});
+			let release!: () => void;
+			const slow = createMockRouteItem({
+				path: '/slow',
+				pattern: '/slow',
+				loader: () => new Promise<void>(resolve => (release = resolve)),
+			});
+			const home = createMockRouteItem({ path: '/', pattern: '/', loader: async () => 'home' });
+			routerConfig.configure({ routes: [home, slow, target], isAnimated: mode === 'animated' });
+			revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+			const publish = createPublishRefresh(state.routeDataState);
+			navigate = createNavigate(state, revalidateCache, syncCacheSnapshot, publish);
+			await navigate({ pathname: '/' });
+			const origin = state.routeDataState.getState();
+			if (mode === 'optimistic') await revalidateCache({ routeItem: target, location: { pathname: '/test' } });
+			const pending = mode === 'superseded' ? navigate({ pathname: '/slow' }) : undefined;
+			await vi.advanceTimersByTimeAsync(0);
+			const replace = mode === 'pending';
+			const error = new DOMException('Invalid history state', 'DataCloneError');
+			vi.spyOn(state.history, replace ? 'replace' : 'push').mockImplementationOnce(() => {
+				throw error;
+			});
+			try {
+				await expect(navigate({ pathname: '/test', replace })).rejects.toBe(error);
+				expect(state.routeDataState.getState()).toEqual(origin);
+				expect(state.lastCommittedLocation?.pathname).toBe('/');
+				expect(afterLoad).not.toHaveBeenCalled();
+			} finally {
+				release?.();
+				await pending;
+			}
+		}
+	);
+
 	it('navigates to route and commits state', async () => {
 		const loader = vi.fn().mockResolvedValue('route data');
 		const routeItem = createMockRouteItem({ loader });

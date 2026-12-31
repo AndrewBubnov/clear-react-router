@@ -16,7 +16,7 @@ import {
 	toError,
 	updateScrollMap,
 } from '../utils/utils';
-import { BeforeLoad, BlockedTarget, LoaderState, Location, RevalidateCache, RouteItem, RouterState } from '../types';
+import { BeforeLoad, BlockedTarget, LoaderState, Location, RevalidateCache, RouteData, RouteItem, RouterState } from '../types';
 
 export const createNavigate = (
 	routerState: RouterState,
@@ -24,6 +24,8 @@ export const createNavigate = (
 	syncCacheSnapshot: () => void,
 	publish: PublishRefresh
 ) => {
+	// Keep the original screen across a chain of superseded pending navigations.
+	let pendingOrigin: RouteData | undefined;
 	let interval = 0;
 	let abortController: AbortController | null = null;
 	let pollingController: AbortController | null = null;
@@ -267,7 +269,6 @@ export const createNavigate = (
 			getLoaderDurationPromise(routeItem, nextLocation, signal),
 		]);
 		if (seq !== navigationSeqRef.current) return;
-		polling(routeItem, nextLocation);
 		return result;
 	};
 
@@ -360,7 +361,9 @@ export const createNavigate = (
 		// blocked (sequence never bumped): never run the loader past a guard
 		// that chose to redirect away.
 		if (seq !== navigationSeqRef.current || redirectCalled) return { blocked: false };
-		const previousRouteData = routeDataState.getState();
+		const screen = routeDataState.getState();
+		if (screen.status !== 'pending' && screen.status !== 'optimistic') pendingOrigin = screen;
+		const previousRouteData = pendingOrigin ?? screen;
 		let finalCommitScheduled = false;
 		const shouldCommitPending = () => seq === navigationSeqRef.current && !finalCommitScheduled;
 		prepareNavigation(nextItem, nextLocation, !!beforeLoadError, shouldCommitPending);
@@ -377,13 +380,15 @@ export const createNavigate = (
 		let finalCommitRan = false;
 		await commitNavigation(() => {
 			if (seq !== navigationSeqRef.current) return;
-			finalCommitRan = true;
+			pendingOrigin = undefined;
 			commitState({
+				previous: previousRouteData,
 				location: nextLocation,
 				routeItem: nextItem,
 				loaderStateValue,
 				replace: replaceEntry === true,
 			});
+			finalCommitRan = true;
 		});
 		// A skipped view transition settles the await without ever running the
 		// callback: nothing committed, so no GC arming or afterLoad either.
@@ -393,6 +398,7 @@ export const createNavigate = (
 		// collecting in the cache.
 		createGcTimeout(previousRouteData.routeItem, previousRouteData.location);
 		clearCurrentGcTimeout(nextItem, nextLocation);
+		if (!beforeLoadError && nextItem?.loader) polling(nextItem, nextLocation);
 		if (!loaderStateValue.loaderError && !loaderStateValue.beforeLoadError)
 			void afterLoad(nextItem, nextLocation, params);
 		return { blocked: false };
@@ -402,6 +408,7 @@ export const createNavigate = (
 	// commit), abort its signal, and stop polling so no tick refills the
 	// cleared cache or republishes into the pristine route.
 	const cancelInFlight = () => {
+		pendingOrigin = undefined;
 		confirmedTraversalRef.current = null;
 		navigationSeqRef.current++;
 		abortController?.abort();

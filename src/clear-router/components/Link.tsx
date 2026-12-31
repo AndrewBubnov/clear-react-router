@@ -122,7 +122,11 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	const timeout = useRef<number>(0);
 	const elementRef = useRef<HTMLElement | null>(null);
 
-	const getPrefetchStrategy = useCallback(() => linkPrefetch || routerConfig.defaultPrefetch, [linkPrefetch]);
+	const external = /^(?:https?:)?\/\//i.test(pathname);
+	const getPrefetchStrategy = useCallback(
+		() => (external ? undefined : linkPrefetch || routerConfig.defaultPrefetch),
+		[external, linkPrefetch]
+	);
 
 	const getPrefetchDelay = useCallback(
 		() => hoverPrefetchDelay ?? routerConfig.defaultHoverPrefetchDelay,
@@ -214,6 +218,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 
 	const clickHandler = async (event: MouseEvent) => {
 		if (
+			external ||
 			event.defaultPrevented ||
 			event.button !== 0 ||
 			event.metaKey ||

@@ -5,14 +5,15 @@ export const commitNavigation = (callback: () => void): Promise<void> => {
 		callback();
 		return Promise.resolve();
 	}
-	return new Promise(resolve => {
+	return new Promise((resolve, reject) => {
 		let called = false;
 		const run = () => {
 			called = true;
 			try {
 				callback();
-			} finally {
 				resolve();
+			} catch (error) {
+				reject(error);
 			}
 		};
 		try {

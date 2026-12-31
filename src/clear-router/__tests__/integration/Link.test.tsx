@@ -650,6 +650,17 @@ describe('Link component', () => {
 			TEST_TIMEOUT
 		);
 
+		it.each(['https://example.com/x', '//example.com/x'])('leaves external links to the browser: %s', async to => {
+			const beforeNavigate = vi.fn();
+			render(<Link to={to} beforeNavigate={beforeNavigate}>External</Link>);
+			const link = screen.getByText('External');
+			const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+			// Suppress jsdom navigation after React has handled the click.
+			document.addEventListener('click', e => e.preventDefault(), { once: true });
+			fireEvent(link, event);
+			expect(beforeNavigate).not.toHaveBeenCalled();
+		});
+
 		it(
 			'does not intercept clicks on target="_blank" links',
 			async () => {
