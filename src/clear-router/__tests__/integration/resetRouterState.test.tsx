@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { Router, Link, createRouter, useLoaderState, useRouterContext, useRouteStatus, resetRouterState } from '../../index';
+import { Router, Link, createRouter, useLoaderState, useRouterContext, useRouteStatus, useInvalidate, resetRouterState } from '../../index';
 
 const UsersView = () => {
 	const { data } = useLoaderState<string>();
@@ -226,6 +226,65 @@ describe('resetRouterState', () => {
 
 		expect(screen.getByTestId('status')).toHaveTextContent('idle');
 		expect(screen.queryByText('late data')).not.toBeInTheDocument();
+	});
+
+	it('aborts the signal of an in-flight invalidate loader on reset', async () => {
+		// Flights map is cleared by cancelFlights() itself: reset must not
+		// clear it first, or the controllers are gone before they can abort
+		// and the abandoned loader keeps running (its late result is discarded
+		// by the generation guard, but the work itself must stop).
+		let invalidateSignal: AbortSignal | undefined;
+		let releaseLoader!: (value: string) => void;
+		let call = 0;
+		const loader = vi.fn(
+			({ signal }: { signal: AbortSignal }) => {
+				call += 1;
+				if (call === 1) return Promise.resolve('first data');
+				invalidateSignal = signal;
+				return new Promise<string>(resolve => (releaseLoader = resolve));
+			}
+		);
+		const RefreshButton = () => {
+			const invalidate = useInvalidate();
+			return (
+				<button data-testid="refresh" onClick={() => void invalidate()}>
+					Refresh
+				</button>
+			);
+		};
+		const routes = createRouter([
+			{ path: '/', element: <div>Home</div> },
+			{
+				path: '/users',
+				element: (
+					<div>
+						<UsersView />
+						<RefreshButton />
+					</div>
+				),
+				loader,
+			},
+		]);
+		render(
+			<div>
+				<Link to="/users" data-testid="to-users">
+					Users
+				</Link>
+				<Router routes={routes} />
+			</div>
+		);
+
+		fireEvent.click(await screen.findByTestId('to-users'));
+		await waitFor(() => expect(screen.getByText('first data')).toBeInTheDocument());
+
+		fireEvent.click(screen.getByTestId('refresh'));
+		await waitFor(() => expect(invalidateSignal).toBeDefined());
+		expect(invalidateSignal!.aborted).toBe(false);
+
+		resetRouterState();
+
+		expect(invalidateSignal!.aborted).toBe(true);
+		releaseLoader('late data');
 	});
 
 	it('returns the route status to idle', async () => {

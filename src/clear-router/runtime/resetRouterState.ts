@@ -14,7 +14,10 @@ export const createResetRouterState =
 		if (gcTimeout) window.clearTimeout(gcTimeout);
 	}
 	state.loaderMap.clear();
-	state.flights.clear();
+	// Flights are cleared by cancelWork() -> cancelFlights() below, which
+	// aborts each flight's own controller first. Clearing the map here would
+	// orphan those controllers (the loaders would keep running), which the
+	// pre-Flight split maps accidentally avoided.
 	state.routeDataState.setState({
 		routeItem: undefined,
 		location: {} as Location,
