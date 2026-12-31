@@ -1,5 +1,6 @@
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
 import { getPartialLoaderArgs, sleep, toCacheKey, toError } from '../utils/utils';
+import { armGc, clearGc, demotePrefetchToNavigation } from '../utils/gc';
 import { routerConfig } from '../config/routerConfig';
 import { Flight, LoadingPromise, Retry, RevalidateCacheArgs, RouteItem, RouterState } from '../types';
 
@@ -143,12 +144,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 					// mid-ride, or a reset) never showed the page, so the entry keeps
 					// its full prefetch grace.
 					if (!signal?.aborted && gen === generation) {
-						const item = loaderMap.get(path);
-						if (item?.reason === 'prefetch') {
-							item.reason = 'navigation';
-							item.staleTime = externalCache ? 0 : routeItem.staleTime;
-							syncCacheSnapshot();
-						}
+						if (demotePrefetchToNavigation(loaderMap.get(path), routeItem)) syncCacheSnapshot();
 					}
 					return ridden;
 				}
@@ -168,12 +164,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 
 		if (!force && isCacheItemFresh(path)) {
 			const item = loaderMap.get(path);
-			if (reason === 'navigation' && item?.reason === 'prefetch') {
-				item.reason = 'navigation';
-				// Flagged routes never claim freshness — the entry stays stale (0)
-				// after demotion; ordinary routes take the route's own policy.
-				item.staleTime = externalCache ? 0 : routeItem.staleTime;
-			}
+			if (reason === 'navigation') demotePrefetchToNavigation(item, routeItem);
 			moveItemToLastPosition(path);
 			if (!item?.state) return undefined;
 			return item.state.loaderError
@@ -228,20 +219,9 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				// ownership check would skip the new entry forever. Re-arm it
 				// from the refresh when the route still collects.
 				if (previousEntry?.gcTimeout) {
-					window.clearTimeout(previousEntry.gcTimeout);
+					clearGc(previousEntry);
 					if (routeItem.gcTime) {
-						const gcExpiresAt = Date.now() + routeItem.gcTime;
-						const gcTimeout = window.setTimeout(() => {
-							if (loaderMap.get(path)?.gcTimeout !== gcTimeout) return;
-							loaderMap.delete(path);
-							syncCacheSnapshot();
-						}, routeItem.gcTime);
-						loaderMap.set(path, {
-							...loaderMap.get(path)!,
-							gcTimeout,
-							gcExpiresAt,
-							gcDuration: routeItem.gcTime,
-						});
+						armGc(loaderMap, path, loaderMap.get(path)!, routeItem.gcTime, syncCacheSnapshot);
 					}
 				}
 				evict();

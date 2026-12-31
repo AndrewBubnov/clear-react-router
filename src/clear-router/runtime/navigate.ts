@@ -5,6 +5,7 @@ import { commitNavigation } from '../utils/commitNavigation';
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
 import { confirmedTraversalRef, evaluateBlocker, routerConfig } from '../config/routerConfig';
 import { findRoute } from '../utils/findRoute';
+import { armGcForRoute, clearGcForRoute } from '../utils/gc';
 import {
 	getParams,
 	getPartialLoaderArgs,
@@ -116,22 +117,7 @@ export const createNavigate = (
 	};
 
 	const createGcTimeout = (routeItem: RouteItem | undefined, location: Location) => {
-		if (!routeItem?.gcTime) return;
-		const path = toCacheKey(`${location.pathname}${location.search}`);
-		const currentLoaderEntry = loaderMap.get(path);
-		if (!currentLoaderEntry) return;
-		if (currentLoaderEntry.gcTimeout) window.clearTimeout(currentLoaderEntry?.gcTimeout);
-		const gcExpiresAt = Date.now() + routeItem.gcTime;
-		const gcTimeout = window.setTimeout(() => {
-			// Skip when the entry was evicted or replaced while this timer was
-			// armed: whatever is stored under the path now is not what this timer
-			// was created for, and a fresh entry owns its own (or no) timer.
-			if (loaderMap.get(path)?.gcTimeout !== gcTimeout) return;
-			loaderMap.delete(path);
-			syncCacheSnapshot();
-		}, routeItem.gcTime);
-		loaderMap.set(path, { ...currentLoaderEntry, gcTimeout, gcExpiresAt, gcDuration: routeItem.gcTime });
-		syncCacheSnapshot();
+		armGcForRoute(loaderMap, toCacheKey(`${location.pathname}${location.search}`), routeItem, syncCacheSnapshot);
 	};
 
 	const commitOptimisticState = (
@@ -321,18 +307,7 @@ export const createNavigate = (
 	};
 
 	const clearCurrentGcTimeout = (routeItem: RouteItem | undefined, location: Location) => {
-		const path = toCacheKey(`${location.pathname}${location.search}`);
-		if (!routeItem?.gcTime) return;
-		const currentLoaderEntry = loaderMap.get(path);
-		if (!currentLoaderEntry?.gcTimeout) return;
-		window.clearTimeout(currentLoaderEntry.gcTimeout);
-		loaderMap.set(path, {
-			...currentLoaderEntry,
-			gcTimeout: undefined,
-			gcExpiresAt: undefined,
-			gcDuration: undefined,
-		});
-		syncCacheSnapshot();
+		clearGcForRoute(loaderMap, toCacheKey(`${location.pathname}${location.search}`), routeItem, syncCacheSnapshot);
 	};
 
 	const navigate = async (
