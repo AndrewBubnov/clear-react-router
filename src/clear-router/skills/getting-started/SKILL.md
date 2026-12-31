@@ -91,7 +91,9 @@ below):
   refresh each cached key only once (e.g. a breadcrumb chain or parent + detail). If the active
   screen failed in `beforeLoad`, invalidating that path reruns `defaultBeforeLoad` → `beforeLoad`
   before any loader; a still-denied guard keeps `errorElement` and never publishes loader or
-  lingering cached data.
+  lingering cached data. Other refreshes call loaders directly, including inactive routes,
+  without navigation guards. Enforce access checks in loaders and on the server. Avoid
+  `invalidate('*')` on sign-out or workspace changes.
 - **Breadcrumbs** — `useBreadcrumbs()` returns the matched branch of the route graph as
   concrete paths, leaf last; static segments carry a label, param segments leave it to the
   caller. `invalidate(breadcrumbs.map(c => c.path), { force: false, withChildren: false })`
