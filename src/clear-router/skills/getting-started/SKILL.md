@@ -83,9 +83,10 @@ below):
   `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`,
   and an injectable session history (`<Router history={createMemoryHistory()}>` for in-memory
   stacks in tests/embedded hosts; browser history by default). Route locations use encoded
-  Unicode paths. Use native `<a href="#section">` for fragments outside SPA routing.
+  Unicode paths. String navigation to the committed URL supersedes an unfinished
+  navigation and is a no-op while idle. Use native `<a href="#section">` for fragments outside SPA routing.
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
-  `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
+  `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction, lower limits apply on the next write),
   `revalidateOnFocus` / `revalidateOnReconnect` background revalidation,
   `invalidate()` (current route, concrete paths, patterns, `'*'` = whole cache, children
   included by default, `staleOnly`). Within one call, overlapping arguments and child recursion
@@ -142,6 +143,7 @@ below):
   Overlapping `run()` calls keep only the latest result in `data`/`error`; `isPending`
   stays true until every active run settles, and `onSuccess`/`onError` fire only for
   the latest run.
+  An action's `setContext` survives navigation. A router reset discards late writes.
   A successful action invalidates **only the route it ran on (plus its cached children)** — related screens
   are invalidated manually. The stateful hook was renamed from
   `useActionState` — that name collided with React 19's built-in (form state, different

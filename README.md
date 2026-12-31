@@ -56,7 +56,7 @@ hooks read a global store, by design. The fastest traps:
 - **Static Layout** — Keep navbar, footer, and other elements outside the router to avoid unnecessary re-renders
 - **Programmatic Redirects** - Redirect from beforeLoad hook
 - **Cache invalidation** - Manual route invalidation
-- **Bounded Cache** - Automatically evicts least recently used entries once `maxCacheSize` is reached, keeping memory usage predictable in long sessions
+- **Bounded Cache** - Automatically evicts least recently used entries once `maxCacheSize` is reached, keeping memory usage predictable in long sessions. Lowering the limit takes effect on the next cache write.
 - **Cache inspection** - Opt into a live, read-only snapshot of cached loader entries with `enableCacheSnapshot` and `useCacheSnapshot()`
 - **Breadcrumbs** - `useBreadcrumbs()` exposes the matched branch of the route graph as concrete paths for navigation UI and precise chain invalidation
 - **Prefetching** - Preload data on hover; prefetched entries of router-cached routes stay fresh for 30 seconds before the first navigation, while `externalCache` routes re-run their loader every time. `usePrefetch()` extends the same machinery to triggers a link cannot express — a table row, card or dropdown item that navigates with `onClick` — plus idle warmup
@@ -459,6 +459,8 @@ Retry is not limited to the initial loader execution: it is applied to the route
 
 Defines route-specific actions for handling data mutations such as creating, updating, or deleting resources.
 
+An action can call `setContext` after the user navigates away. Use a functional update to merge the result into the latest context. Calling `resetRouterState()` discards later writes from actions started before the reset.
+
 Actions are available through the `useSubmitAction`, `useAction` and `useRouteActionState` hooks. After a successful action, the route where the action was triggered — plus its cached children — is **automatically invalidated** — for every action hook, without configuration. Because of that, never add the current route to a manual `invalidate([...])` after an action: the automatic invalidation plus a manual one means a second refetch (which can even swallow a one-shot server failure and make a rollback look broken). Manual invalidation lists after an action are for **related** routes only.
 
 `actions` are **per-leaf**: declare them on every route whose components call the action hooks — they are not inherited from parent routes (unlike `layout`/`externalCache`). Declaring `actions` on a section does nothing for its leaves, and the hooks error with the fix in the message.
@@ -647,6 +649,8 @@ navigate({ pathname: '/user/123', search: { user: 'Jane Doe' }, state: { from: '
 navigate({ pathname: '/dashboard', replace: true }); // e.g. after login, so /login stays out of history
 navigate(-1); // go back
 ```
+
+A string call such as `navigate('/a')` does nothing when `/a` is already committed and navigation is idle. If a guard or loader is still taking you to another page, the call supersedes that navigation and runs the normal navigation pipeline for `/a`.
 
 Redirects declared in `beforeLoad` (`redirect(...)`) inherit the navigation mode: during a push navigation the target is pushed (the user never saw the intermediate URL, so Back skips it); initial load, Back/Forward and `replace: true` navigations rewrite the current entry, so the Back button never returns into a redirect loop. Navigation `state` is readable via [`useLocation()`](#uselocation). Navigating to the current `pathname + search` with a new `state` replaces the current history entry's state instead of pushing a duplicate entry, so `history.state` survives reload and Back/Forward.
 

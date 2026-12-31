@@ -19,6 +19,14 @@ history lives in the git log and the GitHub release notes.
 - Skipping a view transition still runs `afterLoad` and schedules cache cleanup after commit.
 - A successful query refresh with `keepPreviousData` preserves scrolling during the request.
 - A throwing `useAction` success callback rejects the call without triggering `onError`.
+- String navigation back to the committed URL supersedes an unfinished guard or loader.
+  Repeating that URL while idle still does nothing. If a blocked guard redirect interrupts
+  a pending navigation, the router restores the committed screen.
+- Actions can update shared context after navigation. A router reset still discards late writes.
+- An interrupted navigation no longer saves scroll positions for an uncommitted target.
+  The original page remains the source for scroll history and cache cleanup.
+- After lowering `maxCacheSize`, the next cache write evicts all excess LRU entries
+  while preserving the current page.
 
 ### Documentation
 
