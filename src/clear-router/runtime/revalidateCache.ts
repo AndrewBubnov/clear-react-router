@@ -144,7 +144,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 					// mid-ride, or a reset) never showed the page, so the entry keeps
 					// its full prefetch grace.
 					if (!signal?.aborted && gen === generation) {
-						if (demotePrefetchToNavigation(loaderMap.get(path), routeItem)) syncCacheSnapshot();
+						if (demotePrefetchToNavigation(loaderMap.get(path), routeItem, externalCache)) syncCacheSnapshot();
 					}
 					return ridden;
 				}
@@ -164,7 +164,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 
 		if (!force && isCacheItemFresh(path)) {
 			const item = loaderMap.get(path);
-			if (reason === 'navigation') demotePrefetchToNavigation(item, routeItem);
+			if (reason === 'navigation') demotePrefetchToNavigation(item, routeItem, externalCache);
 			moveItemToLastPosition(path);
 			if (!item?.state) return undefined;
 			return item.state.loaderError

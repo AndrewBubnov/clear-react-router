@@ -360,6 +360,45 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledTimes(2);
 	});
 
+	it('keeps a globally external route stale after a prefetch demotion', async () => {
+		// Regression: demotePrefetchToNavigation read routeItem.externalCache
+		// directly and dropped the global default, so a route under
+		// defaultExternalCache: true got staleTime from its own staleTime on
+		// demotion and its next visit served it fresh (1 loader call).
+		routerConfig.configure({ defaultExternalCache: true });
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 60_000 });
+
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+		});
+		const navigation = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'navigation',
+			signal: new AbortController().signal,
+		});
+		resolvers[0]('prefetched');
+		await Promise.all([prefetch, navigation]);
+		expect(loader).toHaveBeenCalledTimes(1);
+		expect(state.loaderMap.get('/test')?.staleTime).toBe(0);
+
+		// Returning must re-run the loader, not serve the demoted entry fresh.
+		const revisit = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'navigation',
+			signal: new AbortController().signal,
+		});
+		resolvers[1]('navigation data');
+		await revisit;
+		expect(loader).toHaveBeenCalledTimes(2);
+	});
+
 	it('defaultStaleTime does not shorten the built-in prefetch grace', async () => {
 		routerConfig.configure({ defaultStaleTime: 0 });
 		const loader = vi.fn().mockResolvedValue('prefetched');

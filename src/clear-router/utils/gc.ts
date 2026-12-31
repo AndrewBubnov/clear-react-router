@@ -69,10 +69,16 @@ export const clearGcForRoute = (
 /** Demote a settled prefetch entry to its route's navigation policy once a
  * real navigation lands on it: reason flips to 'navigation' and staleTime
  * becomes the route's own (externalCache routes never claim freshness, so
- * they stay stale at 0). No-op when the entry is not a prefetch write. */
-export const demotePrefetchToNavigation = (entry: LoaderStateItem | undefined, routeItem: RouteItem): boolean => {
+ * they stay stale at 0). The caller passes the already-resolved
+ * `externalCache` (route value ?? global default) so the inheritance rule
+ * lives in one place. No-op when the entry is not a prefetch write. */
+export const demotePrefetchToNavigation = (
+	entry: LoaderStateItem | undefined,
+	routeItem: RouteItem,
+	externalCache: boolean | undefined
+): boolean => {
 	if (!entry || entry.reason !== 'prefetch') return false;
 	entry.reason = 'navigation';
-	entry.staleTime = routeItem.externalCache ? 0 : routeItem.staleTime;
+	entry.staleTime = externalCache ? 0 : routeItem.staleTime;
 	return true;
 };
