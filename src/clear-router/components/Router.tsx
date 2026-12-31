@@ -77,7 +77,7 @@ export const Router = ({
 		enableCacheSnapshot,
 	});
 	useSetInitialContext(initialContext);
-	useRestoreRouteScroll(defaultScrollRestorationBehavior);
+	useRestoreRouteScroll(location, status, keepsPreviousData, defaultScrollRestorationBehavior);
 	useReload();
 	// Install the session history before useNavigation subscribes/navigates
 	// (layout effect: core commits read routerState.history from the first

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { Router, Link, createRouter, useLocation, useRestoreScroll } from '../../index';
 
 const TEST_TIMEOUT = 10000;
@@ -110,6 +110,36 @@ describe('useRestoreScroll hook', () => {
 
 	afterEach(() => {
 		restoreWindowScroll();
+	});
+
+	it('preserves scrolling while a query change keeps previous data visible', async () => {
+		let release!: () => void;
+		const pending = new Promise<void>(resolve => (release = resolve));
+		const items = createRouter([{
+			path: '/list',
+			element: <Link to="/list?sort=name">Sort</Link>,
+			keepPreviousData: true,
+			loader: ({ location }) => location.search ? pending : 'rows',
+		}]);
+		window.history.pushState({}, '', '/list');
+		render(<Router routes={items} />);
+		const sort = await screen.findByText('Sort');
+		const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+			cb(0);
+			return 1;
+		});
+		try {
+			mockWindowScroll(400);
+			await act(async () => sort.click());
+			expect(screen.getByText('Sort')).toBeInTheDocument();
+			mockWindowScroll(1500);
+			vi.mocked(window.scrollTo).mockClear();
+			await act(async () => release());
+			expect(window.location.search).toBe('?sort=name');
+			expect(window.scrollTo).not.toHaveBeenCalled();
+		} finally {
+			frame.mockRestore();
+		}
 	});
 
 	it(
