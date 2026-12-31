@@ -9,19 +9,15 @@ export const useRestoreRouteScroll = (
 	behavior?: ScrollRestorationBehavior
 ) => {
 	const restoreScroll = useRestoreScroll(behavior);
-	const kept = useRef<Location | null>(null);
-	// Restore on navigation commits (location/status transitions), not on every
-	// Router render: replaying the saved position over scroll the user has done
-	// since arriving would yank the page back on unrelated re-renders.
+	const interactiveLocation = useRef<Location | null>(null);
 	useEffect(() => {
-		// Pending and final commits share the same location object. On a query
-		// change the kept page stays interactive, so its live scroll position wins.
-		if (keepsPreviousData && location.prevLocation?.pathname === location.pathname) {
-			kept.current = location;
-			return;
-		}
-		const wasKept = kept.current === location;
-		kept.current = null;
-		if (!wasKept || status !== 'active') restoreScroll();
+		// The initial and final renders of a navigation share a location object.
+		// Once the page is interactive, a successful refresh must preserve live scroll.
+		if (status === 'active' && interactiveLocation.current === location) return;
+
+		const kept = keepsPreviousData && location.prevLocation?.pathname === location.pathname;
+		interactiveLocation.current = kept || status === 'optimistic' ? location : null;
+		// An optimistic return needs its initial restore. A kept query never left the page.
+		if (!kept) restoreScroll();
 	}, [location, status, keepsPreviousData, restoreScroll]);
 };

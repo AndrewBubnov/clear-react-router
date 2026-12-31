@@ -11,6 +11,8 @@ history lives in the git log and the GitHub release notes.
   guard redirect. Redirects to another pathname still discard the old page's updates.
 - Polling resumes on the original screen when a history write fails or a navigation
   blocker stops a guard redirect.
+- Returning to an `optimistic` route restores scroll when cached data appears. A successful
+  refresh preserves any scrolling during the request.
 
 ## 4.0.3
 

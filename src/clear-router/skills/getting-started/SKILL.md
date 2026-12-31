@@ -121,7 +121,7 @@ below):
   keeps displayed data and reports instead of swapping the page: `loaderError` is set next to the
   data, `onBackgroundError(error, { path, route })` fires on `<Router>`, the cache entry is demoted
   to stale. The errorElement path is reserved for failures with nothing to display (initial load).
-- **Loading UX** — `optimistic` (instant cache hit for revisited keys),
+- **Loading UX** — `optimistic` (instant cache hit for revisited keys, scroll restored once on cache display),
   `keepPreviousData` (same element, live scroll retained on successful query refresh),
   `loaderFallback` / `defaultLoaderFallback`, `minLoaderDuration` /
   `defaultMinLoaderDuration` (no skeleton flashing), `errorElement` /

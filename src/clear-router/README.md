@@ -903,7 +903,7 @@ If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocke
 
 ### `useRestoreScroll()`
 
-Returns a callback that restores the saved scroll position for the current route — the same restoration the router performs automatically after navigation, available on demand. When a query change keeps the previous page visible with `keepPreviousData`, a successful refresh preserves the live scroll position, including scrolling during the request.
+Returns a callback that restores the saved scroll position for the current route — the same restoration the router performs automatically after navigation, available on demand. With `optimistic`, scroll is restored when the cached page appears. With `keepPreviousData`, the page stays in place during a query change. In both cases a successful refresh preserves any scrolling during the request.
 
 The automatic restore covers content that is ready when navigation finishes (including route `loader` data). Call the callback yourself for content that arrives later: deferred data streamed via React 19 `use()`, lazily loaded route chunks, or any container that mounts after the initial render. Data fetched outside the route `loader` (e.g. a `useEffect` fetch inside the component) is invisible to the router, so the automatic restore can't account for it either. The rule of thumb is simple: whenever _your_ data arrives and the scrollable content is in place, call the callback — waiting a frame (`requestAnimationFrame(() => restoreScroll())`) if you set state in the same tick.
 

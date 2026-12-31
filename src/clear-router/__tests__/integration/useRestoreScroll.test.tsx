@@ -1,7 +1,15 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { Router, Link, createRouter, useLocation, useRestoreScroll } from '../../index';
+import {
+	createRouter,
+	Link,
+	resetRouterState,
+	Router,
+	useLoaderState,
+	useLocation,
+	useRestoreScroll,
+} from '../../index';
 
 const TEST_TIMEOUT = 10000;
 
@@ -112,15 +120,55 @@ describe('useRestoreScroll hook', () => {
 		restoreWindowScroll();
 	});
 
+	it('restores scroll on optimistic return only once, before the refresh completes', async () => {
+		resetRouterState();
+		let release!: (value: string) => void;
+		const refresh = new Promise<string>(resolve => (release = resolve));
+		const loader = vi.fn().mockResolvedValueOnce('cached').mockReturnValue(refresh);
+		function List() {
+			const { data } = useLoaderState<string>();
+			return <Link to="/away">{data}</Link>;
+		}
+		const items = createRouter([
+			{ path: '/list', element: <List />, optimistic: true, staleTime: 0, loader },
+			{ path: '/away', element: <Link to="/list">Return</Link> },
+		]);
+		window.history.pushState({}, '', '/list');
+		render(<Router routes={items} />);
+		const leave = await screen.findByText('cached');
+		mockWindowScroll(400);
+		await act(async () => leave.click());
+		const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+			cb(0);
+			return 1;
+		});
+		try {
+			mockWindowScroll(0);
+			vi.mocked(window.scrollTo).mockClear();
+			await act(async () => screen.getByText('Return').click());
+			expect(screen.getByText('cached')).toBeInTheDocument();
+			expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 400 }));
+
+			mockWindowScroll(1500);
+			await act(async () => release('fresh'));
+			expect(screen.getByText('fresh')).toBeInTheDocument();
+			expect(window.scrollTo).toHaveBeenCalledOnce();
+		} finally {
+			frame.mockRestore();
+		}
+	});
+
 	it('preserves scrolling while a query change keeps previous data visible', async () => {
 		let release!: () => void;
 		const pending = new Promise<void>(resolve => (release = resolve));
-		const items = createRouter([{
-			path: '/list',
-			element: <Link to="/list?sort=name">Sort</Link>,
-			keepPreviousData: true,
-			loader: ({ location }) => location.search ? pending : 'rows',
-		}]);
+		const items = createRouter([
+			{
+				path: '/list',
+				element: <Link to="/list?sort=name">Sort</Link>,
+				keepPreviousData: true,
+				loader: ({ location }) => (location.search ? pending : 'rows'),
+			},
+		]);
 		window.history.pushState({}, '', '/list');
 		render(<Router routes={items} />);
 		const sort = await screen.findByText('Sort');
