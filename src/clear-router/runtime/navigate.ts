@@ -351,6 +351,8 @@ export const createNavigate = (
 		const alreadyAtNextLocation =
 			currentHistoryLocation.pathname === nextLocation.pathname &&
 			(currentHistoryLocation.search ?? '') === nextLocation.search;
+		// A guard can suspend before the target publishes a pending screen.
+		pendingOrigin ??= routeDataState.getState();
 		const { error: beforeLoadError, redirectCalled } = await beforeLoad(
 			nextItem,
 			nextLocation,
@@ -361,9 +363,17 @@ export const createNavigate = (
 		// A called redirect ends this navigation even when the nested one was
 		// blocked (sequence never bumped): never run the loader past a guard
 		// that chose to redirect away.
-		if (seq !== navigationSeqRef.current || redirectCalled) return { blocked: false };
+		if (seq !== navigationSeqRef.current) return { blocked: false };
 		const screen = routeDataState.getState();
-		if (screen.status !== 'pending' && screen.status !== 'optimistic') {
+		const interrupted = screen.status === 'pending' || screen.status === 'optimistic';
+		if (redirectCalled) {
+			// A blocked redirect left no successor to replace an interrupted screen.
+			const origin = pendingOrigin;
+			pendingOrigin = undefined;
+			if (interrupted) routeDataState.setState(origin);
+			return { blocked: false };
+		}
+		if (!interrupted) {
 			pendingOrigin = screen;
 			updateScrollMap(routeDataState, scrollMapState);
 		}
@@ -418,5 +428,5 @@ export const createNavigate = (
 		stopPolling();
 	};
 
-	return Object.assign(navigate, { cancelInFlight });
+	return Object.assign(navigate, { cancelInFlight, isPending: () => pendingOrigin !== undefined });
 };

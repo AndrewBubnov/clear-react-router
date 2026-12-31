@@ -258,6 +258,37 @@ describe('navigate', () => {
 		expect(location.prevLocation).toEqual({ pathname: '/clients', search: '' });
 	});
 
+	it.each(['guard', 'loader'])('lets a string return to the committed URL supersede a slow %s', async phase => {
+		let release!: () => void;
+		const slow = new Promise<void>(resolve => (release = resolve));
+		const beforeLoad = vi.fn();
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/a', pattern: '/a', beforeLoad }),
+				createMockRouteItem({
+					path: '/b',
+					pattern: '/b',
+					beforeLoad: phase === 'guard' ? () => slow : undefined,
+					loader: phase === 'loader' ? () => slow : undefined,
+				}),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+		const go = instance.hooks.useNavigate();
+		await go('/a');
+		await go('/a');
+		expect(beforeLoad).toHaveBeenCalledOnce();
+		const pending = go('/b');
+		await vi.advanceTimersByTimeAsync(0);
+		await go('/a');
+		release();
+		await pending;
+		expect(instance.runtime.getRouteDataSnapshot()).toMatchObject({
+			status: 'active',
+			location: { pathname: '/a' },
+		});
+	});
+
 	it('restarts the loader flight on a repeated string navigate to the pending target', async () => {
 		// The string form compared against the published (pending) location
 		// and skipped the second call entirely, while the object form (and
@@ -931,6 +962,40 @@ describe('navigate', () => {
 		await navigate({ pathname: '/source' });
 
 		expect(state.routeDataState.getState().location.pathname).toBe('/target');
+	});
+
+	it('restores the committed page when a blocked redirect supersedes a pending loader', async () => {
+		let release!: () => void;
+		const slow = new Promise<void>(resolve => (release = resolve));
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/home', pattern: '/home' }),
+				createMockRouteItem({ path: '/slow', pattern: '/slow', loader: () => slow }),
+				createMockRouteItem({
+					path: '/vault',
+					pattern: '/vault',
+					beforeLoad: ({ redirect }) => redirect('/login'),
+				}),
+			],
+		});
+		const instance = createRouterInstance(useSyncExternalStore);
+		const go = instance.hooks.useNavigate();
+		await go('/home');
+		const pending = go('/slow');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(instance.runtime.getRouteDataSnapshot().status).toBe('pending');
+		blockerEvaluatorRef.current = target => target.pathname === '/login';
+		try {
+			await go('/vault');
+		} finally {
+			blockerEvaluatorRef.current = null;
+			release();
+			await pending;
+		}
+		expect(instance.runtime.getRouteDataSnapshot()).toMatchObject({
+			status: 'active',
+			location: { pathname: '/home' },
+		});
 	});
 
 	it('does not run the loader when the guard redirect target is blocked', async () => {

@@ -126,11 +126,10 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			// The search part keeps its leading '?' - Location.search carries
 			// it everywhere (Link, window.location, cache keys).
 			const [pathname, search] = splitPathAndSearch(arg);
-			// Compare against the last COMMITTED location, not the published
-			// route location: a repeat navigate to a still-pending target
-			// must restart its loader flight (the object form always does),
-			// while a repeat navigate to the committed URL stays a no-op.
+			// Repeating the committed URL is a no-op only when no guard or
+			// loader is taking the user elsewhere.
 			if (
+				navigate.isPending() ||
 				!committedLocation ||
 				encodePathname(pathname) !== committedLocation.pathname ||
 				search !== committedLocation.search
