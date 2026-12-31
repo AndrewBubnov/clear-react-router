@@ -7,6 +7,7 @@ import { confirmedTraversalRef, evaluateBlocker, routerConfig } from '../config/
 import { findRoute } from '../utils/findRoute';
 import { armGcForRoute, clearGcForRoute } from '../utils/gc';
 import {
+	encodePathname,
 	getParams,
 	getPartialLoaderArgs,
 	isDev,
@@ -322,6 +323,7 @@ export const createNavigate = (
 			rawPrevLocation ?? (routerState.lastCommittedLocation && { ...routerState.lastCommittedLocation });
 		const nextLocation: Location = {
 			...locationFields,
+			pathname: encodePathname(rawLocation.pathname),
 			search: rawLocation.search ?? '',
 			...(prevLocation !== undefined && { prevLocation }),
 		};

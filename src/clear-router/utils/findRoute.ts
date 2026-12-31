@@ -1,4 +1,4 @@
-import { matchPathSegments } from './utils';
+import { matchPathSegments, pathSegmentsOf } from './utils';
 import { routerConfig } from '../config/routerConfig';
 import type { RouteItem } from '../types';
 
@@ -12,7 +12,7 @@ const compiledCache = new WeakMap<RouteItem, { segments: string[]; isCatchAll: b
 const compileRoute = (route: RouteItem) => {
 	let compiled = compiledCache.get(route);
 	if (!compiled) {
-		const segments = route.pattern.split('/').filter(Boolean);
+		const segments = pathSegmentsOf(route.pattern);
 		compiled = { segments, isCatchAll: segments.includes('*') };
 		compiledCache.set(route, compiled);
 	}
@@ -27,10 +27,10 @@ const findAllRoutesBySegments = (pathSegments: string[]) =>
 		return !compiled.isCatchAll && matchPathSegments(compiled.segments, pathSegments);
 	});
 
-export const findAllRoutes = (pathname: string) => findAllRoutesBySegments(pathname.split('/').filter(Boolean));
+export const findAllRoutes = (pathname: string) => findAllRoutesBySegments(pathSegmentsOf(pathname));
 
 export const findRoute = (pathname: string, includeAll?: boolean) => {
-	const pathSegments = pathname.split('/').filter(Boolean);
+	const pathSegments = pathSegmentsOf(pathname);
 	const specific = findAllRoutesBySegments(pathSegments);
 	const catchAll = includeAll
 		? routerConfig.routes.find(route => {

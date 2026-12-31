@@ -229,6 +229,13 @@ describe('utils', () => {
 	});
 
 	describe('toCacheKey', () => {
+		it('normalizes Unicode without decoding reserved or malformed escapes', () => {
+			expect(toCacheKey('/caf\u00e9/%2F/%25/%zz')).toBe('/caf%C3%A9/%2F/%25/%zz');
+			expect(matchPathPattern('/caf\u00e9/%2F', '/caf%C3%A9/%2F')).toBe(true);
+			expect(matchPathPattern('/caf\u00e9/%2F', '/caf%C3%A9//')).toBe(false);
+			expect(toCacheKey('/a%252Fb')).not.toBe(toCacheKey('/a%2Fb'));
+		});
+
 		it('canonicalizes distinct params regardless of order', () => {
 			expect(toCacheKey('/items?b=2&a=1')).toBe(toCacheKey('/items?a=1&b=2'));
 		});

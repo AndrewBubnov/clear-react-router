@@ -13,7 +13,7 @@ import {
 import { router } from '../instance';
 import { useNavigate } from '../hooks/useNavigate';
 import { routerConfig } from '../config/routerConfig';
-import { formatSearchObject, interpolatePath, splitPathAndSearch } from '../utils/utils';
+import { encodePathname, formatSearchObject, interpolatePath, splitPathAndSearch } from '../utils/utils';
 import { warnIfLinkParamsWithoutPath } from '../utils/warnLinkParams';
 import { PathParams, RouterProps, Location, SearchObject } from '../types';
 
@@ -101,7 +101,7 @@ export const Link = <T extends HTMLElement = HTMLAnchorElement>({
 	const [toPathname, toSearch] = splitPathAndSearch(to ?? '');
 
 	warnIfLinkParamsWithoutPath(to ?? '', path !== undefined, params !== undefined);
-	const pathname = path !== undefined ? interpolatePath(path, params ?? {}) : toPathname;
+	const pathname = encodePathname(path !== undefined ? interpolatePath(path, params ?? {}) : toPathname);
 	const embeddedSearch = path === undefined ? toSearch : '';
 	const searchString =
 		search === undefined ? embeddedSearch : typeof search === 'object' ? formatSearchObject(search) : search;

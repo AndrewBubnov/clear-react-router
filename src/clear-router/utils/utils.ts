@@ -21,6 +21,11 @@ const decodeSegment = (value: string) => {
 	}
 };
 
+// Match the browser spelling without re-encoding existing escapes such as %2F.
+export const encodePathname = (path: string) => path.replace(/[ \u0080-\uD7FF\uE000-\u{10FFFF}]+/gu, encodeURIComponent);
+
+export const pathSegmentsOf = (path: string) => encodePathname(path).split('/').filter(Boolean);
+
 export const isParamSegment = (segment: string) => segment.startsWith(':') || /^\[[^\]]+]$/.test(segment);
 
 const paramName = (segment: string) => (segment.startsWith(':') ? segment.slice(1) : segment.slice(1, -1));
@@ -66,10 +71,7 @@ export const matchPathSegments = (patternSegments: string[], pathSegments: strin
 };
 
 export const matchPathPattern = (pattern: string, pathname: string) =>
-	matchPathSegments(
-		pattern.split('/').filter(Boolean),
-		pathname.split('/').filter(Boolean)
-	);
+	matchPathSegments(pathSegmentsOf(pattern), pathSegmentsOf(pathname));
 
 /** Splits a path-with-query string; the search part keeps its leading '?' (or is ''). */
 export const splitPathAndSearch = (value: string): [string, string] => {
@@ -93,7 +95,7 @@ export const toCacheKey = (path: string) => {
 	// original relative order (URLSearchParams.sort() semantics).
 	const entries = [...params.entries()].sort(([aKey], [bKey]) => (aKey < bKey ? -1 : aKey > bKey ? 1 : 0));
 	const canonical = new URLSearchParams(entries).toString();
-	return `${base.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/'}${canonical ? `?${canonical}` : ''}`;
+	return `${encodePathname(base).replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/'}${canonical ? `?${canonical}` : ''}`;
 };
 
 export const comparePaths = (route: RouteItem, pathname: string) => matchPathPattern(route.pattern, pathname);

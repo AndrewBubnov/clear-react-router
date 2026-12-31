@@ -8,6 +8,7 @@ import { createRevalidateCache } from '../runtime/revalidateCache';
 import { createCacheSnapshot } from '../runtime/syncCacheSnapshot';
 import { createResetRouterState } from '../runtime/resetRouterState';
 import {
+	encodePathname,
 	formatSearchObject,
 	getBreadcrumbs,
 	getParams,
@@ -130,7 +131,11 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 			// route location: a repeat navigate to a still-pending target
 			// must restart its loader flight (the object form always does),
 			// while a repeat navigate to the committed URL stays a no-op.
-			if (!committedLocation || pathname !== committedLocation.pathname || search !== committedLocation.search) {
+			if (
+				!committedLocation ||
+				encodePathname(pathname) !== committedLocation.pathname ||
+				search !== committedLocation.search
+			) {
 				await navigate({ pathname, search, prevLocation });
 			}
 			return;

@@ -16,6 +16,40 @@ describe('testing subpath', () => {
 		window.history.pushState({}, '', '/');
 	});
 
+	it('matches static Unicode paths on reload and reuses the browser entry', async () => {
+		const path = '/\u0441\u0447\u0435\u0442\u0430';
+		const encoded = encodeURI(path);
+		const routes = createRouter([{ path, element: <div>Invoices</div> }]);
+		const handle = setupTestRouter({ routes, initialUrl: encoded });
+		try {
+			await handle.navigate(browserHistory.location());
+			expect(snapshot().routeItem?.pattern).toBe(path);
+			const length = window.history.length;
+			await handle.navigate({ pathname: path, state: { page: 2 } });
+			expect(window.history.length).toBe(length);
+			expect(window.history.state).toEqual({ page: 2 });
+		} finally {
+			handle.dispose();
+		}
+	});
+
+	it('shares loader data and history between raw and escaped parameter values', async () => {
+		const loader = vi.fn(async () => 'user');
+		const routes = createRouter([{ path: '/u/:name', element: <div>User</div>, loader, staleTime: 60000 }]);
+		const handle = setupTestRouter({ routes });
+		try {
+			const path = '/u/Jos\u00e9 Silva';
+			await handle.navigate(path);
+			const length = window.history.length;
+			await handle.navigate({ pathname: path });
+			await handle.navigate({ pathname: encodeURI(path) });
+			expect(loader).toHaveBeenCalledOnce();
+			expect(window.history.length).toBe(length);
+		} finally {
+			handle.dispose();
+		}
+	});
+
 	it('drives navigation headless and resolves waiters without probe components', async () => {
 		let resolveLoader!: (value: string) => void;
 		const loader = vi.fn(

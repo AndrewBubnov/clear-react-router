@@ -1,6 +1,6 @@
 import { routerConfig } from '../config/routerConfig';
 import { findRoute } from '../utils/findRoute';
-import { getPartialLoaderArgs, isMobile } from '../utils/utils';
+import { encodePathname, getPartialLoaderArgs, isMobile } from '../utils/utils';
 import { BeforeLoad, RevalidateCache, RouterState, Location } from '../types';
 
 const MOBILE_PREFETCH_CONCURRENCY = 2;
@@ -21,7 +21,8 @@ export const createPrefetch = (routerState: RouterState, revalidateCache: Revali
 	let bucket: PrefetchBucket = { queue: [], active: 0 };
 	const guardControllers = new Set<AbortController>();
 
-	const run = async (location: Location, signal: AbortSignal | undefined, gen: number) => {
+	const run = async (target: Location, signal: AbortSignal | undefined, gen: number) => {
+		const location = { ...target, pathname: encodePathname(target.pathname) };
 		const item = findRoute(location.pathname, true);
 		if (!item) return;
 		const currentLocation = routeDataState.getState().location;
