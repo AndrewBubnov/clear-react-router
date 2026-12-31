@@ -82,7 +82,8 @@ below):
   section URL), untyped path templates in `Link` (`path` + `params`) and `useNavigate`,
   `replace` on `Link`, active-link matching with `exact`, custom element rendering via `as`,
   and an injectable session history (`<Router history={createMemoryHistory()}>` for in-memory
-  stacks in tests/embedded hosts; browser history by default).
+  stacks in tests/embedded hosts; browser history by default). Route locations use encoded
+  Unicode paths. Use native `<a href="#section">` for fragments outside SPA routing.
 - **Loader caching** — per `pathname + search` keys; `staleTime` (route) /
   `defaultStaleTime`, `gcTime` + `maxCacheSize` (LRU eviction),
   `revalidateOnFocus` / `revalidateOnReconnect` background revalidation,
@@ -119,7 +120,7 @@ below):
   data, `onBackgroundError(error, { path, route })` fires on `<Router>`, the cache entry is demoted
   to stale. The errorElement path is reserved for failures with nothing to display (initial load).
 - **Loading UX** — `optimistic` (instant cache hit for revisited keys),
-  `keepPreviousData` (previous data held during pending, same element),
+  `keepPreviousData` (same element, live scroll retained on successful query refresh),
   `loaderFallback` / `defaultLoaderFallback`, `minLoaderDuration` /
   `defaultMinLoaderDuration` (no skeleton flashing), `errorElement` /
   `defaultErrorElement`. Always declare one of the two: with no fallback anywhere a failed
@@ -137,7 +138,7 @@ below):
   state); with several mounted, the last-mounted one owns the state, and unmounting
   it falls back to the last remaining mounted blocker.
 - **Actions** — route-owned mutations via `actions` + `useSubmitAction` /
-  `useAction` (bare call) / `useRouteActionState` (`{ run, isPending, data, error }`).
+  `useAction` (a throwing `onSuccess` rejects the call without firing `onError`) / `useRouteActionState` (`{ run, isPending, data, error }`).
   Overlapping `run()` calls keep only the latest result in `data`/`error`; `isPending`
   stays true until every active run settles, and `onSuccess`/`onError` fire only for
   the latest run.

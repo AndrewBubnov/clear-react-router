@@ -3,6 +3,29 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 4.0.3
+
+### Fixed
+
+- A navigation that interrupts invalidation can no longer reuse the invalidated entry as fresh.
+- A failed history write restores the committed screen. `Link` leaves absolute HTTP(S) and
+  protocol-relative destinations to the browser.
+- Superseding a navigation releases queued `setSearchParams` updates even if the old loader
+  ignores cancellation and never settles.
+- Initial browser navigation preserves the URL fragment. Native fragment-only moves between
+  stateless entries skip guards and loaders.
+- Unicode paths match on reload. Raw and browser-encoded spellings share cache and history
+  identity without double-encoding escaped parameters.
+- Skipping a view transition still runs `afterLoad` and schedules cache cleanup after commit.
+- A successful query refresh with `keepPreviousData` preserves scrolling during the request.
+- A throwing `useAction` success callback rejects the call without triggering `onError`.
+
+### Documentation
+
+- Clarified that invalidation normally calls loaders without navigation guards, including
+  on inactive routes. Removed the recommendation to revalidate the whole cache on sign-out
+  or workspace changes. An active guard failure still retries through navigation.
+
 ## 4.0.2
 
 ### Fixed

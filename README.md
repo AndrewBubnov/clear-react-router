@@ -330,6 +330,8 @@ The router stays data-agnostic: a `loader` can delegate storage and freshness to
 
 Component for client-side navigation with prefetch support, active state detection, and pending state styling. Prefetch includes lazy route component preload.
 
+Unicode paths and spaces use the browser's percent-encoded spelling in the route location. Existing escapes such as `%2F` stay intact. For document anchors use a native `<a href="#install">`. The browser keeps the fragment on initial load and handles fragment-only moves between stateless entries. Fragments are outside the SPA route and cache key. Omit them from `Link` and `navigate()` targets.
+
 `Link` (like every router hook) works outside `<Router>` — all state lives in a global store, there is no React context. Only back/forward-button handling needs a mounted `<Router>`.
 
 Rule of thumb: `to` for plain URLs, `path` + `params` when you want segments interpolated and URL-encoded (untyped — no compile-time checking). The two destinations are mutually exclusive in the types: passing both `to` and `path` — or `params` together with `to` — is a compile error. At runtime `path` wins wholesale: a stray `to` (query included) is ignored entirely.
@@ -535,6 +537,8 @@ const handleClick = async () => await save({ data: 'Hello world!' });
 ```
 
 `useAction` automatically invalidates the route where the action was triggered (plus its cached children) after a successful action, causing `loader` to run again in the background. This remains the same route even if the user navigates away while the action is in flight.
+
+If `onSuccess` throws, the returned promise rejects with that exception. The action has already succeeded and `onError` does not run.
 
 This hook is useful when the mutation is triggered programmatically, such as from dialogs, context menus, drag-and-drop interactions, keyboard shortcuts, or custom UI components.
 
@@ -895,7 +899,7 @@ If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocke
 
 ### `useRestoreScroll()`
 
-Returns a callback that restores the saved scroll position for the current route — the same restoration the router performs automatically after every navigation, but triggered manually whenever you need it.
+Returns a callback that restores the saved scroll position for the current route — the same restoration the router performs automatically after navigation, available on demand. When a query change keeps the previous page visible with `keepPreviousData`, a successful refresh preserves the live scroll position, including scrolling during the request.
 
 The automatic restore covers content that is ready when navigation finishes (including route `loader` data). Call the callback yourself for content that arrives later: deferred data streamed via React 19 `use()`, lazily loaded route chunks, or any container that mounts after the initial render. Data fetched outside the route `loader` (e.g. a `useEffect` fetch inside the component) is invisible to the router, so the automatic restore can't account for it either. The rule of thumb is simple: whenever _your_ data arrives and the scrollable content is in place, call the callback — waiting a frame (`requestAnimationFrame(() => restoreScroll())`) if you set state in the same tick.
 
