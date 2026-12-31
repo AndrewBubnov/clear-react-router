@@ -100,9 +100,8 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 				`Route "${routeItem.pattern}" declares no actions — actions are per-leaf and are not inherited ` +
 					'from parent routes (unlike layout/externalCache); declare them on the route that calls the hook.'
 			);
-		const action = routeItem.actions(getPartialLoaderArgs(routerState.contextState, location, routeItem))[
-			actionKey
-		];
+		const args = getPartialLoaderArgs(routerState.contextState, location, routeItem, 'action');
+		const action = routeItem.actions(args)[actionKey];
 		if (!action) throw new Error(`Action "${actionKey}" not found`);
 		return action;
 	};

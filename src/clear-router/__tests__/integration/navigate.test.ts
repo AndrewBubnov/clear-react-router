@@ -1931,6 +1931,41 @@ describe('useAction', () => {
 		expect(submitResult?.error).toBeInstanceOf(Error);
 	});
 
+	it('allows action context writes after navigation but ignores them after reset', async () => {
+		let release!: () => void;
+		const login = createMockRouteItem({
+			path: '/login',
+			pattern: '/login',
+			actions: ({ setContext }) => ({
+				save: async () => {
+					await new Promise<void>(resolve => (release = resolve));
+					setContext(prev => ({ ...prev, signedIn: true }));
+				},
+			}),
+		});
+		routerConfig.configure({ routes: [login, createMockRouteItem({ path: '/', pattern: '/' })] });
+		const instance = createRouterInstance(useSyncExternalStore);
+		const save = instance.hooks.useAction('save');
+		const { result } = renderHook(() => instance.hooks.useContextState());
+		await instance.runtime.navigate({ pathname: '/login' });
+		const first = save({});
+		await instance.runtime.navigate({ pathname: '/' });
+		await act(async () => {
+			release();
+			await first;
+		});
+		expect(result.current[0].signedIn).toBe(true);
+
+		await instance.runtime.navigate({ pathname: '/login' });
+		const second = save({});
+		await act(async () => {
+			instance.runtime.resetRouterState();
+			release();
+			await second;
+		});
+		expect(result.current[0].signedIn).toBeUndefined();
+	});
+
 	it('invalidates the route where the action started after navigating away mid-flight', async () => {
 		let resolveAction!: (value: string) => void;
 		const action = vi.fn(

@@ -165,19 +165,18 @@ export const sleep = (ms: number, signal?: AbortSignal) =>
 export const getPartialLoaderArgs = (
 	contextState: RouterState['contextState'],
 	location: Location,
-	routeItem?: RouteItem
+	routeItem?: RouteItem,
+	scope: 'navigation' | 'action' = 'navigation'
 ) => {
 	const params = getParams(location, routeItem);
 	const context = contextState.getState();
 	const resetGeneration = routerConfig.resetGeneration;
 	const navigationSeq = navigationSeqRef.current;
-	// Flight-scoped: work started before a reset — or before a newer
-	// navigation superseded it — must not mutate the context the reset (or
-	// the newer navigation) installed. Plain store writes from live
-	// components go through useRouterContext and stay unguarded.
+	// Actions can outlive their page. A reset invalidates every scope.
 	const setContext: SetStateFn<Record<string, unknown>> = action => {
-		if (routerConfig.resetGeneration === resetGeneration && navigationSeqRef.current === navigationSeq)
-			contextState.setState(action);
+		if (routerConfig.resetGeneration !== resetGeneration) return;
+		if (scope === 'navigation' && navigationSeqRef.current !== navigationSeq) return;
+		contextState.setState(action);
 	};
 	const urlSearchParams = new URLSearchParams(location.search);
 	const searchParams: Record<string, string> = Object.fromEntries(urlSearchParams.entries());
