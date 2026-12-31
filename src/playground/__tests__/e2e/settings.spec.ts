@@ -42,7 +42,7 @@ test('cache size setting applies to the cache page', async ({ page }) => {
 
 test('nav link element setting changes the rendered links live', async ({ page }) => {
 	await page.goto('/playground/settings');
-	const cacheLink = page.locator('.pg-nav').getByRole('link', { name: 'Cache', exact: true });
+	const cacheLink = page.getByRole('navigation', { name: 'Playground' }).getByRole('link', { name: 'Cache', exact: true });
 
 	await expect(cacheLink).not.toHaveClass(/mantine-Button-root/);
 	await expect(cacheLink).toHaveClass(/pg-nav-link/);
@@ -80,7 +80,7 @@ test('memory history starts from the page where it is enabled', async ({ page })
 
 	await page.getByRole('navigation', { name: 'Playground' }).getByRole('link', { name: 'Actions' }).click();
 	await expect(page.getByRole('heading', { name: 'Actions + invalidation' })).toBeVisible();
-	await page.getByRole('link', { name: 'Settings' }).click();
+	await page.locator('.pg-gear-link').click();
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 
 	const toggle = page.getByLabel('memory history');

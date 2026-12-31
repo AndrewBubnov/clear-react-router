@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MantineProvider, type MantineTheme } from '@mantine/core';
+import { AppShell, MantineProvider, type MantineTheme } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Router, useCacheSnapshot, useRouteStatus } from './clear-router/index';
 import { PlaygroundNav } from './playground/PlaygroundNav';
@@ -51,6 +51,7 @@ const CacheVizSlot = ({ maxSlots }: { maxSlots: number }) => {
 };
 
 const Shell = () => {
+	const [navOpened, setNavOpened] = useState(false);
 	const {
 		isAnimated,
 		animationDuration,
@@ -61,6 +62,15 @@ const Shell = () => {
 		minLoaderDuration,
 		showCacheVisualizer,
 	} = usePlaygroundSettings();
+
+	useEffect(() => {
+		if (!navOpened) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') setNavOpened(false);
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [navOpened]);
 	// The VT pseudo tree inherits custom properties from the root element, not
 	// from the named element — the duration variable must live on <html>.
 	useEffect(() => {
@@ -72,25 +82,42 @@ const Shell = () => {
 		};
 	}, [animationDuration]);
 	return (
-		<div className="pg-app">
+		<AppShell
+			className="pg-app"
+			header={{ height: 60 }}
+			navbar={{
+				width: 260,
+				breakpoint: 'lg',
+				collapsed: { mobile: !navOpened },
+			}}
+			padding={0}
+			withBorder={false}
+		>
 			{/* Remount on strategy change: Link's viewport/render effects attach at mount time only. */}
-			<PlaygroundNav key={defaultPrefetch} />
-			<main className="pg-content">
-				{showCacheVisualizer && <CacheVizSlot maxSlots={maxCacheSize} />}
-				<div style={{ viewTransitionName: 'page' }}>
-					<Router
-						routes={playgroundRoutes}
-						history={useMemoryHistory ? memoryHistory : undefined}
-						isAnimated={isAnimated}
-						maxCacheSize={maxCacheSize}
-						defaultPrefetch={defaultPrefetch === 'auto' ? undefined : defaultPrefetch}
-						defaultMinLoaderDuration={minLoaderDuration}
-						enableCacheSnapshot={showCacheVisualizer}
-						context={{ queryClient }}
-					/>
-				</div>
-			</main>
-		</div>
+			<PlaygroundNav
+				key={defaultPrefetch}
+				navOpened={navOpened}
+				onToggleNav={() => setNavOpened(open => !open)}
+				onNavigate={() => setNavOpened(false)}
+			/>
+			<AppShell.Main className="pg-main">
+				<main className="pg-content">
+					{showCacheVisualizer && <CacheVizSlot maxSlots={maxCacheSize} />}
+					<div style={{ viewTransitionName: 'page' }}>
+						<Router
+							routes={playgroundRoutes}
+							history={useMemoryHistory ? memoryHistory : undefined}
+							isAnimated={isAnimated}
+							maxCacheSize={maxCacheSize}
+							defaultPrefetch={defaultPrefetch === 'auto' ? undefined : defaultPrefetch}
+							defaultMinLoaderDuration={minLoaderDuration}
+							enableCacheSnapshot={showCacheVisualizer}
+							context={{ queryClient }}
+						/>
+					</div>
+				</main>
+			</AppShell.Main>
+		</AppShell>
 	);
 };
 

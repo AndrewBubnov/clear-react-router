@@ -112,6 +112,124 @@ root {
 		border-color 0.2s ease;
 }
 
+.pg-icon-button.pg-burger {
+	display: none;
+	--burger-color: var(--text);
+}
+
+.pg-navbar {
+	display: flex;
+	flex-direction: column;
+	padding-inline: var(--mantine-spacing-md);
+	padding-bottom: 0;
+	overflow: hidden;
+	border-right: 1px solid var(--border);
+	background: var(--surface);
+}
+
+.pg-navbar-links {
+	flex: 1;
+	min-height: 0;
+	margin-left: calc(var(--mantine-spacing-md) * -1);
+	margin-right: calc(var(--mantine-spacing-md) * -1);
+}
+
+.pg-navbar-footer {
+	margin-left: calc(var(--mantine-spacing-md) * -1);
+	margin-right: calc(var(--mantine-spacing-md) * -1);
+	padding-block: 10px;
+	border-block: 1px solid var(--border);
+}
+
+.pg-nav-control {
+	display: block;
+	width: 100%;
+	padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+	color: var(--text);
+	font-size: 15px;
+	font-weight: 500;
+	transition:
+		background 0.2s ease,
+		color 0.2s ease;
+}
+
+.pg-nav-control-link {
+	text-decoration: none;
+}
+
+.pg-navbar .pg-nav-control-link.active-link {
+	background: var(--accent-bg);
+	color: var(--accent);
+}
+
+.pg-nav-chevron {
+	flex: none;
+	color: var(--muted);
+	transition: transform 200ms ease;
+}
+
+.pg-nav-chevron.is-open {
+	transform: rotate(-90deg);
+}
+
+.pg-nav-group-links {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 2px 0 6px var(--mantine-spacing-xl);
+	padding: 2px 0 2px var(--mantine-spacing-sm);
+	border-left: 1px solid var(--border);
+}
+
+.pg-nav-group-links .pg-nav-link {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	padding: 6px 10px;
+	text-align: left;
+}
+
+.pg-navbar .pg-nav-group-links > a {
+	width: 100%;
+	justify-content: flex-start;
+}
+
+.pg-user-button {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+	padding: 8px 10px;
+	text-decoration: none;
+	transition:
+		background 0.2s ease,
+		border-color 0.2s ease;
+}
+
+.pg-user-avatar {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	background: var(--accent-bg);
+	color: var(--accent);
+}
+
+.pg-user-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.pg-user-name {
+	color: var(--text-h);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
 .pg-nav-row {
 	position: relative;
 	min-height: 44px;
@@ -1426,51 +1544,35 @@ h1 {
 	.pg-brand-link:hover .pg-brand-mark {
 		transform: rotate(-6deg) scale(1.04);
 	}
+
+	.pg-nav-control:hover {
+		background: var(--accent-bg);
+		color: var(--accent);
+	}
+
+	.pg-user-button:hover {
+		background: var(--accent-bg);
+	}
 }
 
 .pg-brand-mark {
 	transition: transform 0.25s ease;
 }
 
-/* 15 nav links need about 1250px; collapse earlier so they never clip. */
-@media (width <= 1270px) {
-	:root {
-		--header-h: 60px;
-	}
-
-	.pg-menu-toggle {
+/* The Mantine navbar collapses below the `lg` breakpoint; the header burger
+ * opens it as an overlay on narrower screens. */
+@media (width < 75em) {
+	.pg-icon-button.pg-burger {
 		display: grid;
 	}
 
-	.pg-nav {
-		display: none;
-	}
-
-	.pg-nav-row {
-		min-height: 0;
-	}
-
-	.pg-nav.is-open {
-		position: absolute;
-		top: 100%;
-		right: 0;
-		left: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 4px;
-		max-height: calc(100svh - var(--header-h));
-		padding: 12px var(--page-gutter) 16px;
-		overflow-x: hidden;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		background: var(--bg);
-		border-bottom: 1px solid var(--border);
-		border-radius: 0 0 18px 18px;
+	.pg-navbar {
 		box-shadow: var(--shadow);
 	}
 
-	.pg-nav.is-open .pg-nav-link {
-		text-align: center;
+	/* Keep the fixed status badge clear of the footer's settings link. */
+	.pg-navbar-footer {
+		padding-bottom: 44px;
 	}
 }
 
@@ -1553,6 +1655,9 @@ h1 {
 	.pg-icon-button,
 	.pg-wrap a.pg-button,
 	.pg-nav-link,
+	.pg-nav-control,
+	.pg-nav-chevron,
+	.pg-user-button,
 	.mantine-Button-root,
 	.mantine-Switch-track,
 	.mantine-Slider-bar,

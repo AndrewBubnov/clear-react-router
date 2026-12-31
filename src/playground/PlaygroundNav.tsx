@@ -1,10 +1,23 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from '../clear-router/index';
-import { MenuIcon, MoonIcon, RouteIcon, SettingsIcon, SunIcon, XIcon } from '@animateicons/react/lucide';
+import {
+	CompassIcon,
+	DatabaseIcon,
+	HouseIcon,
+	MoonIcon,
+	RouteIcon,
+	SettingsIcon,
+	SlidersHorizontalIcon,
+	SunIcon,
+} from '@animateicons/react/lucide';
+import { AppShell, Burger, ScrollArea } from '@mantine/core';
 import { usePlaygroundSettings } from './usePlaygroundSettings';
 import { NAV_LINK_AS } from './NavLinkAs';
+import { ChevronIcon, LinksGroup, NavControlInner, type AnimatedIconHandle, type NavIcon } from './NavbarLinksGroup';
 
-const NavLink = ({ to, exact, children }: { to: string; exact?: boolean; children: ReactNode }) => {
+/** Nested link that keeps the playground's NavLink look (and honours the
+ *  `navLinkAs` setting). */
+const NavItem = ({ to, exact, label }: { to: string; exact?: boolean; label: string }) => {
 	const { navLinkAs } = usePlaygroundSettings();
 	return (
 		<Link
@@ -14,7 +27,36 @@ const NavLink = ({ to, exact, children }: { to: string; exact?: boolean; childre
 			className={navLinkAs === 'link' ? 'pg-nav-link' : ''}
 			activeClassName={navLinkAs === 'link' ? 'active-link' : ''}
 		>
-			{children}
+			{label}
+		</Link>
+	);
+};
+
+/** Standalone top-level link (Home) with the same control look as a group. */
+const NavControlLink = ({
+	icon,
+	label,
+	to,
+	exact,
+}: {
+	icon: NavIcon;
+	label: string;
+	to: string;
+	exact?: boolean;
+}) => {
+	const { navLinkAs } = usePlaygroundSettings();
+	const iconRef = useRef<AnimatedIconHandle>(null);
+	return (
+		<Link
+			to={to}
+			exact={exact}
+			as={NAV_LINK_AS[navLinkAs]}
+			className="pg-nav-control pg-nav-control-link"
+			activeClassName={navLinkAs === 'link' ? 'active-link' : ''}
+			onMouseEnter={() => iconRef.current?.startAnimation()}
+			onMouseLeave={() => iconRef.current?.stopAnimation()}
+		>
+			<NavControlInner icon={icon} label={label} iconRef={iconRef} />
 		</Link>
 	);
 };
@@ -54,88 +96,114 @@ const ThemeToggle = () => {
 	);
 };
 
-export const PlaygroundNav = () => {
+export const PlaygroundNav = ({
+	navOpened,
+	onToggleNav,
+	onNavigate,
+}: {
+	navOpened: boolean;
+	onToggleNav: () => void;
+	onNavigate: () => void;
+}) => {
 	const { showCacheVisualizer, setShowCacheVisualizer } = usePlaygroundSettings();
-	const [menuOpen, setMenuOpen] = useState(false);
-	const menuLabel = menuOpen ? 'Close navigation menu' : 'Open navigation menu';
+	const settingsIconRef = useRef<AnimatedIconHandle>(null);
 	return (
-		<header className="pg-header">
-			<div className="pg-brand-wrap">
-				<a
-					className="pg-brand-link"
-					href="https://www.npmjs.com/package/clear-react-router"
-					target="_blank"
-					rel="noopener noreferrer"
-					aria-label="Clear Router playground — npm package (opens in new tab)"
-				>
-					<span className="pg-brand-mark" aria-hidden="true">
-						<RouteIcon size={20} />
-					</span>
-					<span className="pg-brand-copy">
-						<span className="pg-brand">Clear React Router</span>
-						<span className="pg-brand-tag">playground</span>
-					</span>
-				</a>
-				<div className="pg-brand-controls">
-					<button
-						type="button"
-						role="switch"
-						aria-checked={showCacheVisualizer}
-						aria-label="visualize cache"
-						className="pg-cache-switch pg-switch"
-						onClick={() => setShowCacheVisualizer(!showCacheVisualizer)}
+		<>
+			<AppShell.Header className="pg-header">
+				<div className="pg-brand-wrap">
+					<a
+						className="pg-brand-link"
+						href="https://www.npmjs.com/package/clear-react-router"
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label="Clear Router playground — npm package (opens in new tab)"
 					>
-						<span className="pg-switch-track" aria-hidden="true">
-							<span className="pg-switch-thumb" />
+						<span className="pg-brand-mark" aria-hidden="true">
+							<RouteIcon size={20} />
 						</span>
-						<span className="pg-switch-label">visualize cache</span>
-					</button>
-					<ThemeToggle />
-					<Link to="/playground/settings" aria-label="Settings" className="pg-gear-link pg-icon-button">
-						<SettingsIcon size={19} aria-hidden="true" />
-					</Link>
-					<button
-						type="button"
-						className="pg-menu-toggle pg-icon-button"
-						onClick={() => setMenuOpen(open => !open)}
-						aria-label={menuLabel}
-						aria-expanded={menuOpen}
-						aria-controls="pg-nav"
-					>
-						{menuOpen ? <XIcon size={19} /> : <MenuIcon size={19} />}
-					</button>
+						<span className="pg-brand-copy">
+							<span className="pg-brand">Clear React Router</span>
+							<span className="pg-brand-tag">playground</span>
+						</span>
+					</a>
+					<div className="pg-brand-controls">
+						<button
+							type="button"
+							role="switch"
+							aria-checked={showCacheVisualizer}
+							aria-label="visualize cache"
+							className="pg-cache-switch pg-switch"
+							onClick={() => setShowCacheVisualizer(!showCacheVisualizer)}
+						>
+							<span className="pg-switch-track" aria-hidden="true">
+								<span className="pg-switch-thumb" />
+							</span>
+							<span className="pg-switch-label">visualize cache</span>
+						</button>
+						<ThemeToggle />
+						<Link to="/playground/settings" aria-label="Settings" className="pg-gear-link pg-icon-button">
+							<SettingsIcon size={19} aria-hidden="true" />
+						</Link>
+						<Burger
+							opened={navOpened}
+							onClick={onToggleNav}
+							aria-label={navOpened ? 'Close navigation menu' : 'Open navigation menu'}
+							className="pg-icon-button pg-burger"
+							size={18}
+							lineSize={2}
+						/>
+					</div>
 				</div>
-			</div>
-			<div className="pg-nav-row">
-				<nav
-					id="pg-nav"
-					className={`pg-nav${menuOpen ? ' is-open' : ''}`}
-					aria-label="Playground"
-					onClick={event => {
-						if ((event.target as HTMLElement).closest('a')) setMenuOpen(false);
-					}}
-				>
-					<NavLink to="/playground" exact>
-						Home
-					</NavLink>
-					<NavLink to="/playground/cache" exact>
-						Cache
-					</NavLink>
-					<NavLink to="/playground/retry">Retry</NavLink>
-					<NavLink to="/playground/retry-raw">No-retry</NavLink>
-					<NavLink to="/playground/actions">Actions</NavLink>
-					<NavLink to="/playground/blocker">Blocker</NavLink>
-					<NavLink to="/playground/prefetch">Prefetch</NavLink>
-					<NavLink to="/playground/optimistic">Optimistic</NavLink>
-					<NavLink to="/playground/deferred">Deferred</NavLink>
-					<NavLink to="/playground/guard">Guards</NavLink>
-					<NavLink to="/playground/nest">Nested</NavLink>
-					<NavLink to="/playground/live">Live</NavLink>
-					<NavLink to="/playground/scroll">Scroll</NavLink>
-					<NavLink to="/playground/cache/external/CLR">External cache</NavLink>
-					<NavLink to="/playground/search">Search</NavLink>
-				</nav>
-			</div>
-		</header>
+			</AppShell.Header>
+			<AppShell.Navbar
+				className="pg-navbar"
+				aria-label="Playground"
+				onClick={(event: React.MouseEvent) => {
+					if ((event.target as HTMLElement).closest('a')) onNavigate();
+				}}
+			>
+				<ScrollArea className="pg-navbar-links" type="hover" scrollbarSize={6}>
+					<div>
+						<NavControlLink to="/playground" exact icon={HouseIcon} label="Home" />
+						<LinksGroup icon={CompassIcon} label="Navigation" initiallyOpened>
+							<NavItem to="/playground/nest" label="Nested" />
+							<NavItem to="/playground/guard" label="Guards" />
+							<NavItem to="/playground/blocker" label="Blocker" />
+							<NavItem to="/playground/scroll" label="Scroll" />
+						</LinksGroup>
+						<LinksGroup icon={DatabaseIcon} label="Data loading" initiallyOpened>
+							<NavItem to="/playground/cache" exact label="Cache" />
+							<NavItem to="/playground/retry" label="Retry" />
+							<NavItem to="/playground/retry-raw" label="No-retry" />
+							<NavItem to="/playground/prefetch" label="Prefetch" />
+							<NavItem to="/playground/optimistic" label="Optimistic" />
+							<NavItem to="/playground/deferred" label="Deferred" />
+							<NavItem to="/playground/live" label="Live" />
+						</LinksGroup>
+						<LinksGroup icon={SlidersHorizontalIcon} label="Data management" initiallyOpened>
+							<NavItem to="/playground/actions" label="Actions" />
+							<NavItem to="/playground/cache/external/CLR" label="External cache" />
+							<NavItem to="/playground/search" label="Search" />
+						</LinksGroup>
+					</div>
+				</ScrollArea>
+				<div className="pg-navbar-footer">
+					<Link
+						to="/playground/settings"
+						className="pg-user-button"
+						onMouseEnter={() => settingsIconRef.current?.startAnimation()}
+						onMouseLeave={() => settingsIconRef.current?.stopAnimation()}
+					>
+						<span className="pg-user-avatar" aria-hidden="true">
+							<SettingsIcon ref={settingsIconRef} size={18} duration={1} />
+						</span>
+						<span className="pg-user-copy">
+							<span className="pg-user-name">Settings</span>
+						</span>
+						<ChevronIcon opened={false} />
+					</Link>
+				</div>
+			</AppShell.Navbar>
+		</>
 	);
 };
