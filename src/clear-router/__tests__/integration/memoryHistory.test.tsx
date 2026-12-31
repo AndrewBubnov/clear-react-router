@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Router, Link, createRouter, createMemoryHistory, browserHistory, useBlocker } from '../../index';
+import { browserHistory, createMemoryHistory, createRouter, Link, Router, useBlocker } from '../../index';
 import { setupTestRouter } from '../../testing';
 import { router } from '../../instance';
 
@@ -12,8 +12,7 @@ const routes = () =>
 			element: (
 				<div>
 					<h1>Memory Home</h1>
-					<Link to="/about">To about</Link>{' '}
-					<Link to="/form">To form</Link>
+					<Link to="/about">To about</Link> <Link to="/form">To form</Link>
 				</div>
 			),
 		},
@@ -276,6 +275,45 @@ describe('memory history', () => {
 		expect(memory.location().pathname).toBe('/origin');
 		expect(memory.index()).toBe(0);
 		expect(memory.entries().map(entry => entry.pathname)).toEqual(['/origin', '/edit']);
+	});
+
+	it('treats a push to a cancelled Back target as a new entry without history.index', async () => {
+		function OtherPage() {
+			const [dirty, setDirty] = useState(true);
+			const { state, reset } = useBlocker(() => dirty);
+			return (
+				<>
+					{state === 'blocked' && <button onClick={reset}>Cancel Back</button>}
+					<button onClick={() => setDirty(false)}>Save</button>
+					<Link to="/form" state={{ id: 'new' }}>
+						Return to form
+					</Link>
+				</>
+			);
+		}
+		const memory = createMemoryHistory('/');
+		const items = createRouter([
+			{ path: '/', element: <Link to="/form">To form</Link> },
+			{ path: '/form', element: <FormPage /> },
+			{ path: '/other', element: <OtherPage /> },
+		]);
+		render(<Router routes={items} history={{ ...memory, index: undefined }} />);
+		fireEvent.click(await screen.findByText('To form'));
+		fireEvent.click(await screen.findByText('To other'));
+		await screen.findByText('Save');
+		await act(async () => memory.back());
+		fireEvent.click(screen.getByText('Cancel Back'));
+		expect(memory.index()).toBe(2);
+
+		fireEvent.click(screen.getByText('Save'));
+		fireEvent.click(screen.getByText('Return to form'));
+		fireEvent.change(await screen.findByTestId('memory-form-input'), { target: { value: 'unsaved' } });
+		expect(memory.index()).toBe(3);
+		await act(async () => memory.back());
+		expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+		// Both entries have the same URL. Compensation must restore the newer one.
+		expect(memory.location().state).toEqual({ id: 'new' });
+		expect(memory.index()).toBe(3);
 	});
 
 	it('compensates a separate Back while a confirmed link is waiting for its guard', async () => {

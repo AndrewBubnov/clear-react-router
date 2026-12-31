@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, useSyncExternalStore } from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { createRouterInstance } from '../../creators/createRouterInstance';
@@ -30,6 +30,40 @@ describe('cache snapshot', () => {
 		expect(result.current).toContainEqual(
 			expect.objectContaining({ path: '/test', data: 'data', staleTime: 0, isCached: true, isLoading: false })
 		);
+	});
+
+	it('does not resurrect loading entries in the snapshot after reset', async () => {
+		// Regression: reset synced the snapshot BEFORE cancelWork() cleared
+		// the flights map, so cancelled flights re-entered the snapshot as
+		// isLoading:true and nothing ever synced again to remove them.
+		let releaseLoader!: (value: string) => void;
+		const loader = vi.fn(
+			() =>
+				new Promise<string>(resolve => {
+					releaseLoader = resolve;
+				})
+		);
+		const route = createMockRouteItem({ loader });
+		routerConfig.configure({ routes: [route], enableCacheSnapshot: true });
+		const instance = createRouterInstance(useSyncExternalStore);
+		const { result } = renderHook(() => instance.hooks.useCacheSnapshot());
+
+		const navigation = instance.runtime.navigate({ pathname: '/test' });
+		await act(async () => {
+			await Promise.resolve();
+		});
+		expect(result.current).toContainEqual(expect.objectContaining({ path: '/test', isLoading: true }));
+
+		act(() => {
+			instance.runtime.resetRouterState();
+		});
+
+		expect(result.current).toEqual([]);
+		releaseLoader('late');
+		await act(async () => {
+			await navigation;
+		});
+		expect(result.current).toEqual([]);
 	});
 
 	it('shows the built-in grace on prefetched entries of ordinary routes', async () => {

@@ -3,8 +3,7 @@ import { router } from '../instance';
 import { confirmedTraversalRef } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
 
-const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
-	`${location.pathname ?? ''}${location.search ?? ''}`;
+const urlOf = (location: Pick<Location, 'pathname' | 'search'>) => `${location.pathname ?? ''}${location.search ?? ''}`;
 
 export const useNavigation = (history: RouterHistory) => {
 	const { navigate, cancelInFlight } = router.runtime;
@@ -136,6 +135,7 @@ export const useNavigation = (history: RouterHistory) => {
 			popstateLandingRef.current = newUrl;
 			const outcome = await navigate({ ...newLocation, prevLocation, traversalDelta: -delta }, confirmed);
 			if (!outcome.blocked) return;
+			popstateLandingRef.current = null;
 
 			// Blocked: the history already moved — traverse back to the origin.
 			// actualIndexRef is deliberately not updated here: it still names

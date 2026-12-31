@@ -7,14 +7,51 @@ history lives in the git log and the GitHub release notes.
 
 ### Fixed
 
-- **One blocker decision per traversal.** The popstate handler used to
-  decide with the raw history location and then let `navigate()` decide
-  again with `prevLocation` attached — opposite verdicts (e.g. a
-  `prevLocation`-based predicate) desynced history from the screen.
-  `navigate()` is now the single decision point and reports
-  `{ blocked }`; the handler only compensates on a blocked outcome. The
-  modelled-stack lookup is also unified behind one helper, and the model
-  is maintained only for histories without an actual index.
+- **Back and Forward keep the address bar and screen in sync.** The router
+  now makes one blocking decision per history traversal. Predicates that
+  read `nextLocation.prevLocation` receive the previous committed location.
+  Previously, two checks could disagree and leave the browser on a
+  different entry from the one shown on screen.
+
+### Internal
+
+- **History tracking.** The router uses the history entry index when
+  available. Histories without an index share one URL lookup for tracking
+  traversals and undoing blocked ones. Cancelling Back clears the pending
+  destination so a later push to the same URL keeps its own history state.
+- **Concurrent loads.** A single record per cache key holds the promise,
+  request type, abort signal and optional controller. The router registers
+  the promise before invoking the loader, so a synchronous reset can
+  safely cancel the load. Only the current owner can write the result or
+  remove the record.
+- **Prefetch.** One set of rules determines when to reuse or replace a
+  running request. Navigation can reuse a live prefetch and retry if it
+  gets cancelled. A repeated prefetch skips cancelled requests. Invalidation
+  and polling retain their own refresh policies.
+- **Cache freshness and expiry.** Navigation applies the same freshness
+  policy whether the prefetch has finished or is still running. This
+  respects `defaultExternalCache` and per-route overrides. Navigation and
+  background refreshes share the timer logic for collecting inactive
+  entries, including the check that protects a replacement entry from
+  an old timer.
+- **Invalidation.** Each `invalidate()` call keeps its options, reset
+  generation and set of claimed keys together. Explicit paths, patterns,
+  child routes and `*` share key deduplication and route lookup so each
+  matching cache key refreshes at most once per call.
+- **Reset.** `resetRouterState()` advances the navigation sequence once,
+  aborts router-owned loads before clearing their records, then rebuilds
+  the cache snapshot so cancelled loads disappear from `useCacheSnapshot()`.
+- **Rendering.** Each lazy route element now gets its component and preload
+  function from one factory call. `<Router>` also skips a redundant error
+  check when deciding whether to show pending content.
+
+### Tests
+
+- Added eight regression tests covering Back navigation with a
+  destination-aware blocker,
+  repeated URLs with different history state, cancellation during reset,
+  cache snapshots, synchronous reset inside a loader, external cache
+  defaults and overlapping prefetch and invalidation requests.
 
 ## 4.0.1
 
