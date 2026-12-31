@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { QueryClient } from '@tanstack/react-query';
 
 // One behavior per test. The `loads` counter rides inside the quote payload,
@@ -49,6 +49,8 @@ test('router invalidate refetches after the freshness window expires', async ({ 
 });
 
 test('a fact invalidated between hover and click is refetched on navigation', async ({ page }) => {
+	// Smooth scrolling can move the link out from under the pointer before the hover delay expires.
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto('/playground/cache/external');
 
 	const link = page.getByTestId('ext-symbol-CLR');
@@ -69,9 +71,8 @@ test('a fact invalidated between hover and click is refetched on navigation', as
 	);
 
 	await link.click();
-	// externalCache — the loader re-runs and sees the invalidated fact.
-	// With the default 30s window the prefetched snapshot would render stale
-	// (loader skipped, TanStack never consulted) and this would read 1.
+	// The live query can refetch on mount even if the loader returned a stale snapshot.
+	await expect(page.getByTestId('ext-snapshot-loads')).toHaveText(counter('CLR', 2), { timeout: 5000 });
 	await expect(page.getByTestId('ext-loads')).toHaveText(counter('CLR', 2), { timeout: 5000 });
 });
 
