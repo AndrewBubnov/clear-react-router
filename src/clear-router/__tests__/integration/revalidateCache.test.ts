@@ -570,6 +570,74 @@ describe('revalidateCache', () => {
 		expect(loader).toHaveBeenCalledOnce();
 	});
 
+	it('a repeated prefetch does not ride a cancelled prefetch flight', async () => {
+		// Regression: decideExistingFlight checked `reason === 'prefetch'`
+		// before the aborted-owner check, so a second prefetch joined a flight
+		// whose owner had already aborted (loader called once, outcome lost).
+		// The pre-refactor order took over aborted flights for every reason.
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader });
+
+		const firstController = new AbortController();
+		const first = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+			signal: firstController.signal,
+		});
+		firstController.abort();
+
+		const second = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+		});
+		resolvers[0]('cancelled');
+		resolvers[1]('fresh prefetch');
+		const [, secondResult] = await Promise.all([first, second]);
+
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(secondResult).toEqual({ data: 'fresh prefetch', error: null });
+	});
+
+	it('an invalidate over a live prefetch takes over instead of riding it', async () => {
+		// The ride-navigation-over-prefetch exception is navigation-only: an
+		// invalidate must run its own forced flight and must not demote the
+		// entry to 'navigation' for a page nobody visited.
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
+		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
+		state.loaderMap.set('/test', {
+			state: { data: 'stale', loaderError: null, beforeLoadError: null },
+			timestamp: Date.now() - 20_000,
+			staleTime: 10_000,
+			reason: 'prefetch',
+		});
+
+		const prefetch = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'prefetch',
+		});
+		const invalidate = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'invalidate',
+			force: true,
+		});
+		resolvers[0]('prefetch data');
+		resolvers[1]?.('invalidate data');
+		const [, invalidateResult] = await Promise.all([prefetch, invalidate]);
+
+		expect(loader).toHaveBeenCalledTimes(2);
+		expect(invalidateResult).toEqual({ data: 'invalidate data', error: null });
+		expect(state.loaderMap.get('/test')?.reason).toBe('invalidate');
+	});
+
 	it('a navigation rides an in-flight prefetch instead of restarting it', async () => {
 		const resolvers: ((value: string) => void)[] = [];
 		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));

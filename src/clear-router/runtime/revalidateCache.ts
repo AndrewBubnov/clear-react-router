@@ -38,27 +38,28 @@ const decideExistingFlight = (
 	hasSignal: boolean
 ): ExistingFlightAction => {
 	const ownerWasAborted = existing.signal.aborted;
-	// A prefetch is never a superseder: it rides any live flight.
-	if (reason === 'prefetch') return 'ride';
 	// A navigation may ride another navigation's flight (the supersede chain
 	// aborts both together), but never a prefetch flight: its external signal
 	// can be aborted by a third party at any moment without superseding the
-	// navigation, which would commit empty data. The exception: ride a LIVE
-	// prefetch — the click usually lands on data already being fetched; a
-	// null ride (owner aborted after all) falls through to a fresh flight.
-	// A caller WITH a signal and no explicit reason is a real navigation
-	// (the headless shape) — it takes over rather than riding (pre-refactor
-	// owner check: AbortController-owned flights were take-overable).
-	if (existing.reason === 'prefetch') {
-		if (ownerWasAborted) return 'takeover';
-		if (hasSignal && reason === undefined && existing.controller) return 'takeover';
+	// navigation, which would commit empty data.
+	const canRide = reason === 'prefetch' || existing.reason !== 'prefetch';
+	// A prefetch is never a superseder: it rides or, when nothing live is
+	// running, starts its own flight. A caller with a signal may take over a
+	// controller-owned flight; a caller without one never does.
+	const canTakeOver = reason !== 'prefetch' && hasSignal && !!existing.controller;
+	// Exception to the take-over rule: a NAVIGATION to the same target rides a
+	// live prefetch flight — the click usually lands on data already being
+	// fetched. (Invalidate/polling are not navigations: they take over via
+	// !canRide below and never demote another page's entry.) A null ride
+	// (the prefetch was aborted by its owner after all) falls through to a
+	// fresh flight with the navigation's own signal.
+	if (reason === 'navigation' && existing.reason === 'prefetch' && !ownerWasAborted) {
 		return 'ride-navigation-over-prefetch';
 	}
-	// Navigation vs navigation/invalidate: take over when the existing flight
-	// is abortable by us (it owns its controller — a prefetch flight) or its
-	// signal already fired; otherwise ride it.
-	const canTakeOver = hasSignal && !!existing.controller;
-	return canTakeOver || ownerWasAborted ? 'takeover' : 'ride';
+	// Order matters: an aborted owner is taken over by EVERY reason,
+	// prefetch included — riding a cancelled flight would lose the result.
+	if (canTakeOver || ownerWasAborted || !canRide) return 'takeover';
+	return 'ride';
 };
 
 export const createRevalidateCache = (routerState: RouterState, syncCacheSnapshot: () => void) => {
