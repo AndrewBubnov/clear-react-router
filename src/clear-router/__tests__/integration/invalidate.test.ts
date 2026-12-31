@@ -197,6 +197,39 @@ describe('invalidate', () => {
 		await vi.waitFor(() => expect(state.loaderMap.has('/a')).toBe(false), { timeout: 3000 });
 	});
 
+	it.each(['success', 'cancel', 'failure'])('keeps invalidated data stale across navigation takeover: %s', async mode => {
+		let started!: () => void;
+		const refreshing = new Promise<void>(resolve => (started = resolve));
+		let calls = 0;
+		const route = createMockRouteItem({
+			loader: ({ signal }) => {
+				calls++;
+				if (calls === 1 || (calls === 2 && mode === 'cancel')) {
+					return new Promise<string>(resolve => {
+						signal.addEventListener('abort', () => resolve('discarded'), { once: true });
+						started();
+					});
+				}
+				if (calls === 2 && mode === 'failure') throw new Error('offline');
+				return 'new';
+			},
+		});
+		routerConfig.configure({
+			routes: [route, createMockRouteItem({ pattern: '/other', path: '/other' })],
+		});
+		const publish = createPublishRefresh(state.routeDataState);
+		const navigate = createNavigate(state, revalidateCache, syncCacheSnapshot, publish);
+		seedCache('/test', 'old');
+		const refresh = invalidate('/test');
+		await refreshing;
+		const visit = navigate({ pathname: '/test' });
+		await refresh;
+		if (mode === 'cancel') await navigate({ pathname: '/other' });
+		await visit;
+		if (mode !== 'success') await navigate({ pathname: '/test' });
+		expect(state.routeDataState.getState().loaderState.data).toBe('new');
+	});
+
 	it('invalidates cached path and re-fetches', async () => {
 		state.loaderMap.set('/users', {
 			state: { data: 'old data', loaderError: null, beforeLoadError: null },

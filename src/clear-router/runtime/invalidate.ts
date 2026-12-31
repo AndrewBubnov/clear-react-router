@@ -82,6 +82,13 @@ export const createInvalidate = (
 				// Even an already-resolved await yields a microtask — a reset in
 				// that gap must stop this call before it starts a fresh flight.
 				if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };
+				// The joined load may have replaced the entry. Keep its data and GC
+				// metadata, but never serve it as fresh if navigation cancels this refresh.
+				const cached = loaderMap.get(pathname);
+				if (cached) {
+					cached.staleTime = 0;
+					syncCacheSnapshot();
+				}
 			}
 			// Location.search carries its leading '?' everywhere downstream. The
 			// active screen refreshes from its saved location (state preserved);
