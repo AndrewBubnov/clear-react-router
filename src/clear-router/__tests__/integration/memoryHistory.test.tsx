@@ -219,6 +219,65 @@ describe('memory history', () => {
 		expect(memory.location().pathname).toBe('/checkout');
 	});
 
+	it('keeps history and screen in sync for a prevLocation-based traversal predicate', async () => {
+		// The popstate handler used to decide with the raw history location
+		// (no prevLocation), then navigate() decided again WITH prevLocation
+		// attached — opposite verdicts left history and screen on different
+		// pages. One decision point (navigate) must own the verdict.
+		function EditPage() {
+			const { state, process, reset } = useBlocker(
+				({ nextLocation }) => nextLocation?.prevLocation?.pathname === '/edit'
+			);
+			return (
+				<div>
+					<h1>Edit Page</h1>
+					<span data-testid="prevloc-state">{state}</span>
+					<button data-testid="prevloc-process" onClick={process}>
+						Process
+					</button>
+					<button data-testid="prevloc-reset" onClick={reset}>
+						Reset
+					</button>
+				</div>
+			);
+		}
+		const prevRoutes = createRouter([
+			{
+				path: '/origin',
+				element: (
+					<div>
+						<h1>Origin Page</h1>
+						<Link to="/edit">To edit</Link>
+					</div>
+				),
+			},
+			{ path: '/edit', element: <EditPage /> },
+		]);
+		const memory = createMemoryHistory('/origin');
+		render(<Router routes={prevRoutes} history={memory} />);
+		await screen.findByText('Origin Page');
+
+		fireEvent.click(screen.getByText('To edit'));
+		await screen.findByText('Edit Page');
+		expect(memory.index()).toBe(1);
+
+		// Back to /origin: prevLocation (/edit) matches the predicate, so the
+		// attempt is blocked and compensated back onto /edit — screen and
+		// history must agree on /edit (previously: history /origin, screen /edit).
+		memory.back();
+		expect(await screen.findByTestId('prevloc-state')).toHaveTextContent('blocked');
+		await waitFor(() => expect(memory.location().pathname).toBe('/edit'));
+		expect(memory.index()).toBe(1);
+		expect(screen.getByText('Edit Page')).toBeInTheDocument();
+
+		// Confirming replays the Back to the existing /origin entry.
+		fireEvent.click(screen.getByTestId('prevloc-process'));
+		await screen.findByText('Origin Page');
+		expect(memory.location().pathname).toBe('/origin');
+		expect(memory.index()).toBe(0);
+		expect(memory.entries().map(entry => entry.pathname)).toEqual(['/origin', '/edit']);
+	});
+
 	it('compensates a separate Back while a confirmed link is waiting for its guard', async () => {
 		let release!: () => void;
 		const guard = new Promise<void>(resolve => (release = resolve));

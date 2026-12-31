@@ -16,7 +16,10 @@ export const createInvalidate = (
 	revalidateCache: RevalidateCache,
 	syncCacheSnapshot: () => void,
 	publish: PublishRefresh,
-	navigate?: (location: Location & { replace?: boolean }) => Promise<void>
+	navigate?: (
+		location: Location & { replace?: boolean; traversalDelta?: number },
+		confirmed?: boolean
+	) => Promise<{ blocked: boolean }>
 ) => {
 	const { routeDataState, loaderMap, loadingPromises } = routerState;
 	const invalidatePath = async (

@@ -93,9 +93,10 @@ export const createNavigate = (
 				// rewrite the current entry.
 				if (typeof redirected === 'string') {
 					const [pathname, search] = splitPathAndSearch(redirected);
-					return await navigate({ pathname, search, prevLocation, replace: replaceOnRedirect }, confirmed);
+					await navigate({ pathname, search, prevLocation, replace: replaceOnRedirect }, confirmed);
+					return;
 				}
-				return await navigate({ ...redirected, prevLocation, replace: replaceOnRedirect }, confirmed);
+				await navigate({ ...redirected, prevLocation, replace: replaceOnRedirect }, confirmed);
 			};
 			try {
 				await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, nextLocation, routeItem), signal });
@@ -337,7 +338,7 @@ export const createNavigate = (
 	const navigate = async (
 		rawLocation: Location & { replace?: boolean; traversalDelta?: number },
 		confirmed = false
-	) => {
+	): Promise<{ blocked: boolean }> => {
 		// `replace`/`traversalDelta` are navigation options, not part of the
 		// stored location — strip them before the location is built.
 		const { replace: replaceEntry, prevLocation: rawPrevLocation, traversalDelta, ...locationFields } = rawLocation;
@@ -349,6 +350,10 @@ export const createNavigate = (
 			...(prevLocation !== undefined && { prevLocation }),
 		};
 		// Only process() and redirects from that attempt carry confirmation.
+		// The verdict is reported back (not just consumed here) so the history
+		// handler can compensate a vetoed traversal — the handler must never
+		// re-decide with a differently-shaped location (prevLocation-free),
+		// or the two verdicts can disagree and desync history from screen.
 		if (
 			!confirmed &&
 			checkBlocked({
@@ -357,7 +362,7 @@ export const createNavigate = (
 				...(traversalDelta !== undefined && { traversalDelta }),
 			})
 		)
-			return;
+			return { blocked: true };
 		stopPolling();
 		const seq = ++navigationSeqRef.current;
 		const { nextItem, params } = routeResolve(nextLocation);
@@ -379,7 +384,7 @@ export const createNavigate = (
 		// A called redirect ends this navigation even when the nested one was
 		// blocked (sequence never bumped): never run the loader past a guard
 		// that chose to redirect away.
-		if (seq !== navigationSeqRef.current || redirectCalled) return;
+		if (seq !== navigationSeqRef.current || redirectCalled) return { blocked: false };
 		const previousRouteData = routeDataState.getState();
 		let finalCommitScheduled = false;
 		const shouldCommitPending = () => seq === navigationSeqRef.current && !finalCommitScheduled;
@@ -387,7 +392,7 @@ export const createNavigate = (
 		const result = beforeLoadError
 			? { data: null, error: null, beforeLoadError }
 			: await loader(nextItem, nextLocation, seq);
-		if (seq !== navigationSeqRef.current || result === null) return;
+		if (seq !== navigationSeqRef.current || result === null) return { blocked: false };
 		finalCommitScheduled = true;
 		const loaderStateValue: LoaderState = {
 			data: result?.data,
@@ -407,7 +412,7 @@ export const createNavigate = (
 		});
 		// A skipped view transition settles the await without ever running the
 		// callback: nothing committed, so no GC arming or afterLoad either.
-		if (seq !== navigationSeqRef.current || !finalCommitRan) return;
+		if (seq !== navigationSeqRef.current || !finalCommitRan) return { blocked: false };
 		// Arm the outgoing route's GC only after the commit actually happened: a
 		// superseded/cancelled navigation never leaves its still-displayed route
 		// collecting in the cache.
@@ -415,6 +420,7 @@ export const createNavigate = (
 		clearCurrentGcTimeout(nextItem, nextLocation);
 		if (!loaderStateValue.loaderError && !loaderStateValue.beforeLoadError)
 			void afterLoad(nextItem, nextLocation, params);
+		return { blocked: false };
 	};
 
 	// Reset path: supersede any in-flight navigation (the seq guards drop its

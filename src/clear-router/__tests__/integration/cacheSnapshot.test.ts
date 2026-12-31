@@ -94,7 +94,7 @@ describe('cache snapshot', () => {
 		const instance = createRouterInstance(useSyncExternalStore);
 		const { result } = renderHook(() => instance.hooks.useCacheSnapshot());
 
-		let navigation = Promise.resolve();
+		let navigation: Promise<{ blocked: boolean }> = Promise.resolve({ blocked: false });
 		act(() => {
 			navigation = instance.runtime.navigate({ pathname: '/test' });
 		});

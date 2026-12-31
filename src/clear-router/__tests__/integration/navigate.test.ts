@@ -788,7 +788,7 @@ describe('navigate', () => {
 			createPublishRefresh(state.routeDataState)
 		);
 
-		await expect(navigate({ pathname: '/test' })).resolves.toBeUndefined();
+		await expect(navigate({ pathname: '/test' })).resolves.toEqual({ blocked: false });
 
 		expect(afterLoad).toHaveBeenCalledOnce();
 		expect(defaultAfterLoad).toHaveBeenCalledOnce();

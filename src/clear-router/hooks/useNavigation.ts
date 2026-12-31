@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router } from '../instance';
-import { confirmedTraversalRef, evaluateBlocker } from '../config/routerConfig';
+import { confirmedTraversalRef } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
 
 const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
@@ -8,25 +8,36 @@ const urlOf = (location: Pick<Location, 'pathname' | 'search'>) =>
 
 export const useNavigation = (history: RouterHistory) => {
 	const { navigate, cancelInFlight } = router.runtime;
-	const { useRouteDataSelector, useBlockerState } = router.hooks;
+	const { useRouteDataSelector } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
 	// Model of the session-history entries this router has committed (URLs +
-	// index), used to compute the direction/magnitude of the compensating
-	// traversal when a blocker vetoes a popstate: always going forward only
-	// undoes Back — a vetoed Forward needs the way back. Entries created
-	// before this hook mounted (or outside the router) are simply not in the
-	// model; traversals to them rebase it on landing.
+	// index), used ONLY for history implementations without an actual index
+	// (plain browser History API): direction/magnitude of a compensating
+	// traversal cannot be derived from URLs alone there. Implementations
+	// exposing `index()` (memory, Navigation API) bypass the model entirely
+	// — deltas come from the real indices. Entries created before this hook
+	// mounted (or outside the router) are simply not in the model; traversals
+	// to them rebase it on landing.
 	const historyStackRef = useRef<string[]>([]);
 	const historyIndexRef = useRef(0);
 	// An entry index disambiguates repeated URLs on either side of the current page.
 	const actualIndexRef = useRef<number | null>(null);
+
+	// The one model lookup: where does `targetUrl` sit relative to the current
+	// modelled index? Neighbours first (the common Back/Forward step), then
+	// a full scan; -1 when the model does not contain it.
+	const findInModel = (targetUrl: string): number => {
+		const stack = historyStackRef.current;
+		const index = historyIndexRef.current;
+		if (stack[index - 1] === targetUrl) return index - 1;
+		if (stack[index + 1] === targetUrl) return index + 1;
+		return stack.indexOf(targetUrl);
+	};
 	// URLs the pending compensating traversals are expected to land on.
 	const suppressRef = useRef<string[]>([]);
 	// URL a popstate-driven navigation is expected to commit next.
 	const popstateLandingRef = useRef<string | null>(null);
 	const seededHistoryRef = useRef<RouterHistory | null>(null);
-
-	const [blockerState] = useBlockerState();
 
 	// Seed (or re-seed on history swap) the model from wherever the active
 	// history currently is.
@@ -63,15 +74,11 @@ export const useNavigation = (history: RouterHistory) => {
 				// The model drifted from the implementation stack — fall
 				// through to the URL heuristic/rebase below.
 			}
-			if (stack[index - 1] === url) historyIndexRef.current = index - 1;
-			else if (stack[index + 1] === url) historyIndexRef.current = index + 1;
+			const found = findInModel(url);
+			if (found >= 0) historyIndexRef.current = found;
 			else {
-				const found = stack.indexOf(url);
-				if (found >= 0) historyIndexRef.current = found;
-				else {
-					historyStackRef.current = [url];
-					historyIndexRef.current = 0;
-				}
+				historyStackRef.current = [url];
+				historyIndexRef.current = 0;
 			}
 			return;
 		}
@@ -119,50 +126,35 @@ export const useNavigation = (history: RouterHistory) => {
 				urlOf(replay) === newUrl &&
 				(actualNow === undefined || origin === null || actualNow - origin === replay.traversalDelta);
 
-			if (!confirmed && (blockerState === 'blocked' || (evaluateBlocker(newLocation) ?? blockerState === 'charged'))) {
-				// The history already moved; traverse back to the origin entry.
-				// When the implementation exposes its actual index,
-				// the compensation delta is exact — origin index minus
-				// destination index — even when neighbouring entries share a
-				// URL and direction is ambiguous from the URL alone. The URL
-				// model is only the fallback for implementations without an
-				// index, defaulting to the legacy single forward
-				// step when the target entry is not in the model.
-				// actualIndexRef is deliberately not updated here: it still
-				// names the origin, so a raced second move recomputes from
-				// the same origin; the suppressed landing syncs it.
-				let delta = actualNow !== undefined && origin !== null ? origin - actualNow : 0;
-				if (delta === 0) {
-					const stack = historyStackRef.current;
-					const index = historyIndexRef.current;
-					if (stack[index - 1] === newUrl) delta = 1;
-					else if (stack[index + 1] === newUrl) delta = -1;
-					else {
-						const found = stack.indexOf(newUrl);
-						if (found >= 0 && found !== index) delta = index - found;
-					}
-				}
-				if (delta === 0) delta = 1;
-				// Let navigate() register the block + target (it re-evaluates
-				// and refuses) — unless already blocked, where it keeps the
-				// first target untouched. The stored target carries the
-				// ORIGINAL traversal delta (-compensation) so process() can
-				// replay this very Back/Forward instead of pushing the
-				// destination as a new entry.
-				if (blockerState !== 'blocked')
-					await navigate({ ...newLocation, prevLocation, traversalDelta: -delta });
-				suppressRef.current.push(
-					urlOf(committedLocation ?? { pathname: location.pathname, search: location.search })
-				);
-				history.go(delta);
-				return;
+			// navigate() is the SINGLE decision point for blocking: it receives
+			// the fully-shaped location (prevLocation attached) and reports
+			// back whether it refused. This handler never re-decides with a
+			// differently-shaped location — two verdicts can disagree (a
+			// prevLocation-based predicate) and desync history from screen.
+			// Compensation delta is computed up front (needed as the stored
+			// target's traversalDelta when blocked); the go() itself happens
+			// only on a blocked outcome.
+			let delta = actualNow !== undefined && origin !== null ? origin - actualNow : 0;
+			if (delta === 0) {
+				const found = findInModel(newUrl);
+				if (found >= 0 && found !== historyIndexRef.current) delta = historyIndexRef.current - found;
 			}
-
+			if (delta === 0) delta = 1;
 			popstateLandingRef.current = newUrl;
-			await navigate({ ...newLocation, prevLocation }, confirmed);
+			const outcome = await navigate({ ...newLocation, prevLocation, traversalDelta: -delta }, confirmed);
+			if (!outcome.blocked) return;
+
+			// Blocked: the history already moved — traverse back to the origin.
+			// actualIndexRef is deliberately not updated here: it still names
+			// the origin, so a raced second move recomputes from the same
+			// origin; the suppressed landing syncs it.
+			suppressRef.current.push(
+				urlOf(committedLocation ?? { pathname: location.pathname, search: location.search })
+			);
+			history.go(delta);
 		};
 		return history.listen(handler);
-	}, [blockerState, location.pathname, location.search, location.state, navigate, history]);
+	}, [location.pathname, location.search, location.state, navigate, history]);
 
 	useEffect(() => {
 		navigate(history.location());
