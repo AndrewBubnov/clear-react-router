@@ -1247,6 +1247,89 @@ describe('hooks', () => {
 	});
 
 	describe('useSearchParams', () => {
+		it('drops sibling search updates when a guard redirects the first one', async () => {
+			function Toolbar() {
+				const { setSearchParams } = useSearchParams();
+				const filter = () => {
+					setSearchParams('restricted', '1');
+					setSearchParams('page', '2');
+				};
+				return <button onClick={filter}>Filter</button>;
+			}
+			const routes = createRouter([
+				{
+					path: '/list',
+					element: <div>List</div>,
+					beforeLoad: ({ location, redirect }) => {
+						if (location.search) return redirect('/login');
+					},
+				},
+				{ path: '/login', element: <div>Login</div> },
+			]);
+			window.history.pushState({}, '', '/list');
+			render(
+				<>
+					<Toolbar />
+					<Router routes={routes} />
+				</>
+			);
+			await screen.findByText('List');
+			await act(async () => screen.getByText('Filter').click());
+			expect(window.location.pathname).toBe('/login');
+			expect(window.location.search).toBe('');
+		});
+
+		it.each(['/other', '/list'])('unblocks search on %s after a superseded loader ignores abort', async path => {
+			let release!: () => void;
+			const slow = new Promise<void>(resolve => (release = resolve));
+			const routes = createRouter([
+				{
+					path: '/list',
+					element: <div>List</div>,
+					loader: ({ location }) => (location.search === '?slow=1' ? slow : 'ready'),
+				},
+				{ path: '/other', element: <div>Other</div> },
+			]);
+			// A shared toolbar stays mounted across navigations.
+			function Toolbar() {
+				const { setSearchParams } = useSearchParams();
+				const navigate = useNavigate();
+				return (
+					<>
+						<button
+							onClick={() => {
+								setSearchParams('slow', '1');
+								setSearchParams('obsolete', '1');
+							}}
+						>
+							Slow filter
+						</button>
+						<button onClick={() => navigate(path + '?new=1')}>Leave</button>
+						<button onClick={() => setSearchParams('page', '2')}>Next page</button>
+					</>
+				);
+			}
+			window.history.pushState({}, '', '/list');
+			render(
+				<>
+					<Toolbar />
+					<Router routes={routes} />
+				</>
+			);
+			await screen.findByText('List');
+			try {
+				await act(async () => screen.getByText('Slow filter').click());
+				expect(screen.queryByText('List')).toBeNull();
+				await act(async () => screen.getByText('Leave').click());
+				expect(window.location.search).toBe('?new=1');
+				await act(async () => screen.getByText('Next page').click());
+				expect(window.location.search).toBe('?new=1&page=2');
+			} finally {
+				await act(async () => release());
+			}
+			expect(window.location.search).toBe('?new=1&page=2');
+		});
+
 		it(
 			'returns parsed search params',
 			async () => {

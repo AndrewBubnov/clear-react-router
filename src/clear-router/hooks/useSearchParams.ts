@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from '../instance';
-import { routerConfig } from '../config/routerConfig';
+import { navigationSeqRef } from '../config/routerConfig';
 import { toCacheKey } from '../utils/utils';
 
 type SetSearchParamsOptions = {
@@ -28,8 +28,7 @@ type UseSearchParamsReturn = {
 // lost). The chain is module-wide because sibling components each own a hook
 // instance but share the one router store; chaining through the committed
 // search lets every call compose with the previous one.
-let searchParamsChain: Promise<void> = Promise.resolve();
-let searchParamsChainGeneration = routerConfig.resetGeneration;
+let searchParamsChain = { seq: navigationSeqRef.current, tail: Promise.resolve() };
 
 export const useSearchParams = (): UseSearchParamsReturn => {
 	const { useRouteDataSelector, useNavigate } = router.hooks;
@@ -65,9 +64,14 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 		) => {
 			const value = typeof param === 'string' ? (valueOrOptions as string | string[] | undefined) : undefined;
 			const options = typeof param === 'string' ? maybeOptions : (valueOrOptions as SetSearchParamsOptions | undefined);
-			const resetGeneration = routerConfig.resetGeneration;
+			// A separate navigation or reset supersedes the whole queue, even if
+			// its loader ignores abort and never settles.
+			if (searchParamsChain.seq !== navigationSeqRef.current) {
+				searchParamsChain = { seq: navigationSeqRef.current, tail: Promise.resolve() };
+			}
+			const chain = searchParamsChain;
 			const run = async () => {
-				if (cancelledRef.current || resetGeneration !== routerConfig.resetGeneration) return;
+				if (cancelledRef.current || chain.seq !== navigationSeqRef.current) return;
 				const { location: live } = router.hooks.useRouteData();
 				let currentParams = new URLSearchParams(live.search);
 				if (typeof param === 'string' && value !== undefined) {
@@ -93,23 +97,23 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 					toCacheKey(`${live.pathname}${targetSearch}`)
 				)
 					return;
-				await navigate({
+				const navigation = navigate({
 					pathname: live.pathname,
 					search: targetSearch,
 					state: live.state,
 					prevLocation: router.runtime.getLastCommittedLocation(),
 					replace: options?.replace,
 				});
+				// One accepted navigation advances the sequence synchronously once.
+				// A synchronous redirect advances it again and owns a different queue.
+				if (navigationSeqRef.current === chain.seq + 1) chain.seq = navigationSeqRef.current;
+				await navigation;
 			};
-			if (resetGeneration !== searchParamsChainGeneration) {
-				searchParamsChain = Promise.resolve();
-				searchParamsChainGeneration = resetGeneration;
-			}
 			// A throwing updater must not poison the chain: on a rejected chain
 			// every later call would skip its runner and silently stop working.
 			// The API returns void, so there is no caller to throw to — log and
 			// keep the chain resolved for the next call.
-			searchParamsChain = searchParamsChain.then(run).catch((error: unknown) => {
+			chain.tail = chain.tail.then(run).catch((error: unknown) => {
 				console.error('[clear-router] setSearchParams failed:', error);
 			});
 		},
