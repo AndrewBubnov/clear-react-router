@@ -749,6 +749,8 @@ describe('revalidateCache', () => {
 		resolvers[0]('ignored');
 		await Promise.resolve();
 		await Promise.resolve();
+		await Promise.resolve();
+		await Promise.resolve();
 		resolvers[1]('fresh own flight');
 
 		expect(await prefetch).toBeNull();
@@ -1206,6 +1208,40 @@ describe('revalidateCache', () => {
 		expect(r1).toEqual({ data: 'data', error: null });
 		expect(r1).toEqual(r2);
 		expect(loader).toHaveBeenCalledOnce();
+	});
+
+	it('survives a loader that synchronously resets the router', async () => {
+		// Regression: the flight record was registered with an undefined
+		// promise and wired after the loader ran via a fresh map lookup —
+		// a loader that synchronously resets (test dispose pattern) cleared
+		// the map first, and the wiring threw TypeError.
+		const { createResetRouterState } = await import('../../runtime/resetRouterState');
+		const { createNavigate } = await import('../../runtime/navigate');
+		const resetRouterState = createResetRouterState(state, syncCacheSnapshot, () => {
+			// Mirror the instance wiring: flights cleared by cancelFlights.
+			for (const flight of state.flights.values()) flight.controller?.abort();
+			state.flights.clear();
+		});
+		void createNavigate;
+		const loader = vi.fn(() => {
+			resetRouterState();
+			return Promise.resolve('late data');
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader });
+
+		const result = await revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'navigation',
+			signal: new AbortController().signal,
+		});
+
+		// The reset discarded the flight (generation moved on): no result,
+		// no cache entry, and crucially no TypeError from the wiring.
+		expect(result).toBeNull();
+		expect(state.loaderMap.has('/test')).toBe(false);
+		expect(state.flights.has('/test')).toBe(false);
 	});
 
 	it('does not let a cancelled prefetch overwrite newer navigation data', async () => {

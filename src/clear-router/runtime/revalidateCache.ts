@@ -173,16 +173,23 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				: { data: item.state.data, error: null };
 		}
 
+		// Deferred promise wired into the flight record up front: the record
+		// is registered BEFORE the loader runs (synchronous invocation is
+		// load-bearing — prefetch-supersede tests depend on it) and already
+		// carries its real promise, so no post-loader map lookup is needed
+		// (a loader that synchronously resets clears the map mid-flight).
+		let settleFlight!: (value: Awaited<LoadingPromise>) => void;
+		const flightPromise = new Promise<Awaited<LoadingPromise>>(resolve => {
+			settleFlight = resolve;
+		});
+		const controller = signal ? undefined : new AbortController();
+		const effectiveSignal = signal ?? controller!.signal;
+		const flight: Flight = { promise: flightPromise, reason, signal: effectiveSignal, controller };
+		flights.set(path, flight);
+		const isOwner = () => flights.get(path) === flight;
 		const promise: LoadingPromise = (async (): LoadingPromise => {
 			if (!routeItem?.loader) return;
-			// The flight record is registered BEFORE the loader runs (synchronous
-			// invocation is load-bearing — prefetch-supersede tests depend on it),
-			// so ownership is by record identity from the first line.
-			const controller = signal ? undefined : new AbortController();
-			const effectiveSignal = signal ?? controller!.signal;
-			const flight: Flight = { promise: undefined as unknown as LoadingPromise, reason, signal: effectiveSignal, controller };
-			flights.set(path, flight);
-			const isOwner = () => flights.get(path) === flight;
+			void settleFlight;
 			try {
 				let loaderResult: Promise<unknown> | unknown;
 				try {
@@ -266,10 +273,10 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				}
 			}
 		})();
-		// The flight record was registered synchronously above; wire its
-		// promise now (the async body suspended at its first await or ran the
-		// sync-throw conversion — either way the record is already visible).
-		flights.get(path)!.promise = promise;
+		// The flight record (registered before the loader ran) already holds
+		// this promise via the deferred above — riders awaiting
+		// `flight.promise` settle when the body settles it in its finally.
+		promise.then(settleFlight, settleFlight);
 		syncCacheSnapshot();
 		return promise;
 	};

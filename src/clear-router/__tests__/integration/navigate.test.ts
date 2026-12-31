@@ -1229,6 +1229,8 @@ describe('navigate', () => {
 		resolvers[0]('late');
 		await Promise.resolve();
 		await Promise.resolve();
+		await Promise.resolve();
+		await Promise.resolve();
 		resolvers[1]('own');
 
 		expect(await prefetch).toBeNull();
