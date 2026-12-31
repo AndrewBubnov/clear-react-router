@@ -105,7 +105,8 @@ below):
 - **Retry** — `retry: { count, delay }` or a number, per route or `defaultRetry`;
   attempts get an `attempt` counter; aborted flights never commit.
 - **Polling** — `pollingInterval` re-runs the loader while the route is active; stops
-  on leave, restarts on return. A route whose first load failed keeps polling;
+  on leave, restarts on return. A failed history write or blocked guard redirect also
+  resumes polling on the original screen. A route whose first load failed keeps polling;
   a successful tick revives the screen from `error` to `active`.
 - **Test reset** — `resetRouterState()` clears every store (loader cache, context to the
   latest `<Router context>` prop baseline, blocker, scroll positions, snapshot) back to

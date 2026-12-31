@@ -1,8 +1,8 @@
-import { LoaderState, Location, RouteData, RouteItem, RouterState } from '../types';
+import { LoaderState, Location, RouteItem, RouterState } from '../types';
 
 type CommitState = {
 	location: Location;
-	previous: RouteData;
+	restore: () => void;
 	loaderStateValue: LoaderState;
 	routeItem?: RouteItem;
 	replace?: boolean;
@@ -10,7 +10,7 @@ type CommitState = {
 
 export const createCommitState =
 	(state: RouterState) =>
-	({ routeItem, loaderStateValue, location, replace, previous }: CommitState) => {
+	({ routeItem, loaderStateValue, location, replace, restore }: CommitState) => {
 		const { routeDataState, blockerState } = state;
 		const fullPath = location.search ? `${location.pathname}${location.search}` : location.pathname;
 		try {
@@ -25,7 +25,7 @@ export const createCommitState =
 			}
 		} catch (error) {
 			// A pending or optimistic screen may already have replaced the committed one.
-			routeDataState.setState(previous);
+			restore();
 			throw error;
 		}
 		const isError = loaderStateValue.loaderError || loaderStateValue.beforeLoadError;

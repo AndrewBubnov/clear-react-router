@@ -9,6 +9,8 @@ history lives in the git log and the GitHub release notes.
 
 - Queued `setSearchParams` calls now compose with the query committed by a same-path
   guard redirect. Redirects to another pathname still discard the old page's updates.
+- Polling resumes on the original screen when a history write fails or a navigation
+  blocker stops a guard redirect.
 
 ## 4.0.3
 

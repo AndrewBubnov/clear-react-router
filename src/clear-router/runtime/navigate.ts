@@ -198,9 +198,11 @@ export const createNavigate = (
 		if (needsLoading(routeItem, path)) return commitPendingState(routeItem, location, shouldCommit);
 	};
 
-	const polling = (routeItem: RouteItem | undefined, nextLocation: Location) => {
-		if (!routeItem?.pollingInterval) return;
-		pollingController?.abort();
+	const startPolling = (seq: number) => {
+		// A store subscriber can start another navigation during commit or rollback.
+		if (seq !== navigationSeqRef.current) return;
+		const { routeItem, location: nextLocation, loaderState } = routeDataState.getState();
+		if (!routeItem?.pollingInterval || !routeItem.loader || loaderState.beforeLoadError) return;
 		pollingController = new AbortController();
 		const signal = pollingController.signal;
 		interval = window.setInterval(async () => {
@@ -381,18 +383,20 @@ export const createNavigate = (
 		if (seq !== navigationSeqRef.current) return { blocked: false };
 		const screen = routeDataState.getState();
 		const interrupted = screen.status === 'pending' || screen.status === 'optimistic';
+		if (!interrupted) pendingOrigin = screen;
+		const previousRouteData = pendingOrigin;
+		const restore = () => {
+			if (seq !== navigationSeqRef.current) return;
+			routeDataState.setState(previousRouteData);
+			startPolling(seq);
+		};
 		if (redirectCalled) {
-			// A blocked redirect left no successor to replace an interrupted screen.
-			const origin = pendingOrigin;
+			// A blocked redirect left no successor to take over polling.
 			pendingOrigin = undefined;
-			if (interrupted) routeDataState.setState(origin);
+			restore();
 			return { blocked: false };
 		}
-		if (!interrupted) {
-			pendingOrigin = screen;
-			updateScrollMap(routeDataState, scrollMapState);
-		}
-		const previousRouteData = pendingOrigin ?? screen;
+		if (!interrupted) updateScrollMap(routeDataState, scrollMapState);
 		let finalCommitScheduled = false;
 		const shouldCommitPending = () => seq === navigationSeqRef.current && !finalCommitScheduled;
 		prepareNavigation(nextItem, nextLocation, !!beforeLoadError, shouldCommitPending);
@@ -411,7 +415,7 @@ export const createNavigate = (
 			if (seq !== navigationSeqRef.current) return;
 			pendingOrigin = undefined;
 			commitState({
-				previous: previousRouteData,
+				restore,
 				location: nextLocation,
 				routeItem: nextItem,
 				loaderStateValue,
@@ -426,7 +430,7 @@ export const createNavigate = (
 		// collecting in the cache.
 		createGcTimeout(previousRouteData.routeItem, previousRouteData.location);
 		clearCurrentGcTimeout(nextItem, nextLocation);
-		if (!beforeLoadError && nextItem?.loader) polling(nextItem, nextLocation);
+		startPolling(seq);
 		if (!loaderStateValue.loaderError && !loaderStateValue.beforeLoadError)
 			void afterLoad(nextItem, nextLocation, params);
 		return { blocked: false };

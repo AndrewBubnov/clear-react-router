@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSyncExternalStore } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { createRevalidateCache } from '../../runtime/revalidateCache';
@@ -11,14 +11,14 @@ import { create } from '../../create';
 import { blockerEvaluatorRef, routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem, EMPTY_LOADER_STATE } from '../common';
 import {
-	LoaderStateItem,
+	BlockerState,
+	CacheSnapshot,
 	Flight,
+	LoaderStateItem,
 	Location,
 	RouteData,
 	RouterState,
 	ScrollMap,
-	BlockerState,
-	CacheSnapshot,
 } from '../../types';
 
 const syncCacheSnapshot = () => {};
@@ -1278,7 +1278,12 @@ describe('navigate', () => {
 			],
 		});
 		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
-		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot, createPublishRefresh(state.routeDataState));
+		navigate = createNavigate(
+			state,
+			revalidateCache,
+			syncCacheSnapshot,
+			createPublishRefresh(state.routeDataState)
+		);
 
 		await navigate({ pathname: '/a' });
 		const pending = navigate({ pathname: '/b' });
@@ -1828,6 +1833,65 @@ describe('navigate', () => {
 	});
 
 	describe('polling', () => {
+		it.each(['push', 'replace', 'blocked redirect'])(
+			'resumes one polling interval after rollback (%s)',
+			async mode => {
+				const loader = vi.fn().mockResolvedValueOnce('initial').mockResolvedValue('fresh');
+				const page = createMockRouteItem({ loader, pollingInterval: 1000 });
+				const target = createMockRouteItem({
+					path: '/target',
+					pattern: '/target',
+					loader: async () => 'target',
+					beforeLoad: ({ redirect }) => {
+						if (mode === 'blocked redirect') return redirect('/login');
+					},
+				});
+				const other = createMockRouteItem({ path: '/other', pattern: '/other' });
+				routerConfig.configure({ routes: [page, target, other] });
+				revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+				navigate = createNavigate(
+					state,
+					revalidateCache,
+					syncCacheSnapshot,
+					createPublishRefresh(state.routeDataState)
+				);
+
+				await navigate({ pathname: '/test', search: '?tab=live', state: { id: 1 } });
+				if (mode === 'blocked redirect') {
+					blockerEvaluatorRef.current = next => next.pathname === '/login';
+					try {
+						await navigate({ pathname: '/target' });
+						expect(state.blockerState.getState()).toBe('blocked');
+					} finally {
+						blockerEvaluatorRef.current = null;
+					}
+				} else {
+					const error = new DOMException('Invalid history state', 'DataCloneError');
+					vi.spyOn(state.history, mode === 'replace' ? 'replace' : 'push').mockImplementationOnce(() => {
+						throw error;
+					});
+					await expect(navigate({ pathname: '/target', replace: mode === 'replace' })).rejects.toBe(error);
+				}
+
+				expect(state.routeDataState.getState().status).toBe('active');
+				expect(loader).toHaveBeenCalledOnce();
+				await vi.advanceTimersByTimeAsync(1000);
+				expect(loader).toHaveBeenCalledTimes(2);
+				expect(loader).toHaveBeenLastCalledWith(
+					expect.objectContaining({
+						location: expect.objectContaining({ pathname: '/test', search: '?tab=live', state: { id: 1 } }),
+					})
+				);
+				expect(state.routeDataState.getState().loaderState.data).toBe('fresh');
+				await vi.advanceTimersByTimeAsync(1000);
+				expect(loader).toHaveBeenCalledTimes(3);
+				if (mode === 'blocked redirect') state.blockerState.setState('unblocked');
+				await navigate({ pathname: '/other' });
+				await vi.advanceTimersByTimeAsync(2000);
+				expect(loader).toHaveBeenCalledTimes(3);
+			}
+		);
+
 		it('updates loader data on every polling tick while the route is active', async () => {
 			const loader = vi.fn().mockResolvedValueOnce('v1').mockResolvedValue('v2');
 			const routeItem = createMockRouteItem({ loader, pollingInterval: 1000, staleTime: 500 });
