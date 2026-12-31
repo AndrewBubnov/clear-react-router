@@ -12,7 +12,9 @@ export const browserHistory: RouterHistory = {
 		window.history.pushState(state ?? null, '', url);
 	},
 	replace: (url, state) => {
-		window.history.replaceState(state ?? null, '', url);
+		const { pathname, search, hash } = window.location;
+		// The router only owns pathname + search. Keep a native anchor on a same-URL commit.
+		window.history.replaceState(state ?? null, '', url === pathname + search ? url + hash : url);
 	},
 	go: delta => {
 		window.history.go(delta);

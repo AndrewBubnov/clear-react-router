@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { browserHistory } from '../utils/history';
 import { router } from '../instance';
 import { confirmedTraversalRef } from '../config/routerConfig';
 import type { Location, RouterHistory } from '../types';
@@ -87,7 +88,11 @@ export const useNavigation = (history: RouterHistory) => {
 	}, [location.pathname, location.search, location.state, history, hasActualIndex]);
 
 	useEffect(() => {
+		const readHash = () => (history === browserHistory ? window.location.hash : '');
+		let hash = readHash();
 		const handler = async () => {
+			const previousHash = hash;
+			hash = readHash();
 			const newLocation = history.location();
 			const newUrl = urlOf(newLocation);
 			// A compensating traversal landing back on the origin is not a user
@@ -112,6 +117,19 @@ export const useNavigation = (history: RouterHistory) => {
 			const replay = confirmedTraversalRef.current;
 			confirmedTraversalRef.current = null;
 			const actualNow = history.index?.();
+			// Native anchors also emit popstate. Track the new position for blocker
+			// compensation, but leave scrolling to the browser on fragment-only moves.
+			if (
+				previousHash !== hash &&
+				!replay &&
+				committedLocation &&
+				urlOf(committedLocation) === newUrl &&
+				location.state == null &&
+				newLocation.state == null
+			) {
+				actualIndexRef.current = actualNow ?? null;
+				return;
+			}
 			const origin = actualIndexRef.current;
 			const confirmed =
 				replay !== null &&

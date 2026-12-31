@@ -84,6 +84,37 @@ const repeatedRoutes = () =>
 		{ path: '/form', element: <RepeatedFormPage /> },
 	]);
 
+describe('native browser fragments', () => {
+	it('preserves the fragment on initial commit', async () => {
+		window.history.pushState(null, '', '/docs?q=1#install');
+		render(<Router routes={createRouter([{ path: '/docs', element: <div>Docs</div> }])} />);
+		await screen.findByText('Docs');
+		expect(window.location.hash).toBe('#install');
+	});
+
+	it('leaves anchor changes to the browser but processes same-path state traversal', async () => {
+		const beforeLoad = vi.fn();
+		window.history.pushState(null, '', '/guide');
+		render(<Router routes={createRouter([{ path: '/guide', element: <div>Guide</div>, beforeLoad }])} />);
+		await screen.findByText('Guide');
+		beforeLoad.mockClear();
+		const land = (state: unknown, url: string) =>
+			act(async () => {
+				window.history.pushState(state, '', url);
+				window.dispatchEvent(new PopStateEvent('popstate', { state }));
+			});
+
+		await land(null, '/guide#example');
+		expect(beforeLoad).not.toHaveBeenCalled();
+		expect(window.location.hash).toBe('#example');
+		await land({ page: 2 }, '/guide#another');
+		expect(beforeLoad).toHaveBeenCalledOnce();
+		expect(window.history.state).toEqual({ page: 2 });
+		await land(null, '/guide#another');
+		expect(beforeLoad).toHaveBeenCalledTimes(2);
+	});
+});
+
 describe('memory history', () => {
 	beforeEach(() => {
 		window.history.pushState({}, '', '/');
