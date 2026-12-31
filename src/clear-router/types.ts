@@ -281,7 +281,8 @@ export type RouterType = {
 	runtime: {
 		navigate(
 			arg: Location & { replace?: boolean; traversalDelta?: number },
-			confirmed?: boolean
+			confirmed?: boolean,
+			searchQueue?: { seq: number }
 		): Promise<{ blocked: boolean }>;
 		/** Revalidates cached route data. Paths are route templates or concrete URLs; '*' covers every cache entry (cache-only). */
 		invalidate(pathList?: string | string[], options?: InvalidateOptions): Promise<InvalidateResult[]>;

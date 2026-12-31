@@ -15,10 +15,7 @@ type UseSearchParamsReturn = {
 		/** Absolute form: sets `param` to `value` (an array appends repeated keys). In a same-tick burst the last call wins. */
 		(param: string, value: string | string[], options?: SetSearchParamsOptions): void;
 		/** Functional form: receives the latest committed params. Use for read-modify-write intents (toggles, multi-select) — a value precomputed from a render snapshot overwrites sibling intents in a burst. */
-		(
-			param: (prevState: URLSearchParams) => URLSearchParams,
-			options?: SetSearchParamsOptions
-		): void;
+		(param: (prevState: URLSearchParams) => URLSearchParams, options?: SetSearchParamsOptions): void;
 	};
 };
 
@@ -31,10 +28,10 @@ type UseSearchParamsReturn = {
 let searchParamsChain = { seq: navigationSeqRef.current, tail: Promise.resolve() };
 
 export const useSearchParams = (): UseSearchParamsReturn => {
-	const { useRouteDataSelector, useNavigate } = router.hooks;
+	const { useRouteDataSelector } = router.hooks;
 	const location = useRouteDataSelector(state => state.location);
 	const { search = router.runtime.getHistory().location().search ?? '' } = location;
-	const navigate = useNavigate();
+	const { navigate } = router.runtime;
 
 	const searchParams = useMemo(() => new URLSearchParams(search), [search]);
 
@@ -63,7 +60,8 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 			maybeOptions?: SetSearchParamsOptions
 		) => {
 			const value = typeof param === 'string' ? (valueOrOptions as string | string[] | undefined) : undefined;
-			const options = typeof param === 'string' ? maybeOptions : (valueOrOptions as SetSearchParamsOptions | undefined);
+			const options =
+				typeof param === 'string' ? maybeOptions : (valueOrOptions as SetSearchParamsOptions | undefined);
 			// A separate navigation or reset supersedes the whole queue, even if
 			// its loader ignores abort and never settles.
 			if (searchParamsChain.seq !== navigationSeqRef.current) {
@@ -93,21 +91,14 @@ export const useSearchParams = (): UseSearchParamsReturn => {
 				// The previous chained call has committed by now, so the live store
 				// location is the right comparison basis.
 				if (
-					toCacheKey(`${live.pathname}${live.search ?? ''}`) ===
-					toCacheKey(`${live.pathname}${targetSearch}`)
+					toCacheKey(`${live.pathname}${live.search ?? ''}`) === toCacheKey(`${live.pathname}${targetSearch}`)
 				)
 					return;
-				const navigation = navigate({
-					pathname: live.pathname,
-					search: targetSearch,
-					state: live.state,
-					prevLocation: router.runtime.getLastCommittedLocation(),
-					replace: options?.replace,
-				});
-				// One accepted navigation advances the sequence synchronously once.
-				// A synchronous redirect advances it again and owns a different queue.
-				if (navigationSeqRef.current === chain.seq + 1) chain.seq = navigationSeqRef.current;
-				await navigation;
+				await navigate(
+					{ pathname: live.pathname, search: targetSearch, state: live.state, replace: options?.replace },
+					false,
+					chain
+				);
 			};
 			// A throwing updater must not poison the chain: on a rejected chain
 			// every later call would skip its runner and silently stop working.

@@ -131,7 +131,8 @@ below):
   claims them fresh.
 - **Search params** — `useSearchParams()`; every combination is a cached navigation
   (see the dedicated reference — the data-table pattern). Same-tick calls compose:
-  each builds on the previous committed search, last intent wins.
+  each builds on the previous committed search, including same-path guard redirects.
+  Redirecting to another pathname drops queued updates from the previous page.
 - **Guards & hooks** — `beforeLoad` (redirect, signal), `afterLoad`,
   `defaultBeforeLoad`, `defaultAfterLoad`, shared context via `useRouterContext`.
 - **Blocking** — `useBlocker` for dirty forms: `unblocked` → `charged` → `blocked`,

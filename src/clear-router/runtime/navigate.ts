@@ -17,7 +17,16 @@ import {
 	toError,
 	updateScrollMap,
 } from '../utils/utils';
-import { BeforeLoad, BlockedTarget, LoaderState, Location, RevalidateCache, RouteData, RouteItem, RouterState } from '../types';
+import {
+	BeforeLoad,
+	BlockedTarget,
+	LoaderState,
+	Location,
+	RevalidateCache,
+	RouteData,
+	RouteItem,
+	RouterState,
+} from '../types';
 
 export const createNavigate = (
 	routerState: RouterState,
@@ -70,8 +79,8 @@ export const createNavigate = (
 		routeItem: RouteItem | undefined,
 		nextLocation: Location,
 		replaceOnRedirect: boolean,
-		prevLocation: Location['prevLocation'],
-		confirmed: boolean
+		confirmed: boolean,
+		searchQueue?: { seq: number }
 	) => {
 		const { defaultBeforeLoad } = routerConfig;
 		// One signal per navigation: the next navigate's createSignal supersedes it.
@@ -95,12 +104,17 @@ export const createNavigate = (
 				// target is pushed (the user never saw the intermediate URL, so Back
 				// skips it), while initial load, Back/Forward and replace navigations
 				// rewrite the current entry.
+				let target: Location;
 				if (typeof redirected === 'string') {
 					const [pathname, search] = splitPathAndSearch(redirected);
-					await navigate({ pathname, search, prevLocation, replace: replaceOnRedirect }, confirmed);
-					return;
-				}
-				await navigate({ ...redirected, prevLocation, replace: replaceOnRedirect }, confirmed);
+					target = { pathname, search };
+				} else target = redirected;
+				// A guard can normalize the query. Never carry queued filters to another page.
+				await navigate(
+					{ ...target, prevLocation: nextLocation.prevLocation, replace: replaceOnRedirect },
+					confirmed,
+					encodePathname(target.pathname) === nextLocation.pathname ? searchQueue : undefined
+				);
 			};
 			try {
 				await loaderFn({ redirect, ...getPartialLoaderArgs(contextState, nextLocation, routeItem), signal });
@@ -114,8 +128,7 @@ export const createNavigate = (
 		let error = null;
 		if (defaultBeforeLoad) error = await runBeforeLoad(defaultBeforeLoad);
 		if (isStale()) return { error: null, redirectCalled };
-		if (!redirectCalled && routeItem?.beforeLoad && !error)
-			error = await runBeforeLoad(routeItem?.beforeLoad);
+		if (!redirectCalled && routeItem?.beforeLoad && !error) error = await runBeforeLoad(routeItem?.beforeLoad);
 		return { error, redirectCalled };
 	};
 
@@ -313,7 +326,8 @@ export const createNavigate = (
 
 	const navigate = async (
 		rawLocation: Location & { replace?: boolean; traversalDelta?: number },
-		confirmed = false
+		confirmed = false,
+		searchQueue?: { seq: number }
 	): Promise<{ blocked: boolean }> => {
 		// `replace`/`traversalDelta` are navigation options, not part of the
 		// stored location — strip them before the location is built.
@@ -342,6 +356,7 @@ export const createNavigate = (
 			return { blocked: true };
 		stopPolling();
 		const seq = ++navigationSeqRef.current;
+		if (searchQueue) searchQueue.seq = seq;
 		const { nextItem, params } = routeResolve(nextLocation);
 		// The history entry for this navigation is not written yet. Only a navigation
 		// that already points at the current URL (initial load, Back/Forward) or an
@@ -357,8 +372,8 @@ export const createNavigate = (
 			nextItem,
 			nextLocation,
 			replaceEntry === true || alreadyAtNextLocation,
-			prevLocation,
-			confirmed
+			confirmed,
+			searchQueue
 		);
 		// A called redirect ends this navigation even when the nested one was
 		// blocked (sequence never bumped): never run the loader past a guard

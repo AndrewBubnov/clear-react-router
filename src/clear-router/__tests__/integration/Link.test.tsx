@@ -1,21 +1,22 @@
 import { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { routerConfig } from '../../config/routerConfig';
 import {
-	Router,
-	Link,
-	useLocation,
-	useParams,
-	useLoaderState,
-	useSearchParams,
-	useRouterContext,
-	useRouteStatus,
-	useInvalidate,
-	useNavigate,
 	ElementProps,
+	Link,
 	type LinkProps,
 	type Location,
+	resetRouterState,
+	Router,
+	useInvalidate,
+	useLoaderState,
+	useLocation,
+	useNavigate,
+	useParams,
+	useRouterContext,
+	useRouteStatus,
+	useSearchParams,
 } from '../../index';
 import { createRouter } from '../../creators/createRouter';
 import { resetLinkParamsWarnings } from '../../utils/warnLinkParams';
@@ -652,7 +653,11 @@ describe('Link component', () => {
 
 		it.each(['https://example.com/x', '//example.com/x'])('leaves external links to the browser: %s', async to => {
 			const beforeNavigate = vi.fn();
-			render(<Link to={to} beforeNavigate={beforeNavigate}>External</Link>);
+			render(
+				<Link to={to} beforeNavigate={beforeNavigate}>
+					External
+				</Link>
+			);
 			const link = screen.getByText('External');
 			const event = new MouseEvent('click', { bubbles: true, cancelable: true });
 			// Suppress jsdom navigation after React has handled the click.
@@ -766,341 +771,343 @@ describe('Link component', () => {
 					{ timeout: 5000 }
 				);
 
-			screen.getByRole('link', { name: /guarded link/i }).click();
-			await waitFor(
-				() => {
-					expect(beforeNavigate).toHaveBeenCalled();
-				},
-				{ timeout: 3000 }
-			);
-		},
-		TEST_TIMEOUT
-	);
-});
-
-describe('prefetch', () => {
-	it(
-		'hover uses the prefetch strategy current at hover time',
-		async () => {
-			// Regression: Link pinned routerConfig.defaultPrefetch at render time while Router
-			// writes it in a layout effect, so a changed default (device default on mount,
-			// settings toggle later) stayed stale in hover closures until the next re-render.
-			const loader = vi.fn(async () => 'about data');
-			const hoverRoutes = createRouter([
-				{
-					path: '/',
-					element: (
-						<div>
-							<h3>Hover Home</h3>
-							<Link to="/about" hoverPrefetchDelay={10}>
-								<span>About Hover</span>
-							</Link>
-						</div>
-					),
-				},
-				{ path: '/about', element: <div>About Page</div>, loader },
-				{ path: '*', element: <div>Not Found</div> },
-			]);
-			render(<Router routes={hoverRoutes} />);
-			await waitFor(
-				() => {
-					expect(screen.getByText('Hover Home')).toBeInTheDocument();
-				},
-				{ timeout: 5000 }
-			);
-
-			try {
-				// Flip the default without re-rendering: hover must honor it anyway.
-				routerConfig.configure({ defaultPrefetch: 'none' });
-				fireEvent.mouseEnter(screen.getByText('About Hover'));
-				await sleep(100);
-				expect(loader).not.toHaveBeenCalled();
-
-				routerConfig.configure({ defaultPrefetch: 'hover' });
-				fireEvent.mouseEnter(screen.getByText('About Hover'));
+				screen.getByRole('link', { name: /guarded link/i }).click();
 				await waitFor(
 					() => {
-						expect(loader).toHaveBeenCalledTimes(1);
-					},
-					{ timeout: 5000 }
-				);
-			} finally {
-				routerConfig.configure({ defaultPrefetch: 'hover' });
-			}
-		},
-		TEST_TIMEOUT
-	);
-
-	it(
-		'a user-provided onMouseEnter does not disable hover prefetch',
-		async () => {
-			const loader = vi.fn(async () => 'shadow data');
-			const onMouseEnter = vi.fn();
-			// Unique target path: the runtime is a per-file singleton whose loaderMap
-			// outlives tests, and a previous test's prefetch entry ('/about' etc.)
-			// carries a 30s prefetch grace — it would mask this loader entirely.
-			const hoverRoutes = createRouter([
-				{
-					path: '/',
-					element: (
-						<div>
-							<h3>Hover Home</h3>
-							<Link to="/shadow-hover-target" hoverPrefetchDelay={10} onMouseEnter={onMouseEnter}>
-								<span>Shadow Hover</span>
-							</Link>
-						</div>
-					),
-				},
-				{ path: '/shadow-hover-target', element: <div>Shadow Page</div>, loader },
-				{ path: '*', element: <div>Not Found</div> },
-			]);
-			render(<Router routes={hoverRoutes} />);
-			await waitFor(
-				() => {
-					expect(screen.getByText('Hover Home')).toBeInTheDocument();
-				},
-				{ timeout: 5000 }
-			);
-
-			try {
-				routerConfig.configure({ defaultPrefetch: 'hover' });
-				fireEvent.mouseEnter(screen.getByText('Shadow Hover'));
-				await waitFor(
-					() => {
-						expect(loader).toHaveBeenCalledTimes(1);
-					},
-					{ timeout: 5000 }
-				);
-				expect(onMouseEnter).toHaveBeenCalled();
-			} finally {
-				routerConfig.configure({ defaultPrefetch: 'hover' });
-			}
-		},
-		TEST_TIMEOUT
-	);
-
-	it(
-		'hoverPrefetchDelay={0} prefetches immediately on hover',
-		async () => {
-			// Unique target path: a previous test's prefetch entry would still
-			// be inside its 30s grace and mask this loader.
-			const loader = vi.fn(async () => 'zero delay data');
-			const zeroRoutes = createRouter([
-				{
-					path: '/',
-					element: (
-						<div>
-							<h3>Zero Home</h3>
-							<Link to="/hover-zero-target" hoverPrefetchDelay={0}>
-								<span>Zero Hover</span>
-							</Link>
-						</div>
-					),
-				},
-				{ path: '/hover-zero-target', element: <div>Zero Page</div>, loader },
-				{ path: '*', element: <div>Not Found</div> },
-			]);
-			render(<Router routes={zeroRoutes} />);
-			await screen.findByText('Zero Home');
-
-			try {
-				routerConfig.configure({ defaultPrefetch: 'hover', defaultHoverPrefetchDelay: 150 });
-				const link = screen.getByText('Zero Hover');
-
-				// Leaving before the (zero) timer fires still cancels the warmup.
-				fireEvent.mouseEnter(link);
-				fireEvent.mouseLeave(link);
-				await sleep(100);
-				expect(loader).not.toHaveBeenCalled();
-
-				// Staying hovered prefetches at once — 0 means instant, not off.
-				fireEvent.mouseEnter(link);
-				await waitFor(
-					() => {
-						expect(loader).toHaveBeenCalledTimes(1);
+						expect(beforeNavigate).toHaveBeenCalled();
 					},
 					{ timeout: 3000 }
 				);
-			} finally {
-				routerConfig.configure({ defaultPrefetch: 'hover', defaultHoverPrefetchDelay: 150 });
-			}
-		},
-		TEST_TIMEOUT
-	);
+			},
+			TEST_TIMEOUT
+		);
+	});
 
-	it(
-		'render prefetch warms the cache with the link state',
-		async () => {
-			// Unique target path: a previous test's prefetch entry for the same
-			// path would still be inside its 30s grace and mask this loader.
-			const seenByGuard: unknown[] = [];
-			const seenByLoader: unknown[] = [];
-			const beforeLoad = vi.fn(async ({ location }: { location: Location }) => {
-				seenByGuard.push(location.state);
-			});
-			const loader = vi.fn(async ({ location }: { location: Location }) => {
-				seenByLoader.push(location.state);
-				return typeof location.state === 'string' ? location.state : 'no-state';
-			});
-			const StateTarget = () => {
-				const { data } = useLoaderState<string>();
-				return <div>State target: {data ?? 'none'}</div>;
-			};
-			const stateRoutes = createRouter([
-				{
-					path: '/',
-					element: (
-						<div>
-							<h3>State Home</h3>
-							<Link to="/state-render-target" state="draft" prefetch="render">
-								<span>Edit Render</span>
-							</Link>
-						</div>
-					),
-				},
-				{ path: '/state-render-target', element: <StateTarget />, loader, beforeLoad },
-				{ path: '*', element: <div>Not Found</div> },
-			]);
-			render(<Router routes={stateRoutes} />);
-			await screen.findByText('State Home');
-
-			await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
-			expect(seenByGuard).toEqual(['draft']);
-			expect(seenByLoader).toEqual(['draft']);
-
-			// Navigation inside the prefetch grace reuses the warmed entry —
-			// the data must be the draft variant the prefetch actually ran.
-			fireEvent.click(screen.getByText('Edit Render'));
-			await screen.findByText('State target: draft');
-			expect(loader).toHaveBeenCalledTimes(1);
-		},
-		TEST_TIMEOUT
-	);
-
-	it(
-		'viewport prefetch warms the cache with the link state',
-		async () => {
-			const seenByLoader: unknown[] = [];
-			const loader = vi.fn(async ({ location }: { location: Location }) => {
-				seenByLoader.push(location.state);
-				return typeof location.state === 'string' ? location.state : 'no-state';
-			});
-			const StateTarget = () => {
-				const { data } = useLoaderState<string>();
-				return <div>State target: {data ?? 'none'}</div>;
-			};
-			const stateRoutes = createRouter([
-				{
-					path: '/',
-					element: (
-						<div>
-							<h3>State Home</h3>
-							<Link to="/state-viewport-target" state="draft" prefetch="viewport">
-								<span>Edit Viewport</span>
-							</Link>
-						</div>
-					),
-				},
-				{ path: '/state-viewport-target', element: <StateTarget />, loader },
-				{ path: '*', element: <div>Not Found</div> },
-			]);
-
-			// jsdom has no IntersectionObserver; report the link visible on observe.
-			class VisibleObserver {
-				constructor(private callback: IntersectionObserverCallback) {}
-				observe() {
-					this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
-				}
-				unobserve() {}
-				disconnect() {}
-				takeRecords() {
-					return [];
-				}
-			}
-			vi.stubGlobal('IntersectionObserver', VisibleObserver);
-			try {
-				render(<Router routes={stateRoutes} />);
-				await screen.findByText('State Home');
-
+	describe('prefetch', () => {
+		it(
+			'hover uses the prefetch strategy current at hover time',
+			async () => {
+				// Regression: Link pinned routerConfig.defaultPrefetch at render time while Router
+				// writes it in a layout effect, so a changed default (device default on mount,
+				// settings toggle later) stayed stale in hover closures until the next re-render.
+				const loader = vi.fn(async () => 'about data');
+				const hoverRoutes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<h3>Hover Home</h3>
+								<Link to="/about" hoverPrefetchDelay={10}>
+									<span>About Hover</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/about', element: <div>About Page</div>, loader },
+					{ path: '*', element: <div>Not Found</div> },
+				]);
+				render(<Router routes={hoverRoutes} />);
 				await waitFor(
 					() => {
-						expect(loader).toHaveBeenCalledTimes(1);
+						expect(screen.getByText('Hover Home')).toBeInTheDocument();
 					},
 					{ timeout: 5000 }
 				);
+
+				try {
+					// Flip the default without re-rendering: hover must honor it anyway.
+					routerConfig.configure({ defaultPrefetch: 'none' });
+					fireEvent.mouseEnter(screen.getByText('About Hover'));
+					await sleep(100);
+					expect(loader).not.toHaveBeenCalled();
+
+					routerConfig.configure({ defaultPrefetch: 'hover' });
+					fireEvent.mouseEnter(screen.getByText('About Hover'));
+					await waitFor(
+						() => {
+							expect(loader).toHaveBeenCalledTimes(1);
+						},
+						{ timeout: 5000 }
+					);
+				} finally {
+					routerConfig.configure({ defaultPrefetch: 'hover' });
+				}
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
+			'a user-provided onMouseEnter does not disable hover prefetch',
+			async () => {
+				const loader = vi.fn(async () => 'shadow data');
+				const onMouseEnter = vi.fn();
+				// Unique target path: the runtime is a per-file singleton whose loaderMap
+				// outlives tests, and a previous test's prefetch entry ('/about' etc.)
+				// carries a 30s prefetch grace — it would mask this loader entirely.
+				const hoverRoutes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<h3>Hover Home</h3>
+								<Link to="/shadow-hover-target" hoverPrefetchDelay={10} onMouseEnter={onMouseEnter}>
+									<span>Shadow Hover</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/shadow-hover-target', element: <div>Shadow Page</div>, loader },
+					{ path: '*', element: <div>Not Found</div> },
+				]);
+				render(<Router routes={hoverRoutes} />);
+				await waitFor(
+					() => {
+						expect(screen.getByText('Hover Home')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+
+				try {
+					routerConfig.configure({ defaultPrefetch: 'hover' });
+					fireEvent.mouseEnter(screen.getByText('Shadow Hover'));
+					await waitFor(
+						() => {
+							expect(loader).toHaveBeenCalledTimes(1);
+						},
+						{ timeout: 5000 }
+					);
+					expect(onMouseEnter).toHaveBeenCalled();
+				} finally {
+					routerConfig.configure({ defaultPrefetch: 'hover' });
+				}
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
+			'hoverPrefetchDelay={0} prefetches immediately on hover',
+			async () => {
+				// Unique target path: a previous test's prefetch entry would still
+				// be inside its 30s grace and mask this loader.
+				const loader = vi.fn(async () => 'zero delay data');
+				const zeroRoutes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<h3>Zero Home</h3>
+								<Link to="/hover-zero-target" hoverPrefetchDelay={0}>
+									<span>Zero Hover</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/hover-zero-target', element: <div>Zero Page</div>, loader },
+					{ path: '*', element: <div>Not Found</div> },
+				]);
+				render(<Router routes={zeroRoutes} />);
+				await screen.findByText('Zero Home');
+
+				try {
+					routerConfig.configure({ defaultPrefetch: 'hover', defaultHoverPrefetchDelay: 150 });
+					const link = screen.getByText('Zero Hover');
+
+					// Leaving before the (zero) timer fires still cancels the warmup.
+					fireEvent.mouseEnter(link);
+					fireEvent.mouseLeave(link);
+					await sleep(100);
+					expect(loader).not.toHaveBeenCalled();
+
+					// Staying hovered prefetches at once — 0 means instant, not off.
+					fireEvent.mouseEnter(link);
+					await waitFor(
+						() => {
+							expect(loader).toHaveBeenCalledTimes(1);
+						},
+						{ timeout: 3000 }
+					);
+				} finally {
+					routerConfig.configure({ defaultPrefetch: 'hover', defaultHoverPrefetchDelay: 150 });
+				}
+			},
+			TEST_TIMEOUT
+		);
+
+		it(
+			'render prefetch warms the cache with the link state',
+			async () => {
+				// Unique target path: a previous test's prefetch entry for the same
+				// path would still be inside its 30s grace and mask this loader.
+				const seenByGuard: unknown[] = [];
+				const seenByLoader: unknown[] = [];
+				const beforeLoad = vi.fn(async ({ location }: { location: Location }) => {
+					seenByGuard.push(location.state);
+				});
+				const loader = vi.fn(async ({ location }: { location: Location }) => {
+					seenByLoader.push(location.state);
+					return typeof location.state === 'string' ? location.state : 'no-state';
+				});
+				const StateTarget = () => {
+					const { data } = useLoaderState<string>();
+					return <div>State target: {data ?? 'none'}</div>;
+				};
+				const stateRoutes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<h3>State Home</h3>
+								<Link to="/state-render-target" state="draft" prefetch="render">
+									<span>Edit Render</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/state-render-target', element: <StateTarget />, loader, beforeLoad },
+					{ path: '*', element: <div>Not Found</div> },
+				]);
+				render(<Router routes={stateRoutes} />);
+				await screen.findByText('State Home');
+
+				await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+				expect(seenByGuard).toEqual(['draft']);
 				expect(seenByLoader).toEqual(['draft']);
 
-				fireEvent.click(screen.getByText('Edit Viewport'));
+				// Navigation inside the prefetch grace reuses the warmed entry —
+				// the data must be the draft variant the prefetch actually ran.
+				fireEvent.click(screen.getByText('Edit Render'));
 				await screen.findByText('State target: draft');
 				expect(loader).toHaveBeenCalledTimes(1);
-			} finally {
-				vi.unstubAllGlobals();
-			}
-		},
-		TEST_TIMEOUT
-	);
-});
+			},
+			TEST_TIMEOUT
+		);
 
-describe('path params', () => {
-	it(
-		'builds href and navigates from path template and params',
-		async () => {
-			const userRoutes = createRouter([
-				{
-					path: '/',
-					element: (
-						<div>
-							<h3>Path Home</h3>
-							<Link path="/user/:id" params={{ id: '42' }}>
-								<span>To user</span>
-							</Link>
-						</div>
-					),
-				},
-				{ path: '/user/:id', element: <ParamsDisplay /> },
-				{ path: '*', element: <div>Not Found</div> },
-			]);
-			render(<Router routes={userRoutes} />);
-			await waitFor(
-				() => {
-					expect(screen.getByText('Path Home')).toBeInTheDocument();
-				},
-				{ timeout: 5000 }
-			);
+		it(
+			'viewport prefetch warms the cache with the link state',
+			async () => {
+				const seenByLoader: unknown[] = [];
+				const loader = vi.fn(async ({ location }: { location: Location }) => {
+					seenByLoader.push(location.state);
+					return typeof location.state === 'string' ? location.state : 'no-state';
+				});
+				const StateTarget = () => {
+					const { data } = useLoaderState<string>();
+					return <div>State target: {data ?? 'none'}</div>;
+				};
+				const stateRoutes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<h3>State Home</h3>
+								<Link to="/state-viewport-target" state="draft" prefetch="viewport">
+									<span>Edit Viewport</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/state-viewport-target', element: <StateTarget />, loader },
+					{ path: '*', element: <div>Not Found</div> },
+				]);
 
-			const link = screen.getByRole('link', { name: /to user/i });
-			expect(link).toHaveAttribute('href', '/user/42');
-			link.click();
-			await waitFor(
-				() => {
-					expect(screen.getByTestId('params')).toHaveTextContent('{"id":"42"}');
-				},
-				{ timeout: 5000 }
-			);
-		},
-		TEST_TIMEOUT
-	);
+				// jsdom has no IntersectionObserver; report the link visible on observe.
+				class VisibleObserver {
+					constructor(private callback: IntersectionObserverCallback) {}
+					observe() {
+						this.callback(
+							[{ isIntersecting: true } as IntersectionObserverEntry],
+							this as unknown as IntersectionObserver
+						);
+					}
+					unobserve() {}
+					disconnect() {}
+					takeRecords() {
+						return [];
+					}
+				}
+				vi.stubGlobal('IntersectionObserver', VisibleObserver);
+				try {
+					render(<Router routes={stateRoutes} />);
+					await screen.findByText('State Home');
 
-	it('ignores to entirely — including its query — when path is given', () => {
-		// The types forbid passing both (see components.check.ts); the cast
-		// simulates an untyped (JS) consumer. `path` wins wholesale: the
-		// query embedded in `to` must not leak into the href, while an
-		// explicit `search` prop still applies.
-		const bothProps = ({ path: '/form', to: '/a?foo=1', 'data-testid': 'both-link' }) as unknown as LinkProps;
-		const view = render(<Link {...bothProps}>Both</Link>);
-		expect(screen.getByTestId('both-link')).toHaveAttribute('href', '/form');
+					await waitFor(
+						() => {
+							expect(loader).toHaveBeenCalledTimes(1);
+						},
+						{ timeout: 5000 }
+					);
+					expect(seenByLoader).toEqual(['draft']);
 
-		const bothPropsWithSearch = ({
-			path: '/form',
-			to: '/a?foo=1',
-			search: '?bar=2',
-			'data-testid': 'both-link',
-		}) as unknown as LinkProps;
-		view.rerender(<Link {...bothPropsWithSearch}>Both</Link>);
-		expect(screen.getByTestId('both-link')).toHaveAttribute('href', '/form?bar=2');
+					fireEvent.click(screen.getByText('Edit Viewport'));
+					await screen.findByText('State target: draft');
+					expect(loader).toHaveBeenCalledTimes(1);
+				} finally {
+					vi.unstubAllGlobals();
+				}
+			},
+			TEST_TIMEOUT
+		);
 	});
 
-});
+	describe('path params', () => {
+		it(
+			'builds href and navigates from path template and params',
+			async () => {
+				const userRoutes = createRouter([
+					{
+						path: '/',
+						element: (
+							<div>
+								<h3>Path Home</h3>
+								<Link path="/user/:id" params={{ id: '42' }}>
+									<span>To user</span>
+								</Link>
+							</div>
+						),
+					},
+					{ path: '/user/:id', element: <ParamsDisplay /> },
+					{ path: '*', element: <div>Not Found</div> },
+				]);
+				render(<Router routes={userRoutes} />);
+				await waitFor(
+					() => {
+						expect(screen.getByText('Path Home')).toBeInTheDocument();
+					},
+					{ timeout: 5000 }
+				);
+
+				const link = screen.getByRole('link', { name: /to user/i });
+				expect(link).toHaveAttribute('href', '/user/42');
+				link.click();
+				await waitFor(
+					() => {
+						expect(screen.getByTestId('params')).toHaveTextContent('{"id":"42"}');
+					},
+					{ timeout: 5000 }
+				);
+			},
+			TEST_TIMEOUT
+		);
+
+		it('ignores to entirely — including its query — when path is given', () => {
+			// The types forbid passing both (see components.check.ts); the cast
+			// simulates an untyped (JS) consumer. `path` wins wholesale: the
+			// query embedded in `to` must not leak into the href, while an
+			// explicit `search` prop still applies.
+			const bothProps = { 'path': '/form', 'to': '/a?foo=1', 'data-testid': 'both-link' } as unknown as LinkProps;
+			const view = render(<Link {...bothProps}>Both</Link>);
+			expect(screen.getByTestId('both-link')).toHaveAttribute('href', '/form');
+
+			const bothPropsWithSearch = {
+				'path': '/form',
+				'to': '/a?foo=1',
+				'search': '?bar=2',
+				'data-testid': 'both-link',
+			} as unknown as LinkProps;
+			view.rerender(<Link {...bothPropsWithSearch}>Both</Link>);
+			expect(screen.getByTestId('both-link')).toHaveAttribute('href', '/form?bar=2');
+		});
+	});
 });
 
 describe('params without path', () => {
@@ -1111,7 +1118,12 @@ describe('params without path', () => {
 		// The types already forbid params with `to` (params?: never); the cast
 		// simulates an untyped (JS) consumer — the runtime guard is for them.
 		const badProps = (userId: string) =>
-			({ to: '/users/:userId', params: { userId }, children: 'Bad', 'data-testid': 'bad-link' }) as unknown as LinkProps;
+			({
+				'to': '/users/:userId',
+				'params': { userId },
+				'children': 'Bad',
+				'data-testid': 'bad-link',
+			}) as unknown as LinkProps;
 
 		const view = render(<Link {...badProps('7')} />);
 
@@ -1247,6 +1259,36 @@ describe('hooks', () => {
 	});
 
 	describe('useSearchParams', () => {
+		it.each(['sync', 'async'])('keeps queued search updates after same-path guard redirects (%s)', async mode => {
+			resetRouterState();
+			function List() {
+				const { setSearchParams } = useSearchParams();
+				const filter = () => {
+					setSearchParams(() => new URLSearchParams('a=1'));
+					setSearchParams('b', '2');
+				};
+				return <button onClick={filter}>Filter</button>;
+			}
+			const routes = createRouter([
+				{
+					path: '/list',
+					element: <List />,
+					beforeLoad: async ({ location, redirect }) => {
+						const params = new URLSearchParams(location.search);
+						if (params.has('v')) return;
+						if (mode === 'async') await Promise.resolve();
+						params.set('v', 'list');
+						return redirect(`${location.pathname}?${params}`);
+					},
+				},
+			]);
+			window.history.pushState({}, '', '/list?v=list');
+			render(<Router routes={routes} />);
+			const filter = await screen.findByText('Filter');
+			await act(async () => filter.click());
+			expect(window.location.search).toBe('?a=1&v=list&b=2');
+		});
+
 		it('drops sibling search updates when a guard redirects the first one', async () => {
 			function Toolbar() {
 				const { setSearchParams } = useSearchParams();

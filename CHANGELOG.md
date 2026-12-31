@@ -3,6 +3,13 @@
 Notable changes to `clear-react-router`. This file starts at 3.0.0 — earlier
 history lives in the git log and the GitHub release notes.
 
+## 4.0.4
+
+### Fixed
+
+- Queued `setSearchParams` calls now compose with the query committed by a same-path
+  guard redirect. Redirects to another pathname still discard the old page's updates.
+
 ## 4.0.3
 
 ### Fixed
