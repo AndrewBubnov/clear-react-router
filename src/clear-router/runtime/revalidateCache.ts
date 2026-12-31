@@ -98,21 +98,11 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 		if (loaderMap.size <= routerConfig.maxCacheSize) return;
 		const { pathname, search = '' } = routeDataState.getState().location;
 		const currentPath = toCacheKey(`${pathname}${search}`);
-		let oldestKey: string | undefined;
-		for (const key of loaderMap.keys()) {
-			if (key !== currentPath) {
-				oldestKey = key;
-				break;
-			}
-		}
-		if (oldestKey) {
-			// A pending GC timer of the evicted entry must not fire later and
-			// delete whatever (possibly fresh) entry is then stored under the
-			// same path.
-			const item = loaderMap.get(oldestKey);
-			if (item?.gcTimeout) window.clearTimeout(item.gcTimeout);
-			loaderMap.delete(oldestKey);
-			syncCacheSnapshot();
+		for (const [key, entry] of loaderMap) {
+			if (key === currentPath) continue;
+			clearGc(entry);
+			loaderMap.delete(key);
+			if (loaderMap.size <= routerConfig.maxCacheSize) break;
 		}
 	};
 	const moveItemToLastPosition = (path: string) => {

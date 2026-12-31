@@ -1192,6 +1192,16 @@ describe('navigate', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it('trims all excess LRU entries on the next write after lowering maxCacheSize', async () => {
+		const routeItem = createMockRouteItem({ loader: async () => 'data' });
+		const refresh = createRevalidateCache(state, syncCacheSnapshot);
+		const warm = (pathname: string) => refresh({ routeItem, location: { pathname }, reason: 'prefetch' });
+		for (const path of ['/', '/a', '/b', '/c']) await warm(path);
+		routerConfig.configure({ maxCacheSize: 3 });
+		await warm('/d');
+		expect([...state.loaderMap.keys()]).toEqual(['/', '/c', '/d']);
+	});
+
 	it('a stale GC timer does not delete a re-created entry', async () => {
 		const loaderA = vi.fn().mockResolvedValue('a');
 		const loaderB = vi.fn().mockResolvedValue('b');
