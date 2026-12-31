@@ -54,7 +54,8 @@ export const Router = ({
 
 	const isError = status === 'error';
 	const isLoading = status === 'pending';
-	const loadingContent = isLoading && !isError && !keepsPreviousData;
+	// `pending` already excludes `error` — no second check needed.
+	const loadingContent = isLoading && !keepsPreviousData;
 	const error = useRouteDataSelector(state => state.loaderState?.loaderError ?? state.loaderState?.beforeLoadError);
 
 	useSetRouterConfig({

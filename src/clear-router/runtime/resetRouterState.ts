@@ -1,7 +1,6 @@
 import { routerConfig } from '../config/routerConfig';
 import type { Location, RouterState } from '../types';
 import { resetMissedInvalidationWarnings } from './invalidate';
-import { navigationSeqRef } from './publish';
 
 // Returns every store to its pristine initial value and cancels in-flight
 // work (polling, loader flights, the pending navigation) so nothing started
@@ -29,8 +28,10 @@ export const createResetRouterState =
 	state.lastCommittedLocation = undefined;
 	state.cacheSnapshotState.setState([]);
 	resetMissedInvalidationWarnings();
+	// The navigation sequence is bumped exactly once, by cancelWork() below
+	// (navigate.cancelInFlight supersedes the pending navigation) — a second
+	// increment here would be the leftover of the old dual-counter scheme.
 	routerConfig.resetGeneration++;
-	navigationSeqRef.current++;
 	syncCacheSnapshot();
 	cancelWork();
 };

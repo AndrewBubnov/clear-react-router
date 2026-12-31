@@ -35,20 +35,21 @@ const parseClientRouteItem = (
 				'Move the loader to the leaf; the layout can read its data via useLoaderState or context.'
 		);
 	}
-	const preloadElement = isLazy(el.element)
-		? createLazyComponent(el.element.importFn, el.fallback).preloadElement
-		: undefined;
+	// One factory call per lazy element: Component and preloadElement come
+	// from the same wrapper (calling twice built two lazy components over
+	// one importFn — preloading warmed one, rendering used the other).
+	const lazyElement = isLazy(el.element) ? createLazyComponent(el.element.importFn, el.fallback) : undefined;
 	const layouts = el.layout ? [...inheritedLayouts, el.layout] : inheritedLayouts;
 	const externalCache = el.externalCache ?? inheritedExternalCache;
 	const currentRoute: RouteItem = {
 		...el,
 		externalCache,
 		pattern,
-		element: resolve(el.element, el.fallback),
+		element: lazyElement ? lazyElement.Component : el.element,
 		// Parse boundary: the declared contract type was checked on the client item;
 		// resolve() only swaps a lazy component in.
 		errorElement: resolve(el.errorElement, el.fallback) as RouteItem['errorElement'],
-		preloadElement,
+		preloadElement: lazyElement?.preloadElement,
 		layouts,
 	};
 
