@@ -1,7 +1,7 @@
 import { createIsCacheItemFresh } from '../utils/isCacheItemFresh';
 import { getPartialLoaderArgs, sleep, toCacheKey, toError } from '../utils/utils';
 import { routerConfig } from '../config/routerConfig';
-import { LoadingPromise, Retry, RevalidateCacheArgs, RouteItem, RouterState } from '../types';
+import { Flight, LoadingPromise, Retry, RevalidateCacheArgs, RouteItem, RouterState } from '../types';
 
 const PRELOAD_STALE_TIME = 30_000;
 
@@ -25,23 +25,55 @@ const getRetry = (routeItem: RouteItem | undefined) => {
 	};
 };
 
+/** What to do when a run arrives for a path that already has a flight:
+ * `ride` await the existing promise and return its outcome; `takeover`
+ * abort/evict the existing flight and start a fresh one; `ride-navigation`
+ * is the special case below (`navigation` over a live `prefetch`). */
+type ExistingFlightAction = 'ride' | 'takeover' | 'ride-navigation-over-prefetch';
+
+const decideExistingFlight = (
+	existing: Flight,
+	reason: RevalidateCacheArgs['reason'],
+	hasSignal: boolean
+): ExistingFlightAction => {
+	const ownerWasAborted = existing.signal.aborted;
+	// A prefetch is never a superseder: it rides any live flight.
+	if (reason === 'prefetch') return 'ride';
+	// A navigation may ride another navigation's flight (the supersede chain
+	// aborts both together), but never a prefetch flight: its external signal
+	// can be aborted by a third party at any moment without superseding the
+	// navigation, which would commit empty data. The exception: ride a LIVE
+	// prefetch — the click usually lands on data already being fetched; a
+	// null ride (owner aborted after all) falls through to a fresh flight.
+	// A caller WITH a signal and no explicit reason is a real navigation
+	// (the headless shape) — it takes over rather than riding (pre-refactor
+	// owner check: AbortController-owned flights were take-overable).
+	if (existing.reason === 'prefetch') {
+		if (ownerWasAborted) return 'takeover';
+		if (hasSignal && reason === undefined && existing.controller) return 'takeover';
+		return 'ride-navigation-over-prefetch';
+	}
+	// Navigation vs navigation/invalidate: take over when the existing flight
+	// is abortable by us (it owns its controller — a prefetch flight) or its
+	// signal already fired; otherwise ride it.
+	const canTakeOver = hasSignal && !!existing.controller;
+	return canTakeOver || ownerWasAborted ? 'takeover' : 'ride';
+};
+
 export const createRevalidateCache = (routerState: RouterState, syncCacheSnapshot: () => void) => {
-	const { loaderMap, loadingPromises, contextState, routeDataState } = routerState;
-	const flightOwners = new Map<string, AbortController | AbortSignal>();
-	const flightReasons = new Map<string, RevalidateCacheArgs['reason']>();
+	const { loaderMap, flights, contextState, routeDataState } = routerState;
 	let generation = 0;
 
-	// Reset path: abort flights this closure owns and invalidate every token
-	// captured before the reset, so a late completion cannot write into the
-	// cleared cache. External signals stay un-aborted (not ours to cancel);
-	// clearing the owner map already discards their results via isOwner().
+	// Reset path: abort flights this closure owns and invalidate every flight
+	// record captured before the reset, so a late completion cannot write into
+	// the cleared cache. External signals stay un-aborted (not ours to cancel);
+	// clearing the map already discards their results via isOwner().
 	const cancelFlights = () => {
 		generation++;
-		for (const owner of flightOwners.values()) {
-			if (owner instanceof AbortController) owner.abort();
+		for (const flight of flights.values()) {
+			flight.controller?.abort();
 		}
-		flightOwners.clear();
-		flightReasons.clear();
+		flights.clear();
 	};
 
 	const evict = () => {
@@ -99,24 +131,12 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 		const { pathname, search = '' } = location;
 		const path = toCacheKey(`${pathname}${search}`);
 
-		if (loadingPromises.has(path)) {
-			const owner = flightOwners.get(path);
-			const ownerWasAborted = owner instanceof AbortController ? owner.signal.aborted : owner?.aborted;
-			// A navigation may ride another navigation's flight (the supersede
-			// chain aborts both together), but never a prefetch flight: its external
-			// signal can be aborted by a third party at any moment without
-			// superseding the navigation, which would commit empty data.
-			const canRide = reason === 'prefetch' || flightReasons.get(path) !== 'prefetch';
-			// A prefetch is never a superseder: it rides or, when nothing live is
-			// running, starts its own flight.
-			const canTakeOver = reason !== 'prefetch' && !!signal && owner instanceof AbortController;
-			// Exception to the take-over rule: a navigation to the same target rides a
-			// live prefetch flight — the click usually lands on data already being
-			// fetched. A null ride (the prefetch was aborted by its owner after all)
-			// falls through to a fresh flight with the navigation's own signal.
-			if (reason === 'navigation' && flightReasons.get(path) === 'prefetch' && !ownerWasAborted) {
+		const existing = flights.get(path);
+		if (existing) {
+			const action = decideExistingFlight(existing, reason, !!signal);
+			if (action === 'ride-navigation-over-prefetch') {
 				moveItemToLastPosition(path);
-				const ridden = await loadingPromises.get(path);
+				const ridden = await existing.promise;
 				if (ridden) {
 					// Same demotion as visiting a settled prefetch entry — but only for
 					// a rider that actually lands: a superseded rider (signal aborted
@@ -136,15 +156,13 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				// rider may fall through to its own flight — a superseded or reset
 				// rider must not start loading again under the new generation.
 				if (signal?.aborted || gen !== generation) return null;
-			} else if (canTakeOver || ownerWasAborted || !canRide) {
-				if (owner instanceof AbortController) owner.abort();
-				loadingPromises.delete(path);
-				flightOwners.delete(path);
-				flightReasons.delete(path);
+			} else if (action === 'takeover') {
+				existing.controller?.abort();
+				flights.delete(path);
 				syncCacheSnapshot();
 			} else {
 				moveItemToLastPosition(path);
-				return loadingPromises.get(path);
+				return existing.promise;
 			}
 		}
 
@@ -165,12 +183,14 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 
 		const promise: LoadingPromise = (async (): LoadingPromise => {
 			if (!routeItem?.loader) return;
-			const prefetchController = signal ? null : new AbortController();
-			const effectiveSignal = signal ?? prefetchController!.signal;
-			const ownerToken: AbortController | AbortSignal = prefetchController ?? signal!;
-			flightOwners.set(path, ownerToken);
-			flightReasons.set(path, reason);
-			const isOwner = () => flightOwners.get(path) === ownerToken;
+			// The flight record is registered BEFORE the loader runs (synchronous
+			// invocation is load-bearing — prefetch-supersede tests depend on it),
+			// so ownership is by record identity from the first line.
+			const controller = signal ? undefined : new AbortController();
+			const effectiveSignal = signal ?? controller!.signal;
+			const flight: Flight = { promise: undefined as unknown as LoadingPromise, reason, signal: effectiveSignal, controller };
+			flights.set(path, flight);
+			const isOwner = () => flights.get(path) === flight;
 			try {
 				let loaderResult: Promise<unknown> | unknown;
 				try {
@@ -182,7 +202,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				} catch (error) {
 					// A non-async loader may throw before returning a promise. Convert that
 					// into a rejection so this async flight suspends once, letting the
-					// caller register loadingPromises before catch/finally cleanup runs.
+					// caller register the flight promise before catch/finally cleanup runs.
 					loaderResult = Promise.reject(error);
 				}
 				const result = await loaderResult;
@@ -245,16 +265,14 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				}
 				if (retry && retry.count > retried && shouldRetry) {
 					if (isOwner()) {
-						loadingPromises.delete(path);
-						flightOwners.delete(path);
-						flightReasons.delete(path);
+						flights.delete(path);
 					}
 					if (retry.delay) {
 						await sleep(retry.delay, effectiveSignal);
 						if (effectiveSignal.aborted) return null;
 					}
 					// A bare `return promise` runs the finally synchronously and wipes this retry
-					// flight's owner entries (both share the owner token) — the retry's result
+					// flight's owner record (both share the record) — the retry's result
 					// would then be discarded as 'not owner'. Await keeps the finally after the chain.
 					return await revalidateCache({ routeItem, location, signal, force, reason }, retried + 1, gen);
 				} else {
@@ -262,15 +280,15 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 				}
 			} finally {
 				if (isOwner()) {
-					loadingPromises.delete(path);
-					flightOwners.delete(path);
-					flightReasons.delete(path);
+					flights.delete(path);
 					syncCacheSnapshot();
 				}
 			}
 		})();
-
-		loadingPromises.set(path, promise);
+		// The flight record was registered synchronously above; wire its
+		// promise now (the async body suspended at its first await or ran the
+		// sync-throw conversion — either way the record is already visible).
+		flights.get(path)!.promise = promise;
 		syncCacheSnapshot();
 		return promise;
 	};

@@ -12,7 +12,7 @@ import { routerConfig } from '../../config/routerConfig';
 import { createMockRouteItem, EMPTY_LOADER_STATE, TestElement } from '../common';
 import {
 	LoaderStateItem,
-	LoadingPromise,
+	Flight,
 	Location,
 	RouteData,
 	RouterState,
@@ -39,7 +39,7 @@ const createMockRouterState = (): RouterState => ({
 	lastCommittedLocation: undefined,
 	cacheSnapshotState: create<CacheSnapshot>([]),
 	loaderMap: new Map<string, LoaderStateItem>(),
-	loadingPromises: new Map<string, LoadingPromise>(),
+	flights: new Map<string, Flight>(),
 });
 
 describe('invalidate', () => {

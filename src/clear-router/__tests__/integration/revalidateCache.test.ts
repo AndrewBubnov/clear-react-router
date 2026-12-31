@@ -10,7 +10,7 @@ import {
 	CacheSnapshot,
 	ClientRouteItem,
 	LoaderStateItem,
-	LoadingPromise,
+	Flight,
 	Location,
 	RouteData,
 	RouterState,
@@ -35,7 +35,7 @@ const createMockRouterState = (): RouterState => ({
 	lastCommittedLocation: undefined,
 	cacheSnapshotState: create<CacheSnapshot>([]),
 	loaderMap: new Map<string, LoaderStateItem>(),
-	loadingPromises: new Map<string, LoadingPromise>(),
+	flights: new Map<string, Flight>(),
 });
 
 describe('revalidateCache', () => {
@@ -596,7 +596,7 @@ describe('revalidateCache', () => {
 		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
 		const routeItem = createMockRouteItem({ loader, staleTime: 10_000 });
 		const snapshots: CacheSnapshot[] = [];
-		const sync = vi.fn(() => snapshots.push(createCacheSnapshot(state.loaderMap, state.loadingPromises)));
+		const sync = vi.fn(() => snapshots.push(createCacheSnapshot(state.loaderMap, state.flights)));
 		revalidateCache = createRevalidateCache(state, sync);
 		routerConfig.configure({ routes: [routeItem], maxCacheSize: 10 });
 
@@ -1167,13 +1167,13 @@ describe('revalidateCache', () => {
 
 		// Let the aborted prefetch settle (including its finally block)
 		await prefetchPromise;
-		expect(state.loadingPromises.has('/test')).toBe(true);
+		expect(state.flights.has('/test')).toBe(true);
 
 		resolveNav('nav data');
 		const navResult = await navPromise;
 
 		expect(navResult).toEqual({ data: 'nav data', error: null });
-		expect(state.loadingPromises.has('/test')).toBe(false);
+		expect(state.flights.has('/test')).toBe(false);
 	});
 
 	it('recovers after a loader throws synchronously without leaving a stale in-flight entry', async () => {
@@ -1194,8 +1194,8 @@ describe('revalidateCache', () => {
 
 		expect(failed).toMatchObject({ data: null, error: expect.any(Error) });
 		expect(loader).toHaveBeenCalledTimes(1);
-		expect(state.loadingPromises.has('/test')).toBe(false);
-		expect(createCacheSnapshot(state.loaderMap, state.loadingPromises)).toEqual([]);
+		expect(state.flights.has('/test')).toBe(false);
+		expect(createCacheSnapshot(state.loaderMap, state.flights)).toEqual([]);
 
 		fail = false;
 		const recovered = await revalidateCache({

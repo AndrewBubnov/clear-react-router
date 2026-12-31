@@ -21,7 +21,7 @@ export const createInvalidate = (
 		confirmed?: boolean
 	) => Promise<{ blocked: boolean }>
 ) => {
-	const { routeDataState, loaderMap, loadingPromises } = routerState;
+	const { routeDataState, loaderMap, flights } = routerState;
 	const invalidatePath = async (
 		routeItem: RouteItem,
 		pathname: string,
@@ -72,7 +72,7 @@ export const createInvalidate = (
 			// drop/demote the entry explicitly.
 			const entry = loaderMap.get(pathname);
 			if (entry?.gcTimeout) window.clearTimeout(entry.gcTimeout);
-			await loadingPromises.get(pathname);
+			await flights.get(pathname)?.promise;
 			// Even an already-resolved await yields a microtask — a reset in
 			// that gap must stop this call before it starts a fresh flight.
 			if (isStaleGeneration()) return { path: pathname, matched: true, data: null, error: null };

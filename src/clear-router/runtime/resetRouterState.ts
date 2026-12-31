@@ -15,7 +15,7 @@ export const createResetRouterState =
 		if (gcTimeout) window.clearTimeout(gcTimeout);
 	}
 	state.loaderMap.clear();
-	state.loadingPromises.clear();
+	state.flights.clear();
 	state.routeDataState.setState({
 		routeItem: undefined,
 		location: {} as Location,

@@ -1,10 +1,7 @@
 import { routerConfig } from '../config/routerConfig';
-import { CacheSnapshot, LoaderStateItem, LoadingPromise } from '../types';
+import { CacheSnapshot, Flight, LoaderStateItem } from '../types';
 
-export const createCacheSnapshot = (
-	loaderMap: Map<string, LoaderStateItem>,
-	loadingPromises: Map<string, LoadingPromise>
-) => {
+export const createCacheSnapshot = (loaderMap: Map<string, LoaderStateItem>, flights: Map<string, Flight>) => {
 	const entries: CacheSnapshot = [];
 	for (const [path, item] of loaderMap) {
 		entries.push({
@@ -16,10 +13,10 @@ export const createCacheSnapshot = (
 			gcExpiresAt: item.gcExpiresAt,
 			gcDuration: item.gcDuration,
 			isCached: true,
-			isLoading: loadingPromises.has(path),
+			isLoading: flights.has(path),
 		});
 	}
-	for (const path of loadingPromises.keys()) {
+	for (const path of flights.keys()) {
 		if (loaderMap.has(path)) continue;
 		entries.push({
 			path,

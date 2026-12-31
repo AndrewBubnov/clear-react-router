@@ -26,8 +26,8 @@ import {
 	BlockedTarget,
 	Breadcrumb,
 	CacheSnapshot,
+	Flight,
 	LoaderStateItem,
-	LoadingPromise,
 	Location,
 	NavigatePathInput,
 	NavigationLocation,
@@ -43,7 +43,7 @@ import {
 
 export const createRouterInstance = (synchronizer: Synchronizer): RouterType => {
 	const loaderMap = new Map<string, LoaderStateItem>();
-	const loadingPromises = new Map<string, LoadingPromise>();
+	const flights = new Map<string, Flight>();
 	const cacheSnapshotState = create<CacheSnapshot>([]);
 
 	const routerState: RouterState = {
@@ -61,12 +61,12 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 		lastCommittedLocation: undefined,
 		cacheSnapshotState,
 		loaderMap,
-		loadingPromises,
+		flights,
 	};
 
 	const syncCacheSnapshot = () => {
 		if (routerConfig.enableCacheSnapshot) {
-			cacheSnapshotState.setState(createCacheSnapshot(loaderMap, loadingPromises));
+			cacheSnapshotState.setState(createCacheSnapshot(loaderMap, flights));
 		} else {
 			cacheSnapshotState.setState(prevState => (prevState.length ? [] : prevState));
 		}

@@ -250,6 +250,18 @@ export type LoadingPromise = Promise<
 	{ data: unknown; error: null } | { data: null; error: unknown } | null | undefined
 >;
 
+/** One in-flight loader run, keyed by cache path in `RouterState.flights`.
+ * Ownership is identity of this record (`flights.get(path) === flight`);
+ * `controller` exists only when the flight owns its abort signal (prefetch
+ * flights without a caller signal), which is also what makes it take-overable
+ * by a superseding navigation. */
+export type Flight = {
+	promise: LoadingPromise;
+	reason: CacheReason | undefined;
+	signal: AbortSignal;
+	controller?: AbortController;
+};
+
 export type ScrollMap = Record<string, [string, number][]>;
 
 export type RouterState = {
@@ -262,7 +274,7 @@ export type RouterState = {
 	lastCommittedLocation: CommittedLocation | undefined;
 	cacheSnapshotState: Store<CacheSnapshot>;
 	loaderMap: Map<string, LoaderStateItem>;
-	loadingPromises: Map<string, LoadingPromise>;
+	flights: Map<string, Flight>;
 };
 
 export type RouterType = {
