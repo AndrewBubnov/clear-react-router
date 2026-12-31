@@ -179,7 +179,6 @@ export const createNavigate = (
 		hasError: boolean,
 		shouldCommit: () => boolean
 	) => {
-		updateScrollMap(routeDataState, scrollMapState);
 		if (hasError) return;
 		const path = getPath(location);
 		if (isOptimisticHit(routeItem, path)) return commitOptimisticState(routeItem, location, path, shouldCommit);
@@ -364,7 +363,10 @@ export const createNavigate = (
 		// that chose to redirect away.
 		if (seq !== navigationSeqRef.current || redirectCalled) return { blocked: false };
 		const screen = routeDataState.getState();
-		if (screen.status !== 'pending' && screen.status !== 'optimistic') pendingOrigin = screen;
+		if (screen.status !== 'pending' && screen.status !== 'optimistic') {
+			pendingOrigin = screen;
+			updateScrollMap(routeDataState, scrollMapState);
+		}
 		const previousRouteData = pendingOrigin ?? screen;
 		let finalCommitScheduled = false;
 		const shouldCommitPending = () => seq === navigationSeqRef.current && !finalCommitScheduled;

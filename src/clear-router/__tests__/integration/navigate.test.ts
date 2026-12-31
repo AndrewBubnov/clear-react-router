@@ -1202,6 +1202,34 @@ describe('navigate', () => {
 		expect([...state.loaderMap.keys()]).toEqual(['/', '/c', '/d']);
 	});
 
+	it('tracks GC and scroll only for the committed page across interrupted loads', async () => {
+		let release!: () => void;
+		const slow = new Promise<void>(resolve => (release = resolve));
+		routerConfig.configure({
+			routes: [
+				createMockRouteItem({ path: '/a', pattern: '/a', loader: async () => 'a', gcTime: 5000 }),
+				createMockRouteItem({ path: '/b', pattern: '/b', loader: () => slow }),
+				createMockRouteItem({ path: '/c', pattern: '/c' }),
+			],
+		});
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		navigate = createNavigate(state, revalidateCache, syncCacheSnapshot, createPublishRefresh(state.routeDataState));
+
+		await navigate({ pathname: '/a' });
+		const pending = navigate({ pathname: '/b' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(state.routeDataState.getState().status).toBe('pending');
+		expect(state.loaderMap.get('/a')?.gcTimeout).toBeUndefined();
+		await navigate({ pathname: '/c' });
+		release();
+		await pending;
+		expect(state.loaderMap.get('/a')?.gcTimeout).toBeDefined();
+		expect(state.scrollMapState.getState()['/a']).toBeDefined();
+		expect(state.scrollMapState.getState()['/b']).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(state.loaderMap.has('/a')).toBe(false);
+	});
+
 	it('a stale GC timer does not delete a re-created entry', async () => {
 		const loaderA = vi.fn().mockResolvedValue('a');
 		const loaderB = vi.fn().mockResolvedValue('b');
