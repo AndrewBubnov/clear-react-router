@@ -13,6 +13,12 @@ history lives in the git log and the GitHub release notes.
   blocker stops a guard redirect.
 - Returning to an `optimistic` route restores scroll when cached data appears. A successful
   refresh preserves any scrolling during the request.
+- **An interrupted refresh no longer leaves a GC entry immortal.**
+  `invalidate()` parks the armed GC timer for the flight's duration and
+  the timer was re-armed only on the rewrite path — a refresh interrupted
+  before writing (superseded/aborted) left the entry with no timer,
+  `gcExpiresAt` in the past, eviction only via LRU. The flight's finally
+  now re-arms GC for a surviving armed entry it never rewrote.
 - **Non-ASCII search no longer duplicates history entries.** Parameter
   normalization (4.0.3's Unicode paths) encoded `pathname` to the browser
   spelling but compared `search` raw, so `?q=привет` never equaled the

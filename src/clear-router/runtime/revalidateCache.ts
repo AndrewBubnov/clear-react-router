@@ -193,6 +193,12 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 		const flight: Flight = { promise: flightPromise, reason, signal: effectiveSignal, controller };
 		flights.set(path, flight);
 		const isOwner = () => flights.get(path) === flight;
+		// Was the cached entry GC-armed when this flight started? invalidate()
+		// parks the timer for the flight's duration; if the flight is
+		// interrupted before rewriting the entry, the finally re-arms it so
+		// the entry still expires on schedule instead of leaking to LRU.
+		const entryWasArmed = loaderMap.get(path)?.gcTimeout !== undefined;
+		let entryRewritten = false;
 		const promise: LoadingPromise = (async (): LoadingPromise => {
 			if (!routeItem?.loader) return;
 			void settleFlight;
@@ -229,6 +235,7 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 							: routeItem.staleTime,
 					reason,
 				});
+				entryRewritten = true;
 				// The rewrite dropped any armed GC fields, and the old timer's
 				// ownership check would skip the new entry forever. Re-arm it
 				// from the refresh when the route still collects.
@@ -276,6 +283,13 @@ export const createRevalidateCache = (routerState: RouterState, syncCacheSnapsho
 			} finally {
 				if (isOwner()) {
 					flights.delete(path);
+					// Interrupted before rewriting: the entry that was GC-armed at
+					// flight start (timer parked by invalidate) must not be left
+					// immortal — re-arm from now so it still expires on schedule.
+					if (entryWasArmed && !entryRewritten && routeItem.gcTime) {
+						const survivor = loaderMap.get(path);
+						if (survivor) armGc(loaderMap, path, survivor, routeItem.gcTime, syncCacheSnapshot);
+					}
 					syncCacheSnapshot();
 				}
 			}

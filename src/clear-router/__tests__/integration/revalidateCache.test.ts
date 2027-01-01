@@ -127,6 +127,62 @@ describe('revalidateCache', () => {
 		expect(state.loaderMap.has('/test')).toBe(false);
 	});
 
+	it('re-arms GC when an interrupted refresh never rewrites the entry', async () => {
+		// Regression: invalidate() clears the armed GC timer so it cannot fire
+		// mid-flight; the re-arm lived only on the rewrite path. A refresh
+		// interrupted before writing (superseded here) left the entry alive
+		// with no timer — gcExpiresAt in the past, eviction only via LRU.
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		revalidateCache = createRevalidateCache(state, syncCacheSnapshot);
+		const routeItem = createMockRouteItem({ loader, gcTime: 5000 });
+		routerConfig.configure({ routes: [routeItem] });
+
+		const seed = revalidateCache({ routeItem, location: { pathname: '/test' }, reason: 'navigation' });
+		resolvers[0]('v1');
+		await seed;
+		// Leaving armed this entry (as navigate's createGcTimeout does).
+		const firstTimer = window.setTimeout(() => {
+			if (state.loaderMap.get('/test')?.gcTimeout !== firstTimer) return;
+			state.loaderMap.delete('/test');
+		}, 5000);
+		state.loaderMap.set('/test', {
+			...state.loaderMap.get('/test')!,
+			gcTimeout: firstTimer,
+			gcExpiresAt: Date.now() + 5000,
+			gcDuration: 5000,
+		});
+
+		// Mirror invalidate()'s pre-flight step: park the timer while refreshing.
+		const entry = state.loaderMap.get('/test')!;
+		window.clearTimeout(entry.gcTimeout);
+
+		const refreshController = new AbortController();
+		const refresh = revalidateCache({
+			routeItem,
+			location: { pathname: '/test' },
+			reason: 'invalidate',
+			force: true,
+			signal: refreshController.signal,
+		});
+		// Interrupt the refresh before it writes (supersede / caller abort).
+		refreshController.abort();
+		resolvers[1]('discarded');
+		expect(await refresh).toBeNull();
+
+		// The entry survived (same data), and GC is armed again from the
+		// interruption — it must still expire on schedule.
+		const survivor = state.loaderMap.get('/test');
+		expect(survivor?.state.data).toBe('v1');
+		expect(survivor?.gcTimeout).toBeDefined();
+		expect(survivor?.gcDuration).toBe(5000);
+
+		await vi.advanceTimersByTimeAsync(4999);
+		expect(state.loaderMap.has('/test')).toBe(true);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(state.loaderMap.has('/test')).toBe(false);
+	});
+
 	it('caches repeated search params in their given order', async () => {
 		const loader = vi.fn(async ({ urlSearchParams }: { urlSearchParams: URLSearchParams }) =>
 			urlSearchParams.getAll('sort').join(',')
