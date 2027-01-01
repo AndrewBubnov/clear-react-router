@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { browserHistory, createMemoryHistory, createRouter, Link, Router, useBlocker } from '../../index';
-import { setupTestRouter } from '../../testing';
+import { setupTestRouter, snapshot } from '../../testing';
 import { router } from '../../instance';
 
 const routes = () =>
@@ -83,6 +83,37 @@ const repeatedRoutes = () =>
 		},
 		{ path: '/form', element: <RepeatedFormPage /> },
 	]);
+
+describe('non-ASCII paths', () => {
+	it('seeds a non-ASCII initial URL as a single encoded entry', async () => {
+		// Regression (4.0.3): the router stores paths percent-encoded, but the
+		// initial memory entry stayed raw — the first render navigated to the
+		// encoded spelling and pushed a duplicate entry.
+		const path = '/\u0441\u0447\u0435\u0442\u0430';
+		const memory = createMemoryHistory(path);
+		render(<Router routes={createRouter([{ path, element: <div>Invoices</div> }])} history={memory} />);
+		await screen.findByText('Invoices');
+
+		expect(memory.entries()).toHaveLength(1);
+		expect(memory.location().pathname).toBe(encodeURI(path));
+	});
+
+	it('waitForLocation matches a raw non-ASCII target on a memory history', async () => {
+		const path = '/\u0441\u0447\u0435\u0442\u0430';
+		const memory = createMemoryHistory(path);
+		const handle = setupTestRouter({
+			routes: createRouter([{ path, element: <div>Invoices</div> }]),
+			history: memory,
+		});
+		try {
+			await handle.navigate(path);
+			await handle.waitForLocation(path);
+			expect(snapshot().location.pathname).toBe(encodeURI(path));
+		} finally {
+			handle.dispose();
+		}
+	});
+});
 
 describe('native browser fragments', () => {
 	it('preserves the fragment on initial commit', async () => {

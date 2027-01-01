@@ -1,5 +1,5 @@
 import type { MemoryHistory, MemoryHistoryEntry, RouterHistory } from '../types';
-import { parseWindowLocation, splitPathAndSearch } from './utils';
+import { encodePathname, encodeSearch, parseWindowLocation, splitPathAndSearch } from './utils';
 
 /** Default session history: a thin wrapper over `window.history`. */
 export const browserHistory: RouterHistory = {
@@ -40,8 +40,11 @@ export const browserHistory: RouterHistory = {
  */
 export const createMemoryHistory = (initialUrl = '/'): MemoryHistory => {
 	const parse = (url: string, state: unknown): MemoryHistoryEntry => {
+		// Normalize to the browser spelling (like navigate does): the router
+		// stores paths/search percent-encoded, so a raw initial entry would
+		// never compare equal and the first render would push a duplicate.
 		const [pathname, search] = splitPathAndSearch(url);
-		return { pathname, search, state: state ?? null };
+		return { pathname: encodePathname(pathname), search: encodeSearch(search), state: state ?? null };
 	};
 	const stack: MemoryHistoryEntry[] = [parse(initialUrl, null)];
 	let index = 0;

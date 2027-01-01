@@ -17,7 +17,7 @@
 import { router } from './instance';
 import { routerConfig } from './config/routerConfig';
 import { browserHistory } from './utils/history';
-import { resolveDefaultMaxCacheSize, splitPathAndSearch } from './utils/utils';
+import { encodePathname, encodeSearch, resolveDefaultMaxCacheSize, splitPathAndSearch } from './utils/utils';
 import type { RouteData, RouteItem, RouterHistory, RouterType, Status } from './types';
 
 export type { RouteData };
@@ -105,13 +105,16 @@ const createSnapshotWaiters = (signal?: AbortSignal) => {
 		location: string | { pathname: string; search?: string },
 		options?: WaitForSnapshotOptions
 	) => {
+		// The router stores locations percent-encoded; normalize the target
+		// the same way (both argument forms) so a raw non-ASCII target waits
+		// for the page it actually opened instead of timing out.
 		const target =
 			typeof location === 'string'
 				? (() => {
 						const [pathname, search] = splitPathAndSearch(location);
-						return { pathname, search };
+						return { pathname: encodePathname(pathname), search: encodeSearch(search) };
 					})()
-				: { pathname: location.pathname, search: location.search ?? '' };
+				: { pathname: encodePathname(location.pathname), search: encodeSearch(location.search ?? '') };
 		return waitForSnapshot(
 			current =>
 				current.location.pathname === target.pathname && (current.location.search ?? '') === target.search,

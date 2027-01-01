@@ -19,6 +19,13 @@ history lives in the git log and the GitHub release notes.
   browser's percent-encoded form: a repeat navigate pushed a duplicate
   entry and re-ran the loader. `search` is now encoded the same way at
   every entry point (navigate, prefetch, hook comparison).
+- **Memory histories and location waiters accept raw non-ASCII URLs.**
+  `createMemoryHistory('/счета')` seeded its first entry raw while the
+  router navigates to the percent-encoded spelling — the first render
+  pushed a duplicate entry. `waitForLocation('/счета')` likewise never
+  matched the encoded committed location and timed out. Both entry
+  points (and `setupTestRouter({history, initialUrl})` seeding through
+  them) now normalize exactly like navigation does.
 
 ## 4.0.3
 
