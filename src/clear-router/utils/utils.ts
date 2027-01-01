@@ -24,6 +24,13 @@ const decodeSegment = (value: string) => {
 // Match the browser spelling without re-encoding existing escapes such as %2F.
 export const encodePathname = (path: string) => path.replace(/[ \u0080-\uD7FF\uE000-\u{10FFFF}]+/gu, encodeURIComponent);
 
+// Same normalization for the query part: browsers percent-encode non-ASCII
+// in `location.search`, so a raw '?q=привет' would never equal the committed
+// (encoded) spelling — repeat navigations would push duplicate entries and
+// miss the cache. Existing escapes are left untouched, like the pathname.
+export const encodeSearch = (search: string) =>
+	search.replace(/[ \u0080-\uD7FF\uE000-\u{10FFFF}]+/gu, encodeURIComponent);
+
 export const pathSegmentsOf = (path: string) => encodePathname(path).split('/').filter(Boolean);
 
 export const isParamSegment = (segment: string) => segment.startsWith(':') || /^\[[^\]]+]$/.test(segment);

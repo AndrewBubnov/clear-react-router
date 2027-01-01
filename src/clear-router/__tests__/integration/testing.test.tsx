@@ -50,6 +50,27 @@ describe('testing subpath', () => {
 		}
 	});
 
+	it('does not duplicate history or reload for a repeated non-ASCII search', async () => {
+		// Regression: pathname was normalized to the browser spelling but
+		// search was compared raw — '?q=привет' never equaled the browser's
+		// percent-encoded form, so every repeat navigate pushed a new entry
+		// and re-ran the loader.
+		const loader = vi.fn(async () => 'results');
+		const routes = createRouter([{ path: '/s', element: <div>Search</div>, loader, staleTime: 60000 }]);
+		const handle = setupTestRouter({ routes, initialUrl: '/s' });
+		try {
+			await handle.navigate({ pathname: '/s', search: '?q=\u043f\u0440\u0438\u0432\u0435\u0442' });
+			const length = window.history.length;
+			await handle.navigate({ pathname: '/s', search: '?q=\u043f\u0440\u0438\u0432\u0435\u0442' });
+			await handle.navigate({ pathname: '/s', search: '?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82' });
+
+			expect(loader).toHaveBeenCalledOnce();
+			expect(window.history.length).toBe(length);
+		} finally {
+			handle.dispose();
+		}
+	});
+
 	it('drives navigation headless and resolves waiters without probe components', async () => {
 		let resolveLoader!: (value: string) => void;
 		const loader = vi.fn(

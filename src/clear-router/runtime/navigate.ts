@@ -8,6 +8,7 @@ import { findRoute } from '../utils/findRoute';
 import { armGcForRoute, clearGcForRoute } from '../utils/gc';
 import {
 	encodePathname,
+	encodeSearch,
 	getParams,
 	getPartialLoaderArgs,
 	isDev,
@@ -339,7 +340,7 @@ export const createNavigate = (
 		const nextLocation: Location = {
 			...locationFields,
 			pathname: encodePathname(rawLocation.pathname),
-			search: rawLocation.search ?? '',
+			search: encodeSearch(rawLocation.search ?? ''),
 			...(prevLocation !== undefined && { prevLocation }),
 		};
 		// Only process() and redirects from that attempt carry confirmation.

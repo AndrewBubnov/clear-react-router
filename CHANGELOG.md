@@ -13,6 +13,12 @@ history lives in the git log and the GitHub release notes.
   blocker stops a guard redirect.
 - Returning to an `optimistic` route restores scroll when cached data appears. A successful
   refresh preserves any scrolling during the request.
+- **Non-ASCII search no longer duplicates history entries.** Parameter
+  normalization (4.0.3's Unicode paths) encoded `pathname` to the browser
+  spelling but compared `search` raw, so `?q=привет` never equaled the
+  browser's percent-encoded form: a repeat navigate pushed a duplicate
+  entry and re-ran the loader. `search` is now encoded the same way at
+  every entry point (navigate, prefetch, hook comparison).
 
 ## 4.0.3
 

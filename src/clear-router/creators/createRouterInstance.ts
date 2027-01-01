@@ -9,6 +9,7 @@ import { createCacheSnapshot } from '../runtime/syncCacheSnapshot';
 import { createResetRouterState } from '../runtime/resetRouterState';
 import {
 	encodePathname,
+	encodeSearch,
 	formatSearchObject,
 	getBreadcrumbs,
 	getParams,
@@ -132,7 +133,7 @@ export const createRouterInstance = (synchronizer: Synchronizer): RouterType => 
 				navigate.isPending() ||
 				!committedLocation ||
 				encodePathname(pathname) !== committedLocation.pathname ||
-				search !== committedLocation.search
+				encodeSearch(search) !== committedLocation.search
 			) {
 				await navigate({ pathname, search, prevLocation });
 			}
