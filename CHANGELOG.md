@@ -19,6 +19,12 @@ history lives in the git log and the GitHub release notes.
   before writing (superseded/aborted) left the entry with no timer,
   `gcExpiresAt` in the past, eviction only via LRU. The flight's finally
   now re-arms GC for a surviving armed entry it never rewrote.
+- **`'*'` and pattern invalidation catch first loads still in flight.** Key
+  selection read only the cache map, so a page on its first load (flight
+  registered, entry not yet written) was invisible to `invalidate('*')`
+  and `invalidate('/item/:id')` — its pre-mutation response then landed
+  as fresh. Selection now covers in-flight keys too; the joined flight's
+  entry is demoted and refetched exactly as via the exact path.
 - **Non-ASCII search no longer duplicates history entries.** Parameter
   normalization (4.0.3's Unicode paths) encoded `pathname` to the browser
   spelling but compared `search` raw, so `?q=привет` never equaled the

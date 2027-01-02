@@ -235,7 +235,12 @@ export const createInvalidate = (
 
 			const pathnameSet = new Set<string>();
 			const targetSegments = targetPathname.split('/').filter(Boolean);
-			for (const [key] of loaderMap) {
+			// Select from BOTH maps: a page on its first load has a flight but no
+			// cache entry yet — selecting from loaderMap alone lets '*'/'pattern'
+			// skip it and its pre-mutation response land as fresh. Invalidate
+			// joins the flight and demotes the landed entry, exactly like the
+			// exact-path force-fetch does for the same page.
+			for (const key of [...loaderMap.keys(), ...flights.keys()]) {
 				const keyPathname = separatePathname(key);
 				const matches = isPattern
 					? matchPathSegments(targetSegments, keyPathname.split('/').filter(Boolean))
@@ -277,11 +282,11 @@ export const createInvalidate = (
 		const pathnameList = Array.isArray(pathList) ? pathList : pathList ? [pathList] : [routePathname];
 		const result = await Promise.all(
 			pathnameList.map(entry =>
-				// '*' covers every cache entry; routes never visited are not fetched.
-				// It flows through the same claim + per-key route resolution as any
-				// other target — no separate engine for the wildcard.
+				// '*' covers every cache entry AND every in-flight first load (a
+				// page still loading has no entry yet); routes never visited are
+				// not fetched. Same claim + per-key resolution as any other target.
 				entry === '*'
-					? refreshKeys(claimKeys(loaderMap.keys()))
+					? refreshKeys(claimKeys(new Set([...loaderMap.keys(), ...flights.keys()])))
 					: invalidateItem(entry, new Set(), false)
 			)
 		);

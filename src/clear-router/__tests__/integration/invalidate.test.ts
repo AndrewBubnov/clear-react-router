@@ -1545,6 +1545,54 @@ describe('invalidate', () => {
 		expect(result.map(entry => entry.path).sort()).toEqual(['/posts', '/users', '/users/7']);
 	});
 
+	it("invalidate('*') catches a first load still in flight (no cache entry yet)", async () => {
+		// Regression: key selection read only loaderMap, so a page on its first
+		// load (flight registered, entry not yet written) was invisible to '*'
+		// and to patterns — its pre-mutation response then landed as fresh.
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		const instance = createRouterInstance(useSyncExternalStore);
+		routerConfig.configure({
+			routes: createRouter([{ path: '/item/:id', element: TestElement, loader, staleTime: 60_000 }]),
+			maxCacheSize: 10,
+		});
+
+		const navigation = instance.runtime.navigate({ pathname: '/item/1' });
+		await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+		expect(state.loaderMap.has('/item/1')).toBe(false);
+
+		const invalidation = instance.runtime.invalidate('*');
+		resolvers[0]('stale response');
+		await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+		resolvers[1]('fresh response');
+		await invalidation;
+		await navigation;
+
+		expect(instance.hooks.useRouteData().loaderState.data).toBe('fresh response');
+	});
+
+	it("invalidate('/item/:id') catches a first load still in flight", async () => {
+		const resolvers: Array<(value: string) => void> = [];
+		const loader = vi.fn(() => new Promise<string>(resolve => resolvers.push(resolve)));
+		const instance = createRouterInstance(useSyncExternalStore);
+		routerConfig.configure({
+			routes: createRouter([{ path: '/item/:id', element: TestElement, loader, staleTime: 60_000 }]),
+			maxCacheSize: 10,
+		});
+
+		const navigation = instance.runtime.navigate({ pathname: '/item/1' });
+		await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+
+		const invalidation = instance.runtime.invalidate('/item/:id');
+		resolvers[0]('stale response');
+		await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+		resolvers[1]('fresh response');
+		await invalidation;
+		await navigation;
+
+		expect(instance.hooks.useRouteData().loaderState.data).toBe('fresh response');
+	});
+
 	it("invalidate('*') on an empty cache resolves without fetching or warning", async () => {
 		resetMissedInvalidationWarnings();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
