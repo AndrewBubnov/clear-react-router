@@ -15,7 +15,7 @@ const run = (args: string[], env: Record<string, string> = {}, cwd = packageRoot
 describe('bin/skill.mjs (npx clear-react-router skill)', () => {
 	it('print writes the skill document', () => {
 		const out = run(['skill']);
-		expect(out).toContain('name: getting-started');
+		expect(out).toContain('name: clear-react-router');
 		expect(out).toContain('# clear-react-router');
 		// The version stamp comes from package.json (publish-only) — never a bare
 		// 'undefined' placeholder.
@@ -29,7 +29,10 @@ describe('bin/skill.mjs (npx clear-react-router skill)', () => {
 			run(['skill', 'install', '--to', target]);
 			const skillDir = join(target, 'clear-react-router');
 			const installed = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
-			expect(installed).toContain('name: getting-started');
+			expect(installed).toContain('name: clear-react-router');
+			// Installed copies carry the version stamp too (staleness check).
+			expect(installed).not.toContain('@undefined');
+			expect(installed).not.toContain('${packageVersion}');
 			expect(existsSync(join(skillDir, 'references', 'routes-and-loaders.md'))).toBe(true);
 			expect(existsSync(join(skillDir, 'references', 'search-params-state.md'))).toBe(true);
 			expect(existsSync(join(skillDir, 'references', 'navigation-blocking-invalidation.md'))).toBe(true);
@@ -58,7 +61,7 @@ describe('bin/skill.mjs (npx clear-react-router skill)', () => {
 		const foreign = mkdtempSync(join(tmpdir(), 'crr-foreign-'));
 		try {
 			writeFileSync(join(foreign, 'package.json'), JSON.stringify({ name: 'some-app' }));
-			expect(run(['hint'], { CI: '' }, foreign)).toContain('getting-started/SKILL.md');
+			expect(run(['hint'], { CI: '' }, foreign)).toContain('skills/clear-react-router/SKILL.md');
 		} finally {
 			rmSync(foreign, { recursive: true, force: true });
 		}

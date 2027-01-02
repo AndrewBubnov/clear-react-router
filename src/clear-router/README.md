@@ -27,7 +27,7 @@ It provides first-class support for:
 
 ## For AI agents
 
-Point your coding agent at the bundled [skill](src/clear-router/skills/getting-started/SKILL.md) before writing code against this library:
+Point your coding agent at the bundled [skill](src/clear-router/skills/clear-react-router/SKILL.md) before writing code against this library:
 
 ```bash
 npx clear-react-router skill           # print SKILL.md (stamped with the package version)
@@ -141,10 +141,10 @@ The host rewrite only serves the app shell. To render your own UI for unknown cl
 ## API
 
 Deep dives by task live in the agent skill's references:
-[routes and loaders](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md) ·
-[navigation, blocking, invalidation, actions](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md) ·
-[search params as state](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/search-params-state.md) ·
-[optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/optimistic-mutations.md).
+[routes and loaders](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/routes-and-loaders.md) ·
+[navigation, blocking, invalidation, actions](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/navigation-blocking-invalidation.md) ·
+[search params as state](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/search-params-state.md) ·
+[optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/optimistic-mutations.md).
 Signatures are authoritative in the installed package's `dist/index.d.ts`.
 
 ### `Router`
@@ -324,7 +324,7 @@ When several routes match a URL, the router prefers the **renderable** one: an i
 
 ### External data cache (TanStack Query)
 
-The router stays data-agnostic: a `loader` can delegate storage and freshness to an external cache (e.g. TanStack Query via `<Router context={{ queryClient }}>`, using `queryClient.query()` in the loader). Flag the section `externalCache: true` so the router cache stores values but never claims freshness there; invalidate **facts**, not URLs. Full contract (fact identity, the prefetch window, honest limits): [routes-and-loaders reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md#external-data-cache-tanstack-query). Live behavior: [playground demo](https://clear-react-router.vercel.app/playground/cache/external/CLR).
+The router stays data-agnostic: a `loader` can delegate storage and freshness to an external cache (e.g. TanStack Query via `<Router context={{ queryClient }}>`, using `queryClient.query()` in the loader). Flag the section `externalCache: true` so the router cache stores values but never claims freshness there; invalidate **facts**, not URLs. Full contract (fact identity, the prefetch window, honest limits): [routes-and-loaders reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/routes-and-loaders.md#external-data-cache-tanstack-query). Live behavior: [playground demo](https://clear-react-router.vercel.app/playground/cache/external/CLR).
 
 ### `Link`
 
@@ -410,7 +410,7 @@ If you only want to add or override specific props (e.g. add a `variant`), sprea
 
 > **Note:** Because `as` is called as a plain function rather than rendered via JSX, avoid using React hooks (`useState`, `useEffect`, etc.) inside the function you pass to `as` — it isn't tracked by React as a separate component in the fiber tree. A function written for `as` (like `Button` above, which takes a second `state` argument) also isn't a valid standalone React component and shouldn't be rendered directly as `<Button />` elsewhere.
 
-Full rendering guidance (including the state-aware `as` example) lives in the [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#link-rendering-as-styling-accessibility).
+Full rendering guidance (including the state-aware `as` example) lives in the [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/navigation-blocking-invalidation.md#link-rendering-as-styling-accessibility).
 
 ### Styling link states with CSS
 
@@ -610,7 +610,7 @@ Gotchas:
 - Never write into `useLoaderState().data` — it is the cache projection; the next render discards it.
 - Optimism is **per screen**: another screen showing the same entity updates via its own refetch (navigate or `invalidate()`). If a mutation must update several live screens at once, that is a client store's job — `externalCache: true` plus an external cache.
 
-If the pattern repeats in your app, extract it **locally** — the router intentionally ships no `useOptimisticValue` hook. The local hook should own the value and the rollback only, while invalidation lists and payload typing stay at the call site — that boundary is what keeps the abstraction from hiding the router's semantics. For a list driven by one page-level hook, the skill reference also documents the keyed-override-map variant (per-key functional updates, per-row pending). Full recipe: the skill's [optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/optimistic-mutations.md) reference.
+If the pattern repeats in your app, extract it **locally** — the router intentionally ships no `useOptimisticValue` hook. The local hook should own the value and the rollback only, while invalidation lists and payload typing stay at the call site — that boundary is what keeps the abstraction from hiding the router's semantics. For a list driven by one page-level hook, the skill reference also documents the keyed-override-map variant (per-key functional updates, per-row pending). Full recipe: the skill's [optimistic mutations](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/optimistic-mutations.md) reference.
 
 ### Error Boundaries
 
@@ -695,7 +695,7 @@ const UserProfile = () => {
   const { data, loaderError, beforeLoadError } = useLoaderState<User>();
 ```
 
-Caching essentials (full contract in [routes and loaders](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md#caching)): set `staleTime` to reuse data within a window (`staleTime: Infinity` = fresh until explicitly invalidated, garbage-collected or evicted). The cache is bounded by `maxCacheSize` — once reached, the least recently used entry is evicted, regardless of freshness; the currently active route's entry is never evicted. The default is device-aware (lower on mobile) and overridable via `<Router routes={routes} maxCacheSize={200} />`.
+Caching essentials (full contract in [routes and loaders](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/routes-and-loaders.md#caching)): set `staleTime` to reuse data within a window (`staleTime: Infinity` = fresh until explicitly invalidated, garbage-collected or evicted). The cache is bounded by `maxCacheSize` — once reached, the least recently used entry is evicted, regardless of freshness; the currently active route's entry is never evicted. The default is device-aware (lower on mobile) and overridable via `<Router routes={routes} maxCacheSize={200} />`.
 
 ### `useCacheSnapshot()`
 
@@ -794,7 +794,7 @@ Semantics:
 - Guards run before warming: `defaultBeforeLoad`, then the matched leaf's `beforeLoad`. Their `location` includes the same `prevLocation` fallback as a real navigation (the target's explicit value or the last committed location). A redirect or thrown denial skips the prefetch quietly (no navigation, lazy preload, loader or cache entry).
 - Best-effort, not navigation: an invalid target resolves quietly, loader errors are swallowed — do not build UI state on the result.
 
-Use `usePrefetch` for warming; `invalidate()` with a concrete uncached path also fetches, but writes the entry with the route's own `staleTime` (default `0`, stale instantly) — that warmup bought nothing. Full contract: the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#prefetch).
+Use `usePrefetch` for warming; `invalidate()` with a concrete uncached path also fetches, but writes the entry with the route's own `staleTime` (default `0`, stale instantly) — that warmup bought nothing. Full contract: the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/navigation-blocking-invalidation.md#prefetch).
 
 ### `useBreadcrumbs()`
 
@@ -899,7 +899,7 @@ useEffect(() => {
 >
 > **Prefer one blocker per page.** The blocked state is global (a single store, by design): with several mounted `useBlocker` hooks, the last-mounted one owns the state — its callback decides `charged`/`unblocked`, and only its `process()`/`reset()` settle the block. Unmounting the owner clears its pending target and falls back to the last remaining mounted blocker; unmounting or changing a lower blocker never releases the owner's block. For conditional blocking, prefer one blocker callback over mounting several.
 
-If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocker` in a small render-prop component — the example lives in the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/navigation-blocking-invalidation.md#blocking-useblocker).
+If you'd rather not manage the `useEffect`/conditional yourself, wrap `useBlocker` in a small render-prop component — the example lives in the skill's [navigation reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/navigation-blocking-invalidation.md#blocking-useblocker).
 
 ### `useRestoreScroll()`
 
@@ -988,7 +988,7 @@ Key features:
 - **Stable reference** — `setSearchParams` is safe to use in `useEffect` dependency arrays.
 - **Same-tick updates compose** — multiple calls in one tick (a rapid filter change, a select + a text field) do not race as parallel navigations: each builds on the previous call's committed search, so the last user intent wins and intermediate values never freeze the URL. If a guard returns `redirect(...)` to normalize the query on the same pathname, the next queued update uses the redirected query. A redirect to a different pathname discards the previous page's queued updates. Each call is still its own navigation — batching into a single request is not part of the model; pair rapid filters with `keepPreviousData: true`. The guarantee covers updates composed through the chain (functional updaters receive the latest committed params) — a value precomputed from a render snapshot is an absolute write and overwrites, by design. Settling is sequential — N queued writes take ≈N×loader latency to land, and intermediate commits are not final: tests should wait for quiescence (fixed wait ≥ N×latency, or loader calls drained) before asserting the final URL.
 
-> **Note:** To revalidate the current parameters without adding a history entry, use `useInvalidate()` (`await invalidate()` reruns the loader, keeps the history entry). Table-filter patterns, per-combination caching and common mistakes: the skill's [search params reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/search-params-state.md).
+> **Note:** To revalidate the current parameters without adding a history entry, use `useInvalidate()` (`await invalidate()` reruns the loader, keeps the history entry). Table-filter patterns, per-combination caching and common mistakes: the skill's [search params reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/search-params-state.md).
 
 ## Lazy Loading
 
@@ -1006,7 +1006,7 @@ import { lazy } from 'clear-react-router';
 
 ## Deferred data (React 19 `use()`)
 
-A `loader` may return a value containing unresolved promises — the router awaits only what the loader itself awaits, so navigation can unblock on fast data while slow data streams in behind its own `Suspense` + `ErrorBoundary` (`use(data.slow)`; a rejected promise is **not** caught by the route's `errorElement`). Set `staleTime` generously enough to outlast the slowest deferred request, or a repeat visit may refetch while the previous one is still resolving. Full pattern: the skill's [routes-and-loaders reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/getting-started/references/routes-and-loaders.md#deferred-data-react-19-use).
+A `loader` may return a value containing unresolved promises — the router awaits only what the loader itself awaits, so navigation can unblock on fast data while slow data streams in behind its own `Suspense` + `ErrorBoundary` (`use(data.slow)`; a rejected promise is **not** caught by the route's `errorElement`). Set `staleTime` generously enough to outlast the slowest deferred request, or a repeat visit may refetch while the previous one is still resolving. Full pattern: the skill's [routes-and-loaders reference](https://github.com/AndrewBubnov/clear-react-router/blob/master/src/clear-router/skills/clear-react-router/references/routes-and-loaders.md#deferred-data-react-19-use).
 
 ## Animations
 

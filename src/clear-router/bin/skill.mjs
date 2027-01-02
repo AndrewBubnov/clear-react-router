@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Agent-skill helper: prints the bundled SKILL.md, installs it into a
 // skills directory agent harnesses scan, or emits the postinstall hint.
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const skillRoot = join(packageRoot, 'skills');
 const skillName = 'clear-react-router';
-const skillDir = join(skillRoot, 'getting-started');
+const skillDir = join(skillRoot, skillName);
 
 const hint = () => {
 	const cwdPackage = join(process.cwd(), 'package.json');
@@ -23,7 +23,7 @@ const hint = () => {
 		})();
 	if (process.env.CI || process.env.CLEAR_ROUTER_NO_HINTS || isSelfInstall) return;
 	console.log(
-		`[clear-react-router] AI skill bundled: skills/getting-started/SKILL.md — ` +
+		`[clear-react-router] AI skill bundled: skills/${skillName}/SKILL.md — ` +
 			`run "npx ${skillName} skill" to print it or "npx ${skillName} skill install" to install it for your agent`
 	);
 };
@@ -40,9 +40,13 @@ const packageVersion = (() => {
 	}
 })();
 
+const skillBody = () => {
+	const body = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
+	return packageVersion ? `${body}\n<!-- clear-react-router@${packageVersion} -->\n` : body;
+};
+
 const print = () => {
-	process.stdout.write(readFileSync(join(skillDir, 'SKILL.md'), 'utf8'));
-	if (packageVersion) process.stdout.write(`\n<!-- clear-react-router@${packageVersion} -->\n`);
+	process.stdout.write(skillBody());
 };
 
 const targets = () => {
@@ -55,7 +59,9 @@ const targets = () => {
 const install = () => {
 	const target = targets();
 	mkdirSync(target, { recursive: true });
-	copyFileSync(join(skillDir, 'SKILL.md'), join(target, 'SKILL.md'));
+	// Installed copies carry the same version stamp as print output, so a
+	// later reader can tell whether the installed skill is stale.
+	writeFileSync(join(target, 'SKILL.md'), skillBody());
 	const refs = join(target, 'references');
 	mkdirSync(refs, { recursive: true });
 	for (const file of readdirSync(join(skillDir, 'references'))) {

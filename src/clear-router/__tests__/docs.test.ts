@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const docsDir = join(repoRoot, 'src', 'clear-router', 'skills', 'getting-started');
+const docsDir = join(repoRoot, 'src', 'clear-router', 'skills', 'clear-react-router');
 const packageDir = resolve(docsDir, '..', '..');
 const docFiles = [
 	join(repoRoot, 'README.md'),

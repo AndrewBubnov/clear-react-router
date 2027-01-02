@@ -18,7 +18,7 @@ Single maintainer project — keep changes small, consistent and verified.
     `clear-react-router/testing` subpath). Never import internals from outside the package.
   - `package.json`/`vite.config.ts`/`tsconfig.json` — the publishable npm package; publish from
     master by running `npm publish` inside this dir (see Commands).
-  - `skills/getting-started/SKILL.md` (+ `references/`) — the agent-facing usage skill for this
+  - `skills/clear-react-router/SKILL.md` (+ `references/`) — the agent-facing usage skill for this
     library. For library-usage questions start there (see its Reading order); keep it in sync
     when behavior changes. The root `README.md` is the last resort, read by section.
 - `src/playground/` — public demo app (fake in-browser server in `api.ts`), deployed to Vercel.

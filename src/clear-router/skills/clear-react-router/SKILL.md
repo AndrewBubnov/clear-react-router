@@ -1,5 +1,5 @@
 ---
-name: getting-started
+name: clear-react-router
 description: Set up and build with clear-react-router — provider-free routing for React SPAs with nested routes, loaders cached per pathname+search, URL search state, blocking, invalidation and prefetch. Route any AI task about this library here first.
 metadata:
   type: framework
