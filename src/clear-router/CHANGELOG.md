@@ -5,6 +5,16 @@ history lives in the git log and the GitHub release notes.
 
 ## 4.0.5
 
+### Changed
+
+- **The bundled agent skill is named after the package.** It lived in
+  `skills/getting-started/` while installing into a
+  `clear-react-router/` folder; the folder (and the frontmatter `name`)
+  is now `clear-react-router` everywhere, matching the Agent Skills
+  convention. Installed copies also carry the
+  `<!-- clear-react-router@x.y.z -->` version stamp that `print`
+  already emitted, so a stale install is detectable.
+
 ### Fixed
 
 - **`'*'` and pattern invalidation catch first loads still in flight.** Key
